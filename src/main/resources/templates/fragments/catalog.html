@@ -1,0 +1,13 @@
+<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><body>
+<div th:fragment="visual(icon)" class="product-visual" aria-hidden="true"><span class="visual-line top"></span><span class="device-icon"><svg><use th:href="@{'/images/icons.svg#' + ${icon}}"/></svg></span><span class="visual-line bottom"></span></div>
+<div th:fragment="categories" class="category-grid"><a class="category-card" th:each="c : ${categories}" th:href="@{/products(category=${c.id})}"><div th:replace="~{fragments/catalog :: visual(${c.icon})}"></div><h3 th:text="${c.name}"></h3><p th:text="${c.description}"></p><span class="category-arrow" aria-hidden="true">↗</span></a></div>
+<article th:fragment="card(p)" class="product-card">
+<a class="product-image-link" th:href="@{/products/{id}(id=${p.id})}" th:attr="aria-label=${'Xem ' + p.name}"><div th:replace="~{fragments/catalog :: visual(${p.icon})}"></div></a>
+<div class="product-body"><div class="card-meta"><span class="tag" th:text="${p.categoryName}"></span><span class="rating"><span aria-hidden="true">★</span> <span th:text="${p.rating}"></span><span class="sr-only"> trên 5, minh họa</span></span></div>
+<h3><a th:href="@{/products/{id}(id=${p.id})}" th:text="${p.name}"></a></h3>
+<p class="product-supplier"><span th:text="${p.brand}"></span> · <span th:text="${p.bestOffer().supplierName}"></span></p>
+<div class="price-row"><strong class="price" th:text="${p.bestOffer().formattedPrice()}"></strong><span class="stock" th:classappend="${p.bestOffer().stockClass()}" th:text="${p.bestOffer().stockLabel()}"></span></div>
+<div class="ai-score"><svg class="icon"><use th:href="@{/images/icons.svg#bot}"/></svg><span th:text="${'AI score ' + p.bestOffer().score + '%'}"></span><small>Minh họa</small></div>
+<div class="card-actions"><a class="button" th:href="@{/products/{id}(id=${p.id})}">Xem chi tiết</a><button type="button" class="button button-primary add-button" th:disabled="${p.bestOffer().stock == 0}" th:attr="data-add-cart=${p.bestOffer().id},data-cart-stock=${p.bestOffer().stock},aria-label=${'Thêm ' + p.name + ' vào giỏ'}"><svg class="icon"><use th:href="@{/images/icons.svg#plus}"/></svg></button></div></div>
+</article>
+</body></html>

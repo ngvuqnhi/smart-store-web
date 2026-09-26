@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: smart-store-web
+  thymeleaf:
+    cache: false
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: never

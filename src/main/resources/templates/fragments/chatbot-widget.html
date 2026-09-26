@@ -1,0 +1,12 @@
+<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><body>
+<div th:fragment="widget" class="chatbot">
+<button class="chatbot-launcher" type="button" id="chatbot-toggle" aria-expanded="false" aria-controls="chatbot-panel"><svg class="icon"><use th:href="@{/images/icons.svg#bot}"/></svg><span>Trợ lý</span></button>
+<section class="chatbot-panel panel" id="chatbot-panel" aria-labelledby="chatbot-title" hidden>
+<div class="chatbot-head"><span class="brand-icon"><svg class="icon"><use th:href="@{/images/icons.svg#bot}"/></svg></span><div><h2 id="chatbot-title">Trợ lý mua sắm</h2><p class="muted">Bản minh họa · trả lời theo kịch bản</p></div><button class="icon-button" type="button" id="chatbot-close" aria-label="Đóng trợ lý">✕</button></div>
+<div class="chatbot-log" id="chatbot-log" role="log" aria-live="polite" aria-atomic="false"></div>
+<div class="chatbot-quick" id="chatbot-quick"><button class="button button-small" type="button" data-chat-prompt="Tôi cần laptop dưới 20 triệu">Laptop dưới 20 triệu</button><button class="button button-small" type="button" data-chat-prompt="So sánh nhà cung cấp giúp tôi">So sánh nhà cung cấp</button><button class="button button-small" type="button" data-chat-prompt="Giỏ nhu cầu mua sắm dùng thế nào">Giỏ nhu cầu là gì</button><button class="button button-small" type="button" data-chat-prompt="Điểm AI được tính thế nào">Điểm AI là gì</button></div>
+<form class="chatbot-form" id="chatbot-form"><label class="sr-only" for="chatbot-input">Nhập câu hỏi cho trợ lý</label><input id="chatbot-input" type="text" autocomplete="off" maxlength="200" placeholder="Bạn muốn hỏi gì?"><button class="button button-primary" type="submit">Gửi</button></form>
+<p class="preview-note">Trợ lý chưa kết nối mô hình AI; câu trả lời được soạn sẵn trong bản trải nghiệm.</p>
+</section>
+</div>
+</body></html>

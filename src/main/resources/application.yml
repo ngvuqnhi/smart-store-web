@@ -3,6 +3,10 @@ spring:
     name: smart-store-web
   thymeleaf:
     cache: false
+  datasource:
+    url: ${SUPABASE_DB_URL:${DB_URL:}}
+    username: ${SUPABASE_DB_USERNAME:${DB_USERNAME:}}
+    password: ${SUPABASE_DB_PASSWORD:${DB_PASSWORD:}}
 server:
   port: ${PORT:8080}
   error:

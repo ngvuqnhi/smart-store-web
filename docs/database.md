@@ -54,7 +54,7 @@ Tìm kiếm bỏ dấu hiện làm trong Java (`Normalizer` + `LOWER`). Khi chuy
 ## Khi bật migration
 
 1. Thêm `spring-boot-starter-data-jpa`, `org.postgresql:postgresql`, `flyway-core` và `flyway-database-postgresql` vào `pom.xml`.
-2. Cấu hình kết nối trong `application-dev.yml` / `application-prod.yml` (đang rỗng), đọc mật khẩu từ biến môi trường theo `.env.example` — không commit thông tin kết nối.
+2. Cấu hình kết nối trong `application.yml` qua `SUPABASE_DB_URL`, `SUPABASE_DB_USERNAME` và `SUPABASE_DB_PASSWORD` theo `.env.example` — không commit thông tin kết nối. Có thể dùng `DB_URL`, `DB_USERNAME` và `DB_PASSWORD` làm tên dự phòng.
 3. Đặt `spring.jpa.hibernate.ddl-auto: validate` để Flyway là nguồn duy nhất tạo bảng.
 4. `V1` yêu cầu `gen_random_uuid()`; trên PostgreSQL 13+ hàm này có sẵn, bản cũ hơn cần `CREATE EXTENSION pgcrypto`.
 5. Dữ liệu mẫu hiện tại có thể dùng làm seed cho môi trường dev, đặt trong `V2__seed_demo_data.sql` thay vì trộn vào V1.

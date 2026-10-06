@@ -1,0 +1,8 @@
+[project]
+name = "smart-store-ai-recommender"
+version = "0.1.0"
+description = "Contract-independent cold-start hybrid recommender for Smart Store"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

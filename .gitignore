@@ -1,11 +1,9 @@
-target/
-.idea/
-.vscode/
-*.iml
 .DS_Store
 .env
 .env.*
 !.env.example
-.local-m2/
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.coverage
+.venv/

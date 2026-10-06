@@ -512,34 +512,33 @@ Kết quả 100% trên một bộ mock test nhỏ không chứng minh chất lư
 
 ## 12. Trạng thái prototype hiện tại
 
-Notebook hiện tại:
+Python prototype hiện tại:
 
-`scripts/baseline-recommender-for-laptop.ipynb`
+- `src/smart_store_ai/hybrid_recommender.py`
+- `src/smart_store_ai/mock_catalog.py`
+- `tests/test_hybrid_recommender.py`
 
 Prototype đang minh họa:
 
 - mock catalog laptop;
-- mock supplier offers;
-- parser rule-based đơn giản;
+- mock supplier offer tốt nhất cho mỗi sản phẩm;
 - hard filtering;
 - weighted scoring;
 - Top-K recommendation;
 - reasons, trade-offs và warnings;
-- test scenario cơ bản;
-- user profile giả lập để chứng minh khả năng mở rộng personalization.
+- unit test scenario cơ bản.
 
 Giới hạn hiện tại:
 
 - dữ liệu đều là mock;
-- parser chưa phải Chatbot LLM;
+- chưa triển khai Chatbot LLM/intent extraction;
 - data contract chưa chốt;
 - scoring weights chưa được hiệu chỉnh bằng dữ liệu thực;
-- personalization mock không đại diện cho production;
 - chưa triển khai CF thực tế;
 - chưa triển khai RAG;
 - chưa có API/backend contract chính thức.
 
-User profile mock chỉ phục vụ demo. Hệ thống chính thức phải hoạt động tốt khi không có profile.
+Hệ thống hiện hoạt động hoàn toàn trong cold-start, không cần user profile.
 
 ---
 
@@ -639,7 +638,7 @@ User profile mock chỉ phục vụ demo. Hệ thống chính thức phải ho�
 
 Có thể sử dụng đoạn sau làm prompt mở đầu cho phiên mới:
 
-> Chúng ta đang xây lớp AI cho hệ thống đề xuất thiết bị CNTT. Thiết kế đã được tổng hợp trong `procurement_data_pilot/docs/AI_LAYER_HANDOFF.md`. Hãy đọc toàn bộ tài liệu và kiểm tra notebook `procurement_data_pilot/scripts/baseline-recommender-for-laptop.ipynb` trước khi thay đổi code. Ưu tiên hiện tại là triển khai Hybrid Recommendation System cold-start gồm Rule-based Filtering, Content-based Scoring, Business/Data Scoring và Dynamic Hybrid Ranker với CF weight bằng 0. Collaborative Filtering sẽ được tích hợp sau khi đủ dữ liệu hành vi và vượt qua data-readiness/evaluation. Chatbot LLM và RAG triển khai sau recommender. Data contract với DE chưa chốt, vì vậy không được giả định các tên bảng/cột trong code mock là schema chính thức; hãy cô lập chúng bằng adapter/internal model.
+> Chúng ta đang xây lớp AI cho hệ thống đề xuất thiết bị CNTT. Thiết kế được tổng hợp trong `docs/AI_LAYER_HANDOFF.md`; implementation hiện tại nằm ở `src/smart_store_ai/` và test ở `tests/`. Ưu tiên là hoàn thiện Hybrid Recommendation System cold-start gồm Rule-based Filtering, Content-based Scoring, Business/Data Scoring và Dynamic Hybrid Ranker với CF weight bằng 0. Collaborative Filtering sẽ được tích hợp sau khi đủ dữ liệu hành vi và vượt qua data-readiness/evaluation. Chatbot LLM, RAG, WebApp API và Lakehouse integration nằm ngoài phạm vi repository AI hiện tại. Data contract với DE chưa chốt, vì vậy không được giả định các tên bảng/cột trong code mock là schema chính thức; hãy cô lập chúng bằng adapter/internal model.
 
 ---
 

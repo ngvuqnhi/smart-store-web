@@ -1,0 +1,170 @@
+"""FastAPI factory with injected advisor for offline integration tests."""
+from contextlib import asynccontextmanager
+import logging
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from ..agent import Advisor
+from ..config import load_env
+from ..evidence.factory import build_evidence_search
+from ..evidence.ingest import DocumentFileRepository
+from ..integrations.gemini import GeminiModel
+from ..tools import FixtureCatalogRepository, ProductTools
+from .store import SessionConflict, SessionNotFound, SessionStore, TurnLease
+
+logger = logging.getLogger(__name__)
+
+
+class MessageInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    request_id: UUID
+    query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8000)]
+    expected_version: int = Field(strict=True, ge=0)
+
+
+class SessionCreated(BaseModel):
+    session_id: UUID
+    session_token: str
+    version: int
+
+
+class SelectedProduct(BaseModel):
+    product_id: str
+    reason: str
+    evidence_ids: list[str]
+    limitations: list[str]
+
+
+class AdvisorOutput(BaseModel):
+    status: Literal['recommended', 'clarification_needed', 'no_match', 'insufficient_evidence', 'source_unavailable']
+    answer: str
+    selected_products: list[SelectedProduct]
+    requirements: dict = Field(default_factory=dict)
+    product_cards: list[dict] = Field(default_factory=list)
+    metadata: dict = Field(default_factory=dict)
+
+
+class MessageOutput(BaseModel):
+    request_id: UUID
+    version: int
+    response: AdvisorOutput
+
+
+
+class HistoryTurn(BaseModel):
+    id: int
+    request_id: UUID
+    query: str
+    result: MessageOutput
+    created_at: float
+
+
+class SessionSnapshot(BaseModel):
+    session_id: UUID
+    version: int
+    requirements: dict
+    busy: bool
+    turns: list[HistoryTurn]
+    has_more: bool
+    next_after: int
+
+def create_app(*, store_path='.cache/shopping/sessions.sqlite3', advisor_factory=None,
+               retrieval='local', evidence_file=None, cors_origins=()):
+    """No network/key access at import time. Capability auth is for a local MVP,
+    not a replacement for the web application's user authentication.
+    """
+    if retrieval not in ('local', 'gemini'):
+        raise ValueError('retrieval must be local or gemini')
+
+    def default_advisor():
+        load_env()
+        repository = FixtureCatalogRepository()
+        if evidence_file:
+            repository = DocumentFileRepository(repository, evidence_file)
+        return Advisor(GeminiModel(), ProductTools(repository, build_evidence_search(retrieval)))
+
+    factory = advisor_factory or default_advisor
+
+    @asynccontextmanager
+    async def lifespan(app):
+        app.state.store = SessionStore(store_path)
+        yield
+
+    app = FastAPI(title='Shopping Advisor API', version='0.1.0', lifespan=lifespan,
+                  description='Fixture-backed local MVP. Session token required for session resources; never send Gemini keys from frontend.')
+    if cors_origins:
+        if '*' in cors_origins:
+            raise ValueError('Configure explicit CORS origins')
+        app.add_middleware(CORSMiddleware, allow_origins=list(cors_origins),
+                           allow_methods=['GET', 'POST', 'DELETE'],
+                           allow_headers=['Authorization', 'Content-Type'])
+    security = HTTPBearer()
+
+    def bearer(credentials: HTTPAuthorizationCredentials = Depends(security)):
+        return credentials.credentials
+
+    @app.exception_handler(SessionNotFound)
+    async def not_found(request, error):
+        return JSONResponse(status_code=404, content={'detail': 'Session not found'})
+
+    @app.exception_handler(SessionConflict)
+    async def conflict(request, error):
+        return JSONResponse(status_code=409, content={'detail': str(error)})
+
+    @app.get('/health')
+    def health():
+        return {'status': 'ok', 'retrieval': retrieval, 'is_mock': True}
+
+    @app.post('/sessions', status_code=201, response_model=SessionCreated)
+    def create_session(request: Request):
+        return request.app.state.store.create()
+
+    @app.get('/sessions/{session_id}', response_model=SessionSnapshot)
+    def read_session(session_id: UUID, request: Request, token: str = Depends(bearer),
+                     after: int = Query(default=0, ge=0), limit: int = Query(default=50, ge=1, le=100)):
+        return request.app.state.store.read(str(session_id), token, after, limit)
+
+    @app.delete('/sessions/{session_id}', status_code=204)
+    def delete_session(session_id: UUID, request: Request, token: str = Depends(bearer)):
+        request.app.state.store.delete(str(session_id), token)
+
+    @app.post('/sessions/{session_id}/messages', response_model=MessageOutput,
+              responses={409: {'description': 'Busy, stale version or request ID conflict'},
+                         502: {'description': 'Advisor/model failed; response cached, conversation unchanged'},
+                         503: {'description': 'Advisor not configured; retry same request after configuration'}})
+    def message(session_id: UUID, body: MessageInput, request: Request, token: str = Depends(bearer)):
+        store = request.app.state.store
+        turn = store.begin(str(session_id), token, str(body.request_id), body.query, body.expected_version)
+        if not isinstance(turn, TurnLease):
+            # Identical retry: cached result, no model invocation.
+            code = 502 if turn['response'].get('metadata', {}).get('error_code') else 200
+            return JSONResponse(status_code=code, content=turn)
+        try:
+            try:
+                advisor = factory()
+            except ValueError:
+                raise HTTPException(503, 'Advisor configuration unavailable') from None
+            response = advisor.respond(body.query, turn.conversation)
+            # Validate application boundary even with custom advisor implementations.
+            AdvisorOutput.model_validate(response)
+            failed = bool(response.get('metadata', {}).get('error_code'))
+            result = store.complete(turn, response, commit_state=not failed)
+        except HTTPException:
+            store.release(turn)
+            raise
+        except SessionConflict:
+            store.release(turn)
+            raise
+        except Exception:
+            store.release(turn)
+            logger.error('Chat turn failed before persistence')
+            raise HTTPException(503, 'Unable to process message; retry later') from None
+        return JSONResponse(status_code=502 if failed else 200, content=result)
+
+    return app

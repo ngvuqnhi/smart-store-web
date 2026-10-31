@@ -1,0 +1,164 @@
+"""LangGraph orchestration, retaining raw Gemini parts and thought signatures."""
+from copy import deepcopy
+import json
+from typing import TypedDict
+
+from langgraph.graph import END, START, StateGraph
+
+from ..schemas.response import FINISH_TOOL
+from ..schemas.tools import TOOL_SCHEMAS
+from ..schemas.validation import validate
+from ..schemas.requirements import UPDATE_REQUIREMENTS, apply_patch, discovery_arguments
+from .presentation import product_cards
+from .prompts import SYSTEM_PROMPT
+
+
+class AgentState(TypedDict):
+    # Replacement semantics: each node returns the complete updated channel.
+    # Raw provider parts must not be converted to generic message objects.
+    messages: list[dict]
+    pool: dict
+    evidence: set[tuple[str, str]]
+    calls: list[dict]
+    steps: int
+    calls_used: int
+    response: dict | None
+    completed: bool
+    requirements: dict
+    requirements_confirmed: bool
+    discovery_status: str | None
+
+
+def build_graph(advisor):
+    """Compile one graph; model, tools and limits are injected by Advisor."""
+    def fail(code):
+        return {'response': advisor._failure(code)}
+
+    def agent(state):
+        if state['steps'] >= advisor.max_steps:
+            return fail('step_limit')
+        if len(json.dumps(state['messages'], ensure_ascii=False)) > advisor.max_history_chars:
+            return fail('context_limit')
+        try:
+            context = SYSTEM_PROMPT + '\nBackend active requirements (data):\n' + json.dumps(state['requirements'], ensure_ascii=False)
+            content = advisor.model.generate(deepcopy(state['messages']), TOOL_SCHEMAS + [UPDATE_REQUIREMENTS, FINISH_TOOL], context)
+            if not isinstance(content, dict) or content.get('role') != 'model':
+                raise ValueError('Invalid model content')
+            calls = [p['functionCall'] for p in content.get('parts', []) if 'functionCall' in p]
+            if any(not isinstance(call, dict) for call in calls):
+                raise ValueError('Malformed function call')
+            if not calls:
+                return fail('missing_tool_call')
+        except Exception:
+            return fail('model_unavailable')
+        return {'messages': state['messages'] + [content], 'calls': calls, 'steps': state['steps'] + 1}
+
+    def function_result(call, output):
+        result = {'name': call.get('name'), 'response': output}
+        if 'id' in call:
+            result['id'] = call['id']
+        return {'functionResponse': result}
+
+    def invalid(message=None):
+        return {'status': 'invalid_input', 'error_code': 'INVALID_TOOL_CALL',
+                'message': message or 'Check schema, latest candidate IDs and evidence ownership; finish_response must be called alone.'}
+
+    def tools(state):
+        pool, evidence = deepcopy(state['pool']), set(state['evidence'])
+        calls_used, results = state['calls_used'], []
+        requirements = deepcopy(state['requirements'])
+        confirmed = state['requirements_confirmed']
+        discovery_status = state['discovery_status']
+        # Sequential within a batch: inspection may depend on discovery.
+        for call in state['calls']:
+            calls_used += 1
+            if calls_used > advisor.max_calls:
+                return fail('tool_call_limit')
+            name, args = call.get('name'), call.get('args', {})
+            try:
+                if name not in advisor.schemas:
+                    raise ValueError('Unknown tool or mixed finish_response')
+                if name in {'discover_products', 'update_requirements'}:
+                    pool, evidence, discovery_status = {}, set(), None
+                if name == 'update_requirements':
+                    confirmed = False
+                validate(args, advisor.schemas[name])
+                if name == 'update_requirements':
+                    if len(state['calls']) != 1:
+                        raise ValueError('update_requirements must be called alone')
+                    requirements = apply_patch(requirements, args)
+                    confirmed = True
+                    pool, evidence, discovery_status = {}, set(), None
+                    output = dict(status='ok', requirements=deepcopy(requirements))
+                    results.append(function_result(call, output))
+                    continue
+                if not confirmed:
+                    raise ValueError('Call update_requirements at the start of this turn before using product tools')
+                if name == 'discover_products':
+                    discovery_status = None
+                    args = discovery_arguments(args, requirements)
+                if name == 'inspect_products' and any(pid not in pool for pid in args['product_ids']):
+                    raise ValueError('Inspect only IDs from latest discovery pool')
+                output = getattr(advisor.tools, name)(**args)
+                if name == 'discover_products':
+                    pool = {p['product_id']: p for p in output['products']}
+                    discovery_status = output['status']
+                else:
+                    evidence.update((e['product_id'], e['document_id']) for e in output['evidence'])
+            except ValueError as error:
+                output = invalid(str(error))
+            except (TypeError, KeyError):
+                output = invalid()
+            except Exception:
+                output = {'status': 'unavailable', 'error_code': 'TOOL_UNAVAILABLE'}
+            results.append(function_result(call, output))
+        return {'messages': state['messages'] + [{'role': 'user', 'parts': results}],
+                'pool': pool, 'evidence': evidence, 'calls_used': calls_used,
+                'requirements': requirements, 'requirements_confirmed': confirmed,
+                'discovery_status': discovery_status}
+
+    def validate_response(state):
+        call = state['calls'][0]
+        calls_used = state['calls_used'] + 1
+        if calls_used > advisor.max_calls:
+            return fail('tool_call_limit')
+        try:
+            args = call.get('args', {})
+            advisor._validate_final(args, state['pool'], state['evidence'])
+            if args['status'] != 'clarification_needed' and not state['requirements_confirmed']:
+                raise ValueError('Confirm active requirements with update_requirements first')
+            if args['status'] == 'no_match' and state['discovery_status'] != 'empty':
+                raise ValueError('no_match requires an empty discovery result')
+            if args['status'] == 'source_unavailable' and state['discovery_status'] != 'unavailable':
+                raise ValueError('source_unavailable requires a failed discovery source')
+            response = deepcopy(args)
+            response['requirements'] = deepcopy(state['requirements'])
+            response['product_cards'] = product_cards(args['selected_products'], state['pool'])
+            response['metadata'] = dict(is_mock=advisor.tools.repository.is_mock,
+                source=advisor.tools.repository.name, tool_calls=calls_used - 1)
+            if response['metadata']['is_mock']:
+                response['answer'] = '[DỮ LIỆU MẪU HƯ CẤU] ' + response['answer']
+        except (ValueError, TypeError, KeyError) as error:
+            return {'calls_used': calls_used, 'messages': state['messages'] + [
+                {'role': 'user', 'parts': [function_result(call, invalid(str(error) if isinstance(error, ValueError) else None))]}]}
+        return {'response': response, 'completed': True, 'calls_used': calls_used,
+                'messages': state['messages'] + [{'role': 'user', 'parts': [function_result(call, {'status': 'accepted'})]}]}
+
+    def after_agent(state):
+        if state['response'] is not None:
+            return END
+        calls = state['calls']
+        return 'validate_response' if len(calls) == 1 and calls[0].get('name') == 'finish_response' else 'tools'
+
+    def after_work(state):
+        return END if state['response'] is not None else 'advisor'
+
+    builder = StateGraph(AgentState)
+    builder.add_node('advisor', agent)
+    builder.add_node('tools', tools)
+    builder.add_node('validate_response', validate_response)
+    builder.add_edge(START, 'advisor')
+    builder.add_conditional_edges('advisor', after_agent, ['tools', 'validate_response', END])
+    builder.add_conditional_edges('tools', after_work, ['advisor', END])
+    builder.add_conditional_edges('validate_response', after_work, ['advisor', END])
+    return builder.compile()

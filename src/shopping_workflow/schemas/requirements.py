@@ -1,0 +1,79 @@
+"""Validated patches to the session's active shopping requirements."""
+from copy import deepcopy
+
+from .tools import _CONSTRAINTS, _STRING_LIST
+from .validation import validate
+from ..retrieval.filters import parse_request
+
+UPDATE_REQUIREMENTS = {
+    'name': 'update_requirements',
+    'description': (
+        'At the start of EVERY user turn, record or confirm the active requirements before discovery. '
+        'Patch only fields explicitly changed by the user; preserve all others. '
+        'An empty patch confirms unchanged requirements. Call alone. '
+        'Use remove_hard_constraints to remove constraints explicitly withdrawn by the user. '
+        'soft_intents, when supplied, REPLACES the list; include intents still relevant.'
+    ),
+    'parameters': {
+        'type': 'object', 'additionalProperties': False,
+        'properties': {
+            'category': {'type': 'string', 'enum': ['laptop']},
+            'hard_constraints': {'type': 'object', 'additionalProperties': False, 'properties': _CONSTRAINTS},
+            'remove_hard_constraints': {'type': 'array', 'maxItems': len(_CONSTRAINTS),
+                                        'items': {'type': 'string', 'enum': list(_CONSTRAINTS)}},
+            'soft_intents': _STRING_LIST,
+        },
+    },
+}
+
+
+def empty_requirements():
+    return {'category': '', 'hard_constraints': {}, 'soft_intents': [], 'revision': 0}
+
+
+def canonical_key(key):
+    return key[7:] if key.startswith('equals_') else key
+
+
+def apply_patch(current, patch):
+    """Atomic patch: bad or conflicting updates leave the current state untouched."""
+    validate(patch, UPDATE_REQUIREMENTS['parameters'])
+    updated = deepcopy(current)
+    if 'category' in patch:
+        updated['category'] = patch['category']
+    additions = {canonical_key(k): v for k, v in patch.get('hard_constraints', {}).items()}
+    # Reject contradictory equality aliases instead of silently dropping one.
+    for key, value in patch.get('hard_constraints', {}).items():
+        if additions[canonical_key(key)] != value:
+            raise ValueError('Conflicting equality aliases')
+    removals = {canonical_key(k) for k in patch.get('remove_hard_constraints', [])}
+    if removals & additions.keys():
+        raise ValueError('Cannot set and remove the same constraint')
+    constraints = updated['hard_constraints']
+    for key in removals:
+        constraints.pop(key, None)
+    constraints.update(additions)
+    if 'soft_intents' in patch:
+        updated['soft_intents'] = list(dict.fromkeys(patch['soft_intents']))
+    if updated['category']:
+        parse_request(updated)
+    elif constraints:
+        raise ValueError('Set category before adding constraints')
+    updated['revision'] += 1
+    return updated
+
+
+def discovery_arguments(args, requirements):
+    """Inject authoritative requirements; reject any attempted filter changes."""
+    if not requirements['category']:
+        raise ValueError('Category is unresolved; ask the user or update_requirements')
+    if args['category'] != requirements['category']:
+        raise ValueError('Discovery category must match current requirements')
+    if 'hard_constraints' in args:
+        supplied = {canonical_key(k): v for k, v in args['hard_constraints'].items()}
+        if supplied != requirements['hard_constraints']:
+            raise ValueError('Do not change filters in discovery; update_requirements first')
+    if 'soft_intents' in args and args['soft_intents'] != requirements['soft_intents']:
+        raise ValueError('Discovery soft_intents must match current requirements')
+    return dict(args, hard_constraints=deepcopy(requirements['hard_constraints']),
+                soft_intents=list(requirements['soft_intents']))

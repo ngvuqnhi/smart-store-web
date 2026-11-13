@@ -3,6 +3,9 @@ spring:
     url: ${SUPABASE_DB_URL:${DB_URL}}
     username: ${SUPABASE_DB_USERNAME:${DB_USERNAME}}
     password: ${SUPABASE_DB_PASSWORD:${DB_PASSWORD}}
+  flyway:
+    default-schema: app
+    schemas: app
 server:
   servlet:
     session:

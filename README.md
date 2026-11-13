@@ -109,13 +109,13 @@ Dữ liệu mẫu chỉ nằm ở `src/main/resources/db/dev/` (catalog) và `co
 
    `SUPABASE_DB_*` được ưu tiên hơn `DB_*` (tên dùng cho Docker local); mẫu có trong `.env.example`.
 
-   Kết quả: schema `serving` (catalog, đang rỗng), schema `app` (dữ liệu do web ghi) và `public.flyway_schema_history` chỉ có V1. Mật khẩu chỉ đặt trong biến môi trường, không ghi vào file được commit. Profile `prod` đặt cookie Secure; khi chạy thử ở http://localhost hãy dùng Chrome.
+   Kết quả: schema `serving` (catalog, đang rỗng), schema `app` (dữ liệu do web ghi) và `app.flyway_schema_history` chỉ có V1. Mật khẩu chỉ đặt trong biến môi trường, không ghi vào file được commit. Profile `prod` đặt cookie Secure; khi chạy thử ở http://localhost hãy dùng Chrome.
 3. **Nạp dữ liệu thật vào `serving`** (pipeline, dbt, Spark JDBC hoặc SQL Editor) theo thứ tự khóa ngoại: `categories` → `suppliers` → `products` → `product_variants` → `offers` → `price_history`. Không ghi vào `app`, không nạp dữ liệu bằng migration Flyway. Cột và ràng buộc xem [gold-data-requirements.md](docs/gold-data-requirements.md) và V1. Để giao diện hiển thị đúng:
    - `categories.id` nên dùng mã có icon sẵn: `laptop`, `pc`, `monitor`, `ram`, `ssd`, `cpu`, `gpu`, `printer` (mã khác vẫn chạy nhưng không có icon); trang chủ có link cố định tới `monitor` và `printer`.
    - `product_variants.specs` là JSON object; bộ lọc đề xuất đọc khóa `ram` và `storage` (ví dụ `"16GB"`).
    - `offers.availability` chỉ nhận `IN_STOCK`/`LOW_STOCK`/`OUT_OF_STOCK`/`UNKNOWN`; giá chưa biết để NULL, đã biết phải > 0; `source_url` phải là https.
 4. **Tạo admin đầu tiên.** Profile `prod` không có tài khoản demo: đăng ký ở `/register`, rồi chạy trong SQL Editor `UPDATE app.users SET role='ADMIN' WHERE email='<email vừa đăng ký>';`.
-5. **Cảnh báo bảo mật của Supabase.** Security Advisor sẽ báo `public.flyway_schema_history` chưa bật RLS vì schema `public` được Data API mở. Web không dùng Data API, chỉ cần chạy `ALTER TABLE public.flyway_schema_history ENABLE ROW LEVEL SECURITY;`. Schema `serving`/`app` không mở qua API trừ khi tự thêm trong cài đặt.
+5. **Cảnh báo bảo mật của Supabase.** Flyway lưu lịch sử ở `app.flyway_schema_history`, không dùng schema `public` đang chứa dữ liệu pipeline. Web không dùng Supabase Data API; schema `serving`/`app` không mở qua API trừ khi tự thêm trong cài đặt.
 
 Nếu lỡ chạy dữ liệu mẫu trên Supabase bằng cách khác, hãy tạo lại database: Flyway ở `prod` sẽ báo lỗi khi thấy V2/V3 trong lịch sử.
 

@@ -27,6 +27,8 @@
         clearTimeout(toastTimer);
         toast.textContent = message;
         toast.hidden = false;
-        toastTimer = setTimeout(() => { toast.hidden = true; }, 3500);
+        toastTimer = setTimeout(() => {
+            toast.hidden = true;
+        }, 3500);
     };
 })();

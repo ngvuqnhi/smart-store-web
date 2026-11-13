@@ -1,0 +1,11 @@
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/smart_store_test}
+    username: ${TEST_DB_USERNAME:smart_store}
+    password: ${TEST_DB_PASSWORD:smart_store_dev}
+  flyway:
+    locations: classpath:db/migration,classpath:db/dev
+app:
+  sample-data: true
+  demo-admin-password: DemoAdmin123!
+  demo-customer-password: DemoCustomer123!

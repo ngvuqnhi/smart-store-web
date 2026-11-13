@@ -1,412 +1,134 @@
 # Smart Store Web
 
-Smart Store Web là dự án website hỗ trợ khách hàng tìm kiếm sản phẩm, so sánh nhà cung cấp, lưu nhu cầu mua sắm vào giỏ hàng và nhận đề xuất từ AI. Website dự kiến ghi nhận hành vi người dùng, tiếp nhận thông tin giao dịch từ nhà cung cấp và đồng bộ dữ liệu với hệ thống Data Engineering (DE).
+Trạng thái đối chiếu code/tài liệu: **05/11/2026**.
 
-README này mô tả trách nhiệm dự kiến của toàn bộ thư mục và các tệp chính để các thành viên thống nhất nơi đặt mã nguồn, giao diện, cấu hình và tài liệu.
+Website tìm kiếm sản phẩm, so sánh giá cùng biến thể, gợi ý theo nhu cầu và chuyển sang nhà cung cấp. Backend Spring Boot đã nối PostgreSQL với dữ liệu mẫu; không có tài khoản nhà bán, duyệt giá, đặt hàng hay thanh toán.
 
-**Trạng thái hiện tại:** đã có bản frontend chạy bằng **Spring Boot 3.5.16 + Thymeleaf, Java 21**, CSS và JavaScript thuần. Giao diện bám theo bản phác thảo Lovable: nền xanh nhạt, màu navy, các thẻ danh mục/sản phẩm và khung so sánh nhà cung cấp. Trợ lý minh họa, ghi nhận hành vi phía trình duyệt và bảng so sánh nhà cung cấp đã có trong bản này. Các mô-đun backend bên dưới vẫn là kiến trúc dự kiến; thiết kế nằm trong `docs/`.
+## Chạy local
 
-## Chạy bản frontend
+Yêu cầu Java 21 và PostgreSQL 14+; Docker là một cách chạy database. Maven Wrapper có sẵn.
 
-Cần JDK 21; Maven Wrapper tự tải Maven 3.9.11 trong lần chạy đầu (cần Internet).
-
-```bash
+```sh
+docker compose up -d postgres
 ./mvnw spring-boot:run
 ```
 
-Windows: `mvnw.cmd spring-boot:run`. Nếu đã cài Maven, dùng `mvn spring-boot:run`.
-Mở **http://localhost:8080**. Đổi cổng bằng `PORT=8081 ./mvnw spring-boot:run`.
-Không cần database, Node.js hay khóa API.
+Mở http://localhost:8080. Profile mặc định `dev` tạo bảng bằng Flyway và nạp catalog mẫu. Không cần API key AI. `.env` được Docker Compose đọc; Spring Boot không tự đọc file này. Khi đổi DB, truyền biến môi trường vào tiến trình Java:
 
-```bash
-./mvnw verify
-java -jar target/smart-store-web-0.0.1-SNAPSHOT.jar
+```sh
+DB_URL=jdbc:postgresql://localhost:5432/smart_store \
+DB_USERNAME=smart_store DB_PASSWORD=smart_store_dev \
+SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
 ```
 
-Nếu muốn dùng lại cache riêng của workspace khi đã có `.local-m2/`, thêm `-Dmaven.repo.local=.local-m2` vào lệnh Maven.
+Tài khoản chỉ tạo trong `dev`/`test`, nếu chưa tồn tại:
 
-| Trang | Đường dẫn | Chức năng hiện có |
+| Vai trò | Email | Mật khẩu local mặc định |
 | --- | --- | --- |
-| Trang chủ | `/` | Tìm kiếm, 8 danh mục, 8 sản phẩm nổi bật, giới thiệu đề xuất |
-| Sản phẩm | `/products` | Tìm theo từ khóa không dấu, lọc danh mục/tồn kho, sắp xếp giá/đánh giá, trạng thái không có kết quả |
-| Chi tiết | `/products/dell-latitude-7420` | Thông số và so sánh 3 chào bán cho cùng sản phẩm |
-| Danh mục | `/categories` | Chuyển đến sản phẩm theo từng danh mục |
-| Nhà cung cấp | `/suppliers`, `/suppliers/tech` | Danh sách và chào bán riêng của từng nhà cung cấp |
-| So sánh | `/suppliers/compare` | Bảng sản phẩm × nhà cung cấp, đánh dấu ô rẻ nhất còn hàng, lọc theo danh mục |
-| Giỏ nhu cầu | `/cart` | Lưu bằng localStorage, tăng/giảm/xóa, tổng giá, đồng bộ giữa tab |
-| Đề xuất | `/recommendations` | Lọc theo ngân sách và danh mục, sắp theo điểm minh họa |
-| Kết quả đề xuất | `/recommendations/results` | Danh sách xếp hạng đầy đủ, thanh điểm, đổi thứ tự theo điểm/giá ngay trên trang |
-| Đăng nhập | `/login` | Giao diện xem trước, trường nhập vô hiệu hóa khi chưa nối xác thực |
-| Đăng ký | `/register` | Giao diện xem trước, không gửi dữ liệu đi |
-| Trang cá nhân | `/profile` | Sản phẩm đã xem và số lượt hoạt động đọc từ trình duyệt, công tắc tạm dừng ghi nhận |
-| Admin | `/admin` | Tổng quan dữ liệu mẫu, chỉ đọc, không quản lý dữ liệu thật |
+| Khách hàng | customer@example.test | DemoCustomer123! |
+| Admin | admin@example.test | DemoAdmin123! |
 
-**Phạm vi demo:** 14 sản phẩm, 3 nhà cung cấp, 42 chào bán. Giá, tồn kho, đánh giá và điểm AI đều là mẫu. Chưa kết nối AI/DE, database, xác thực hay thanh toán. Trợ lý trả lời theo kịch bản soạn sẵn; ghi nhận hành vi chỉ lưu trong `localStorage` và không gửi đi đâu. Trang Admin công khai chỉ chứa dữ liệu mẫu; phải bổ sung xác thực/phân quyền trước khi kết nối dữ liệu thật. Giỏ phân biệt từng chào bán; chào bán hết hàng không thể thêm vào giỏ.
+Có thể đổi `DEMO_ADMIN_PASSWORD` / `DEMO_CUSTOMER_PASSWORD` trước lần chạy đầu. Khởi động lại không ghi đè mật khẩu/tài khoản cũ. Không dùng mật khẩu mẫu ở môi trường công khai.
 
-### Nơi chỉnh giao diện và nối dữ liệu
+Bộ mẫu: **8 danh mục, 14 sản phẩm, 19 biến thể, 6 nhà cung cấp, 114 chào bán, 228 mốc lịch sử giá**. Laptop có hai cấu hình để kiểm tra so sánh đúng biến thể. Có hàng còn, sắp hết, hết và chưa biết; giá có thể NULL. Giá/tình trạng là giả lập. Link mua dùng `https://example.com/...`, không phải URL bán hàng thực. Đã xác nhận NVT là Thuận Computer; tên hiển thị là Thuận Computer, giữ mã nguồn `nvt` để bảo toàn tham chiếu.
 
-- `templates/home/index.html`: trang chủ; `templates/fragments/`: header, footer, thẻ sản phẩm và hình danh mục dùng chung.
-- `static/css/main.css`: màu sắc, bố cục, các breakpoint cho desktop/tablet/mobile.
-- `static/js/main.js`: menu điện thoại, thông báo; `static/js/cart.js`: giỏ hàng trên trình duyệt.
-- `static/js/tracking.js`: ghi nhận hành vi và dựng lại lịch sử cho `/profile`; `static/js/chatbot.js`: trợ lý theo kịch bản; `static/js/recommendation.js`: mức ngân sách gợi ý và đổi thứ tự kết quả.
-- `templates/fragments/chatbot-widget.html`: widget trợ lý, nhúng sẵn trong `fragments/footer` nên có trên mọi trang dùng footer.
-- `product/service/DemoCatalog.java`: nguồn dữ liệu mẫu duy nhất, tách sản phẩm và chào bán; thay bằng service/API khi backend sẵn sàng.
-- `home/controller/StorefrontController.java`: route và dữ liệu cho các template.
-- `src/test/java/vn/nhom05/smartstore/StorefrontTest.java`: kiểm tra render các trang, tìm kiếm, escape đầu vào, tồn kho, lỗi 404 và tài nguyên tĩnh (38 test).
-- `src/test/js/cart.test.cjs`: kiểm tra giỏ hàng, chạy riêng bằng `node --test src/test/js/cart.test.cjs` (không nằm trong `mvnw verify`).
-- `docs/`: kiến trúc, hợp đồng API, mô hình dữ liệu và danh sách sự kiện hành vi.
+## Đã chạy được
 
-Java/Spring Boot tương thích theo [tài liệu Spring Boot 3.5](https://docs.spring.io/spring-boot/3.5/system-requirements.html). Phần mô tả cấu trúc bên dưới bao gồm cả các mô-đun dự kiến chưa triển khai.
+- Đăng ký, đăng nhập/đăng xuất theo phiên; mật khẩu BCrypt, CSRF, CUSTOMER/ADMIN; khóa/đổi quyền có hiệu lực với phiên đang mở.
+- Catalog từ PostgreSQL; tìm kiếm không dấu, lọc/sắp xếp, chọn biến thể, so sánh giá, lịch sử giá, chuyển tới URL đã lưu.
+- Giỏ theo tài khoản trong database; sửa/xóa số lượng nhu cầu 1–99, không giữ tồn kho. Không có giỏ khách hoặc merge giỏ ẩn danh.
+- Hồ sơ và tùy chọn ngừng tracking; 7 loại sự kiện, UUID giữ nguyên khi gửi lại, lịch sử theo tài khoản.
+- Gợi ý bằng bộ lọc danh mục/ngân sách/brand/ram/storage; lưu đầu vào, kết quả và giá tại thời điểm đề xuất. Trả `FALLBACK`, `score=null`, `personalized=false`.
+- Chat trả lời theo kịch bản qua provider; lưu hội thoại/tin nhắn/thẻ sản phẩm và tiếp tục hội thoại theo chủ sở hữu.
+- Admin xem thống kê, quản lý role/status tài khoản và kiểm tra thời điểm crawl/đồng bộ.
 
-## Cấu trúc thư mục
-
-```text
-smart-store-web/
-│
-├── pom.xml                              # Dependency và cấu hình Maven
-├── mvnw                                 # Chạy Maven trên macOS/Linux
-├── mvnw.cmd                             # Chạy Maven trên Windows
-├── .mvn/
-│   └── wrapper/                         # Cấu hình Maven Wrapper
-│
-├── .gitignore
-├── .env.example                         # Mẫu biến môi trường, không chứa mật khẩu thật
-├── README.md                            # Giới thiệu và hướng dẫn chạy
-│
-├── docs/
-│   ├── architecture.md                  # Kiến trúc website
-│   ├── database.md                      # Thiết kế cơ sở dữ liệu
-│   ├── api-contracts.md                 # Quy ước API với AI và hệ thống DE
-│   └── tracking-events.md               # Quy ước sự kiện xem, click, giỏ hàng
-│
-├── src/
-│   ├── main/
-│   │   ├── java/
-│   │   │   └── vn/nhom05/smartstore/
-│   │   │       │
-│   │   │       ├── SmartStoreApplication.java
-│   │   │       │
-│   │   │       ├── config/               # Cấu hình chung
-│   │   │       │   ├── WebConfig.java
-│   │   │       │   └── SecurityConfig.java
-│   │   │       │
-│   │   │       ├── common/               # Thành phần dùng chung
-│   │   │       │   ├── exception/        # Xử lý lỗi
-│   │   │       │   ├── validation/       # Kiểm tra dữ liệu đầu vào
-│   │   │       │   └── util/             # Hàm tiện ích
-│   │   │       │
-│   │   │       ├── home/
-│   │   │       │   └── controller/       # Điều hướng trang chủ
-│   │   │       │
-│   │   │       ├── user/                 # Tài khoản khách hàng
-│   │   │       │   ├── controller/
-│   │   │       │   ├── service/
-│   │   │       │   ├── repository/
-│   │   │       │   ├── entity/
-│   │   │       │   └── dto/
-│   │   │       │
-│   │   │       ├── supplier/             # Nhà cung cấp
-│   │   │       │   ├── controller/
-│   │   │       │   ├── service/
-│   │   │       │   ├── repository/
-│   │   │       │   ├── entity/
-│   │   │       │   └── dto/
-│   │   │       │
-│   │   │       ├── product/              # Sản phẩm, tìm kiếm và lọc
-│   │   │       │   ├── controller/
-│   │   │       │   ├── service/
-│   │   │       │   ├── repository/
-│   │   │       │   ├── entity/
-│   │   │       │   └── dto/
-│   │   │       │
-│   │   │       ├── cart/                 # Giỏ hàng lưu nhu cầu mua sắm
-│   │   │       │   ├── controller/
-│   │   │       │   ├── service/
-│   │   │       │   ├── repository/
-│   │   │       │   ├── entity/
-│   │   │       │   └── dto/
-│   │   │       │
-│   │   │       ├── tracking/             # Ghi nhận hành vi khách hàng
-│   │   │       │   ├── controller/       # Nhận sự kiện và chuyển hướng link mua
-│   │   │       │   ├── service/
-│   │   │       │   ├── repository/
-│   │   │       │   ├── entity/
-│   │   │       │   └── dto/
-│   │   │       │
-│   │   │       ├── conversion/           # Giao dịch phát sinh tại nhà cung cấp
-│   │   │       │   ├── controller/       # Nhận thông báo xác nhận giao dịch
-│   │   │       │   ├── service/
-│   │   │       │   ├── repository/
-│   │   │       │   ├── entity/
-│   │   │       │   └── dto/
-│   │   │       │
-│   │   │       ├── recommendation/       # Hiển thị đề xuất nhà cung cấp
-│   │   │       │   ├── controller/
-│   │   │       │   ├── service/
-│   │   │       │   └── dto/
-│   │   │       │
-│   │   │       ├── chatbot/              # Hội thoại với AI
-│   │   │       │   ├── controller/
-│   │   │       │   ├── service/
-│   │   │       │   └── dto/
-│   │   │       │
-│   │   │       ├── integration/          # Kết nối các hệ thống bên ngoài
-│   │   │       │   ├── ai/
-│   │   │       │   │   ├── client/       # Gọi API AI của Minh Khôi
-│   │   │       │   │   └── dto/          # Dữ liệu gửi/nhận từ AI
-│   │   │       │   ├── lakehouse/
-│   │   │       │   │   ├── client/       # Kết nối hệ thống DE của Nguyên
-│   │   │       │   │   └── dto/
-│   │   │       │   └── supplier/
-│   │   │       │       ├── client/       # API nhà cung cấp nếu có
-│   │   │       │       └── dto/
-│   │   │       │
-│   │   │       └── sync/                 # Đồng bộ dữ liệu website sang DE
-│   │   │           ├── scheduler/        # Tác vụ chạy định kỳ
-│   │   │           ├── service/          # Gửi dữ liệu, thử lại khi lỗi
-│   │   │           ├── repository/
-│   │   │           └── entity/           # Trạng thái và tiến độ đồng bộ
-│   │   │
-│   │   └── resources/
-│   │       ├── application.yml          # Cấu hình chung
-│   │       ├── application-dev.yml      # Cấu hình môi trường phát triển
-│   │       ├── application-prod.yml     # Cấu hình môi trường triển khai
-│   │       │
-│   │       ├── templates/               # HTML có Thymeleaf
-│   │       │   ├── fragments/           # Thành phần giao diện dùng lại
-│   │       │   │   ├── head.html
-│   │       │   │   ├── header.html
-│   │       │   │   ├── footer.html
-│   │       │   │   └── chatbot-widget.html
-│   │       │   ├── home/
-│   │       │   │   └── index.html
-│   │       │   ├── auth/
-│   │       │   │   ├── login.html
-│   │       │   │   └── register.html
-│   │       │   ├── user/
-│   │       │   │   └── profile.html
-│   │       │   ├── supplier/
-│   │       │   │   ├── list.html
-│   │       │   │   ├── detail.html
-│   │       │   │   └── compare.html
-│   │       │   ├── product/
-│   │       │   │   ├── list.html
-│   │       │   │   └── detail.html
-│   │       │   ├── cart/
-│   │       │   │   └── index.html
-│   │       │   ├── recommendation/
-│   │       │   │   ├── request.html
-│   │       │   │   └── results.html
-│   │       │   └── error/
-│   │       │       ├── 404.html
-│   │       │       └── 500.html
-│   │       │
-│   │       ├── static/                  # Tài nguyên trình duyệt tải trực tiếp
-│   │       │   ├── css/
-│   │       │   │   ├── main.css
-│   │       │   │   ├── components/
-│   │       │   │   └── pages/
-│   │       │   ├── js/
-│   │       │   │   ├── main.js
-│   │       │   │   ├── cart.js
-│   │       │   │   ├── tracking.js
-│   │       │   │   ├── chatbot.js
-│   │       │   │   └── recommendation.js
-│   │       │   ├── images/
-│   │       │   └── fonts/
-│   │       │
-│   │       └── db/
-│   │           └── migration/           # SQL quản lý thay đổi schema bằng Flyway
-│   │               └── V1__init_schema.sql
-│   │
-│   └── test/
-│       ├── java/
-│       │   └── vn/nhom05/smartstore/     # Test chia theo chức năng như mã nguồn
-│       │       ├── cart/
-│       │       ├── tracking/
-│       │       ├── conversion/
-│       │       └── sync/
-│       └── resources/
-│           └── application-test.yml
-│
-└── target/                              # Maven tự tạo, không đưa lên Git
-```
-
-## Thư mục gốc và cấu hình dự án
-
-| Đường dẫn | Trách nhiệm |
-| --- | --- |
-| `smart-store-web/` | Thư mục gốc chứa toàn bộ mã nguồn, tài liệu và cấu hình website. |
-| `.mvn/` | Chứa cấu hình Maven dành riêng cho dự án. |
-| `.mvn/wrapper/` | Chứa cấu hình và các thành phần cần thiết của Maven Wrapper để thống nhất phiên bản Maven khi phát triển và build. Đã có cấu hình wrapper Maven 3.9.11. |
-| `docs/` | Lưu tài liệu kỹ thuật và các thỏa thuận giữa nhóm website, AI và DE. |
-| `src/` | Chứa mã nguồn ứng dụng, tài nguyên và mã kiểm thử. |
-| `target/` | Chứa kết quả Maven sinh ra khi build, như mã đã biên dịch, tài nguyên đã xử lý, báo cáo kiểm thử và gói ứng dụng. Không sửa thủ công hoặc đưa lên Git. |
-
-| Tệp | Mục đích dự kiến |
-| --- | --- |
-| `pom.xml` | Khai báo thông tin dự án, phiên bản Java, dependency và plugin build Maven. |
-| `mvnw`, `mvnw.cmd` | Chạy Maven Wrapper trên macOS/Linux và Windows. Đã có wrapper để sử dụng trực tiếp. |
-| `.gitignore` | Loại trừ các tệp sinh tự động, cấu hình cá nhân và bí mật khỏi Git; đã loại trừ `target/`, cache Maven cục bộ và tệp môi trường thực tế. |
-| `.env.example` | Liệt kê tên biến môi trường và giá trị mẫu để người phát triển tạo cấu hình riêng; không chứa mật khẩu hay khóa thật. Việc nạp biến môi trường cần được cấu hình khi triển khai ứng dụng. |
-| `README.md` | Giới thiệu dự án, giải thích cấu trúc và là nơi bổ sung hướng dẫn cài đặt, chạy ứng dụng khi có triển khai. |
-
-## Tài liệu kỹ thuật trong docs
-
-| Tệp | Nội dung cần quản lý |
-| --- | --- |
-| `architecture.md` | Kiến trúc tổng thể, trách nhiệm các mô-đun, luồng xử lý và quan hệ giữa website, AI, DE, nhà cung cấp. |
-| `database.md` | Bảng dữ liệu, trường, khóa, quan hệ, ràng buộc và quy ước lưu trữ. |
-| `api-contracts.md` | Hợp đồng API với AI và DE, cùng nhà cung cấp nếu có: endpoint, xác thực, request/response, mã lỗi, timeout và chính sách thử lại. |
-| `tracking-events.md` | Danh sách và cấu trúc sự kiện như xem sản phẩm, click liên kết, thao tác giỏ hàng; quy ước thời gian, định danh và chống ghi nhận trùng. |
-
-## Mã nguồn ứng dụng
-
-### Các thư mục nền tảng
-
-| Đường dẫn | Trách nhiệm |
-| --- | --- |
-| `src/main/` | Chứa mã nguồn và tài nguyên phục vụ ứng dụng khi chạy. |
-| `src/main/java/` | Chứa mã nguồn Java. |
-| `src/main/java/vn/nhom05/smartstore/` | Package gốc `vn.nhom05.smartstore`. Các cấp `vn/` và `nhom05/` tạo không gian tên; các mô-đun nghiệp vụ nằm bên dưới `smartstore/`. |
-
-Các đường dẫn trong phần mô-đun bên dưới được tính từ `src/main/java/vn/nhom05/smartstore/`.
-
-`SmartStoreApplication.java` là điểm khởi động ứng dụng Spring Boot.
-
-### Cấu hình và thành phần dùng chung
-
-| Thư mục | Trách nhiệm |
-| --- | --- |
-| `config/` | Tập trung cấu hình dùng trên toàn ứng dụng. `WebConfig.java` dành cho cấu hình web/MVC; `SecurityConfig.java` dành cho xác thực, phân quyền và các quy tắc bảo vệ truy cập. |
-| `common/` | Chứa thành phần tái sử dụng giữa nhiều mô-đun, không thuộc riêng một nghiệp vụ. |
-| `common/exception/` | Định nghĩa ngoại lệ và xử lý lỗi tập trung để trả trang lỗi hoặc phản hồi API nhất quán. |
-| `common/validation/` | Chứa quy tắc, annotation và bộ kiểm tra dữ liệu đầu vào dùng chung. |
-| `common/util/` | Chứa hàm tiện ích nhỏ, chẳng hạn xử lý chuỗi, thời gian hoặc định dạng; tránh đưa nghiệp vụ của từng mô-đun vào đây. |
-
-### Quy ước các tầng trong mô-đun
-
-| Thư mục con | Trách nhiệm |
-| --- | --- |
-| `controller/` | Nhận HTTP request, tiếp nhận và kiểm tra đầu vào, gọi service, trả dữ liệu hoặc chọn trang giao diện. |
-| `service/` | Xử lý nghiệp vụ và điều phối các thao tác, giao dịch dữ liệu, repository hoặc tích hợp liên quan. |
-| `repository/` | Đọc và ghi dữ liệu trong cơ sở dữ liệu của website. |
-| `entity/` | Định nghĩa đối tượng ánh xạ dữ liệu lưu trữ và các quan hệ giữa chúng. |
-| `dto/` | Định nghĩa dữ liệu trao đổi giữa các tầng hoặc qua API; tách dữ liệu đầu vào/đầu ra khỏi entity lưu trữ. |
-
-### Các mô-đun nghiệp vụ
-
-| Thư mục | Chức năng và trách nhiệm các thư mục con |
-| --- | --- |
-| `home/` | Phục vụ trang chủ. `home/controller/` điều hướng yêu cầu trang chủ và chuẩn bị dữ liệu hiển thị. |
-| `user/` | Quản lý tài khoản khách hàng. `controller/` nhận yêu cầu đăng ký, đăng nhập, hồ sơ; `service/` xử lý nghiệp vụ tài khoản; `repository/` truy cập dữ liệu người dùng; `entity/` mô tả dữ liệu tài khoản; `dto/` chứa dữ liệu biểu mẫu và phản hồi. |
-| `supplier/` | Quản lý thông tin nhà cung cấp. `controller/` phục vụ danh sách, chi tiết và so sánh; `service/` xử lý nghiệp vụ nhà cung cấp; `repository/` truy vấn dữ liệu; `entity/` ánh xạ dữ liệu nhà cung cấp; `dto/` định nghĩa dữ liệu trao đổi. |
-| `product/` | Quản lý thông tin sản phẩm, tìm kiếm và lọc. `controller/` nhận yêu cầu tra cứu; `service/` xử lý tiêu chí tìm kiếm và nghiệp vụ sản phẩm; `repository/` truy vấn dữ liệu; `entity/` mô tả sản phẩm; `dto/` chứa bộ lọc và dữ liệu trả về. |
-| `cart/` | Lưu nhu cầu mua sắm của khách hàng. `controller/` nhận thao tác thêm, sửa, xóa và xem giỏ; `service/` xử lý quy tắc giỏ hàng; `repository/` lưu và đọc giỏ; `entity/` mô tả giỏ và mục trong giỏ; `dto/` chứa dữ liệu thao tác và hiển thị. |
-| `tracking/` | Ghi nhận hành vi khách hàng. `controller/` nhận sự kiện và xử lý yêu cầu chuyển hướng liên kết mua; `service/` kiểm tra, chuẩn hóa và điều phối ghi nhận sự kiện; `repository/` lưu và truy vấn sự kiện; `entity/` mô tả bản ghi hành vi; `dto/` định nghĩa payload sự kiện. |
-| `conversion/` | Ghi nhận giao dịch phát sinh tại nhà cung cấp. `controller/` nhận thông báo xác nhận giao dịch; `service/` xác minh, đối chiếu và xử lý ghi nhận trùng; `repository/` lưu và tra cứu giao dịch; `entity/` mô tả bản ghi giao dịch; `dto/` chứa dữ liệu thông báo và kết quả xử lý. |
-| `recommendation/` | Nhận nhu cầu và hiển thị đề xuất nhà cung cấp. `controller/` nhận yêu cầu đề xuất; `service/` chuẩn bị dữ liệu, gọi tích hợp AI và xử lý kết quả; `dto/` mô tả nhu cầu đầu vào và kết quả đề xuất. |
-| `chatbot/` | Phục vụ hội thoại với AI. `controller/` nhận tin nhắn và trả phản hồi; `service/` điều phối hội thoại và gọi tích hợp AI; `dto/` định nghĩa tin nhắn, ngữ cảnh và dữ liệu phản hồi. |
-
-Giỏ hàng trong cấu trúc này phục vụ lưu nhu cầu mua sắm. `conversion/` ghi nhận giao dịch xảy ra tại nhà cung cấp; việc có hai mô-đun này chưa đồng nghĩa website đã có chức năng thanh toán hoặc quản lý đơn hàng nội bộ.
-
-### Kết nối hệ thống bên ngoài
-
-| Thư mục | Trách nhiệm |
-| --- | --- |
-| `integration/` | Tập trung mã giao tiếp với các hệ thống bên ngoài để các service nghiệp vụ dùng lại. |
-| `integration/ai/` | Nhóm tích hợp hệ thống AI của Minh Khôi. |
-| `integration/ai/client/` | Gửi yêu cầu tới API AI, xử lý kết nối, timeout và lỗi theo hợp đồng API. |
-| `integration/ai/dto/` | Định nghĩa request/response riêng của API AI và hỗ trợ chuyển đổi sang dữ liệu nghiệp vụ website. |
-| `integration/lakehouse/` | Nhóm tích hợp hệ thống DE/lakehouse của Nguyên. |
-| `integration/lakehouse/client/` | Thực hiện giao tiếp kỹ thuật với hệ thống DE theo giao thức đã thống nhất. |
-| `integration/lakehouse/dto/` | Định nghĩa dữ liệu gửi và nhận với hệ thống DE. |
-| `integration/supplier/` | Nhóm tích hợp API của nhà cung cấp nếu có. |
-| `integration/supplier/client/` | Gọi API nhà cung cấp và xử lý phản hồi hoặc lỗi kết nối. |
-| `integration/supplier/dto/` | Định nghĩa dữ liệu trao đổi với nhà cung cấp. |
-
-### Đồng bộ dữ liệu
-
-| Thư mục | Trách nhiệm |
-| --- | --- |
-| `sync/` | Điều phối đồng bộ dữ liệu website sang hệ thống DE. |
-| `sync/scheduler/` | Kích hoạt tác vụ đồng bộ theo lịch định kỳ đã cấu hình. |
-| `sync/service/` | Chọn dữ liệu cần gửi, chia lô nếu cần, gọi client DE, xử lý thử lại và cập nhật tiến độ. |
-| `sync/repository/` | Đọc và ghi trạng thái, tiến độ hoặc các bản ghi phục vụ đồng bộ. |
-| `sync/entity/` | Mô tả dữ liệu lưu trữ về trạng thái, mốc xử lý và tiến độ đồng bộ. |
-
-`sync/` quyết định dữ liệu nào cần đồng bộ và thời điểm xử lý; `integration/lakehouse/` đảm nhiệm việc giao tiếp với hệ thống DE.
-
-## Tài nguyên và giao diện
-
-### Cấu hình ứng dụng
-
-`src/main/resources/` chứa cấu hình, template, tài nguyên tĩnh và các script cơ sở dữ liệu được đóng gói cùng ứng dụng.
-
-| Tệp | Mục đích |
-| --- | --- |
-| `application.yml` | Cấu hình chung cho ứng dụng. |
-| `application-dev.yml` | Cấu hình riêng khi kích hoạt profile `dev`, phục vụ phát triển. |
-| `application-prod.yml` | Cấu hình riêng khi kích hoạt profile `prod`, phục vụ triển khai. Thông tin bí mật cần lấy từ môi trường hoặc hệ thống quản lý bí mật. |
-
-### Template Thymeleaf
-
-Các đường dẫn sau nằm trong `src/main/resources/`.
-
-| Thư mục | Trách nhiệm và tệp giao diện |
-| --- | --- |
-| `templates/` | Chứa HTML Thymeleaf được xử lý phía máy chủ trước khi trả cho trình duyệt. |
-| `templates/fragments/` | Thành phần giao diện dùng lại: `head.html` chứa metadata và khai báo tài nguyên; `header.html` chứa phần đầu trang và điều hướng; `footer.html` chứa chân trang; `chatbot-widget.html` chứa khung tương tác chatbot. |
-| `templates/home/` | `index.html` hiển thị trang chủ. |
-| `templates/auth/` | `login.html` và `register.html` hiển thị biểu mẫu đăng nhập, đăng ký. |
-| `templates/user/` | `profile.html` hiển thị và hỗ trợ cập nhật hồ sơ khách hàng. |
-| `templates/supplier/` | `list.html`, `detail.html`, `compare.html` phục vụ danh sách, chi tiết và so sánh nhà cung cấp. |
-| `templates/product/` | `list.html` và `detail.html` hiển thị danh sách, kết quả tìm kiếm/lọc và chi tiết sản phẩm. |
-| `templates/cart/` | `index.html` hiển thị giỏ hàng và các thao tác thay đổi nhu cầu mua sắm. |
-| `templates/recommendation/` | `request.html` nhận nhu cầu đề xuất; `results.html` hiển thị kết quả đề xuất nhà cung cấp. |
-| `templates/error/` | `404.html` hiển thị lỗi không tìm thấy; `500.html` hiển thị lỗi máy chủ. |
-
-### Tài nguyên tĩnh
-
-| Thư mục | Trách nhiệm |
-| --- | --- |
-| `static/` | Chứa tài nguyên được phục vụ trực tiếp cho trình duyệt. |
-| `static/css/` | Chứa stylesheet; `main.css` định nghĩa kiểu nền tảng và quy tắc dùng chung. |
-| `static/css/components/` | Chứa CSS cho thành phần tái sử dụng như nút, thẻ sản phẩm, thanh điều hướng và khung chat. |
-| `static/css/pages/` | Chứa CSS riêng cho từng trang hoặc nhóm chức năng. |
-| `static/js/` | Chứa JavaScript xử lý tương tác phía trình duyệt. |
-| `static/images/` | Chứa tài nguyên ảnh tĩnh của giao diện như logo, biểu tượng và ảnh mặc định. |
-| `static/fonts/` | Chứa các tệp phông chữ được phục vụ cùng website. |
-
-Trong `static/js/`, `main.js` xử lý tương tác chung; `cart.js` xử lý thao tác giỏ hàng; `tracking.js` ghi sự kiện hành vi vào `localStorage` và dựng lại lịch sử cho trang cá nhân (chưa gửi lên máy chủ, xem `docs/tracking-events.md`); `chatbot.js` điều khiển widget hội thoại và trả lời theo kịch bản soạn sẵn; `recommendation.js` thêm mức ngân sách gợi ý cho biểu mẫu và đổi thứ tự danh sách kết quả ngay trên trang.
-
-### Migration cơ sở dữ liệu
-
-| Thư mục | Trách nhiệm |
-| --- | --- |
-| `db/` | Nhóm tài nguyên liên quan đến cơ sở dữ liệu. |
-| `db/migration/` | Chứa các script SQL quản lý phiên bản schema bằng Flyway khi dependency và cấu hình Flyway được bổ sung. `V1__init_schema.sql` dành cho phiên bản khởi tạo schema. |
-
-Khi một migration đã được áp dụng ở môi trường dùng chung, thay đổi schema tiếp theo nên được đưa vào migration phiên bản mới để giữ lịch sử nhất quán.
+Chưa nối Gold, chưa gửi events sang DE (`synced_at` vẫn NULL), chưa có AI thật/cá nhân hóa. Bộ lọc chưa diễn giải `needsText`; trường này chỉ được lưu. Session lưu trong bộ nhớ ứng dụng, hết hạn sau 30 phút; khởi động lại cần đăng nhập, dữ liệu cá nhân trong DB vẫn còn. Catalog hiện dùng truy vấn đơn giản cho bộ mẫu; cần tối ưu truy vấn/phân trang trước khi nạp dữ liệu lớn.
 
 ## Kiểm thử
 
-| Đường dẫn | Trách nhiệm |
+Chạy trên **database riêng**, không trỏ vào database có dữ liệu cần giữ. Compose chỉ tạo smart_store; cần tạo smart_store_test trước khi chạy Maven tests. Tests tạo tài khoản và dữ liệu nghiệp vụ để kiểm tra ownership/persistence.
+
+Với container Compose đã chạy, tạo DB kiểm thử một lần:
+
+```sh
+docker compose exec postgres createdb -U smart_store smart_store_test
+```
+
+```sh
+TEST_DB_URL=jdbc:postgresql://localhost:5432/smart_store_test \
+TEST_DB_USERNAME=smart_store TEST_DB_PASSWORD=smart_store_dev \
+./mvnw test
+python3 scripts/check-schema.py
+npm ci        # lần đầu: cài ESLint, Prettier, jsdom (cần Node.js 20+)
+npm run check # định dạng + lint + test JavaScript
+```
+
+### JavaScript phía trình duyệt
+
+| Lệnh | Việc làm |
 | --- | --- |
-| `src/test/` | Chứa mã và tài nguyên kiểm thử, tách khỏi mã chạy chính. |
-| `src/test/java/` | Chứa các lớp kiểm thử Java. |
-| `src/test/java/vn/nhom05/smartstore/` | Package gốc của kiểm thử, tương ứng với package ứng dụng; các cấp `vn/` và `nhom05/` giữ cùng không gian tên với mã chính. |
-| `src/test/java/vn/nhom05/smartstore/cart/` | Kiểm thử nghiệp vụ và API giỏ hàng, ví dụ thêm, cập nhật, xóa mục và kiểm tra dữ liệu không hợp lệ. |
-| `src/test/java/vn/nhom05/smartstore/tracking/` | Kiểm thử tiếp nhận, lưu sự kiện và chuyển hướng liên kết mua. |
-| `src/test/java/vn/nhom05/smartstore/conversion/` | Kiểm thử xác nhận giao dịch, đối chiếu và chống ghi nhận trùng. |
-| `src/test/java/vn/nhom05/smartstore/sync/` | Kiểm thử chọn dữ liệu đồng bộ, cập nhật tiến độ, xử lý lỗi và thử lại. |
-| `src/test/resources/` | Chứa cấu hình và dữ liệu phục vụ kiểm thử. `application-test.yml` dành cho cấu hình khi kích hoạt profile `test`, giúp tách môi trường kiểm thử khỏi dữ liệu thật. |
+| `npm run lint` | ESLint: bắt lỗi (biến chưa khai báo, so sánh `==`, race condition sau `await`...), cấu hình ở `eslint.config.mjs` |
+| `npm run format` | Prettier: định dạng lại `static/js` và `src/test/js` theo `.prettierrc.json` |
+| `npm run format:check` | Chỉ kiểm tra định dạng, không sửa file |
+| `npm test` | Chạy `src/test/js/*.test.cjs`; các script thật được nạp vào DOM giả (jsdom, `browser.cjs`) với server giả |
+| `npm run check` | Chạy cả ba bước trên, dùng trước khi commit |
 
-## Quy ước đặt mã nguồn
+Test hiện có: định dạng tiền và CSRF (`api`), giỏ hàng (`cart`), chatbot (`chatbot`), hàng đợi ghi nhận hành vi (`tracking`).
 
-- Đặt mã theo mô-đun nghiệp vụ trước, sau đó chọn tầng `controller`, `service`, `repository`, `entity` hoặc `dto` phù hợp.
-- Đặt mã gọi hệ thống bên ngoài trong `integration/`; service nghiệp vụ gọi lại các client này.
-- Chỉ đưa thành phần dùng chung vào `common/` khi có nhu cầu tái sử dụng rõ ràng.
-- Đặt giao diện trong `templates/`, CSS/JavaScript/ảnh/phông chữ trong `static/` và thay đổi schema trong `db/migration/`.
-- Cập nhật `docs/` khi thay đổi kiến trúc, mô hình dữ liệu, hợp đồng API hoặc cấu trúc sự kiện.
-- Không lưu mật khẩu, token, khóa API hay tệp cấu hình chứa bí mật trong Git.
+### Định dạng Java
+
+Code Java theo [palantir-java-format](https://github.com/palantir/palantir-java-format) qua Spotless (cấu hình trong `pom.xml`). `./mvnw spotless:apply` định dạng lại toàn bộ; `./mvnw verify` (và `scripts/test-backend.sh`) báo lỗi nếu có file chưa định dạng.
+
+Nếu máy có bộ công cụ PostgreSQL local (`initdb`, `pg_ctl`, `createdb`), lệnh sau tự tạo database tạm, chạy test rồi dừng server:
+
+```sh
+./scripts/test-backend.sh
+```
+
+Có thể đặt `PG_BINDIR`, `TEST_PG_PORT`, `MAVEN_REPO_LOCAL` nếu cần. Thư mục tạm được in ra và giữ lại để xem log; script không xóa database có sẵn.
+
+## Migration và môi trường thật
+
+`V1__init_schema.sql` thay bản nháp chưa bật Flyway trước đây. **Từ lúc bắt đầu dùng Flyway, không sửa migration đã áp dụng**; thay đổi tiếp theo phải có migration mới. V2 dành cho seed và V3 cập nhật tên Thuận Computer ở dev/test nên migration chung tiếp theo dùng số chưa trùng, từ V4. Nếu đã tự chạy DDL cũ trước đó, dùng database local mới hoặc lập migration chuyển đổi riêng; không tự reset/baseline database cũ.
+
+`db/dev/V2__sample_catalog.sql` chỉ nạp ở dev/test. Production chỉ đọc `db/migration`; không chuyển database đã nạp seed dev sang production. Chỉ bật profile `prod` khi triển khai thật, không bật kèm dev/test. Profile này yêu cầu DB_URL/DB_USERNAME/DB_PASSWORD, cookie Secure và không tạo tài khoản mẫu. Provision Admin thật qua quy trình vận hành riêng; chưa có luồng bootstrap Admin production. Trước khi mở công khai cần phân quyền DB riêng cho migration/pipeline/web, giới hạn tốc độ đăng nhập và chốt triển khai session nếu chạy nhiều instance.
+
+## Kết nối Supabase và nạp dữ liệu thật
+
+Dữ liệu mẫu chỉ nằm ở `src/main/resources/db/dev/` (catalog) và `config/DemoAccounts.java` (2 tài khoản demo); cả hai chỉ chạy ở profile `dev`/`test`. Với Supabase **luôn chạy profile `prod`**. Profile `dev` tự dừng nếu database (`SUPABASE_DB_URL` hoặc `DB_URL`) không phải localhost (`DevDatabaseGuard`), để catalog mẫu và tài khoản demo mật khẩu công khai không lọt vào database dùng chung.
+
+1. **Lấy chuỗi kết nối.** Supabase → project → **Connect** → **Session pooler** (chạy được trên mạng IPv4). Không dùng *Transaction pooler* (cổng 6543) cho web/Flyway; kết nối trực tiếp `db.<ref>.supabase.co` chỉ có IPv6 nếu chưa bật add-on IPv4.
+2. **Chạy web một lần để Flyway tạo bảng.** Không tự chạy `V1__init_schema.sql` trong SQL Editor: Flyway sẽ không biết và chạy V1 lần nữa rồi báo lỗi.
+
+   ```sh
+   SPRING_PROFILES_ACTIVE=prod \
+   SUPABASE_DB_URL='jdbc:postgresql://<host-session-pooler>:5432/postgres?sslmode=require' \
+   SUPABASE_DB_USERNAME='postgres.<project-ref>' SUPABASE_DB_PASSWORD='<mật khẩu database>' \
+   ./mvnw spring-boot:run
+   ```
+
+   `SUPABASE_DB_*` được ưu tiên hơn `DB_*` (tên dùng cho Docker local); mẫu có trong `.env.example`.
+
+   Kết quả: schema `serving` (catalog, đang rỗng), schema `app` (dữ liệu do web ghi) và `public.flyway_schema_history` chỉ có V1. Mật khẩu chỉ đặt trong biến môi trường, không ghi vào file được commit. Profile `prod` đặt cookie Secure; khi chạy thử ở http://localhost hãy dùng Chrome.
+3. **Nạp dữ liệu thật vào `serving`** (pipeline, dbt, Spark JDBC hoặc SQL Editor) theo thứ tự khóa ngoại: `categories` → `suppliers` → `products` → `product_variants` → `offers` → `price_history`. Không ghi vào `app`, không nạp dữ liệu bằng migration Flyway. Cột và ràng buộc xem [gold-data-requirements.md](docs/gold-data-requirements.md) và V1. Để giao diện hiển thị đúng:
+   - `categories.id` nên dùng mã có icon sẵn: `laptop`, `pc`, `monitor`, `ram`, `ssd`, `cpu`, `gpu`, `printer` (mã khác vẫn chạy nhưng không có icon); trang chủ có link cố định tới `monitor` và `printer`.
+   - `product_variants.specs` là JSON object; bộ lọc đề xuất đọc khóa `ram` và `storage` (ví dụ `"16GB"`).
+   - `offers.availability` chỉ nhận `IN_STOCK`/`LOW_STOCK`/`OUT_OF_STOCK`/`UNKNOWN`; giá chưa biết để NULL, đã biết phải > 0; `source_url` phải là https.
+4. **Tạo admin đầu tiên.** Profile `prod` không có tài khoản demo: đăng ký ở `/register`, rồi chạy trong SQL Editor `UPDATE app.users SET role='ADMIN' WHERE email='<email vừa đăng ký>';`.
+5. **Cảnh báo bảo mật của Supabase.** Security Advisor sẽ báo `public.flyway_schema_history` chưa bật RLS vì schema `public` được Data API mở. Web không dùng Data API, chỉ cần chạy `ALTER TABLE public.flyway_schema_history ENABLE ROW LEVEL SECURITY;`. Schema `serving`/`app` không mở qua API trừ khi tự thêm trong cài đặt.
+
+Nếu lỡ chạy dữ liệu mẫu trên Supabase bằng cách khác, hãy tạo lại database: Flyway ở `prod` sẽ báo lỗi khi thấy V2/V3 trong lịch sử.
+
+## Tài liệu và cấu trúc
+
+- [Tổng kết công việc đã làm và chức năng project](docs/project-summary.md).
+- [Kiến trúc](docs/architecture.md), [API](docs/api-contracts.md), [tracking](docs/tracking-events.md).
+- [Database](docs/database.md), [hợp đồng Gold đang chốt](docs/gold-data-requirements.md).
+- [Use case](docs/diagrams/use-case-final.drawio), [ERD Chen](docs/diagrams/erd-chen-final.drawio), [schema](docs/diagrams/schema-decimal.drawio).
+- [Đối chiếu use case → dữ liệu](docs/diagram-data-mapping.md), [quyết định thiết kế](docs/diagram-review.md).
+
+Đọc [bảng đối chiếu 25 use case](docs/diagram-data-mapping.md) để biết chức năng nào đã chạy, đang dùng mẫu hoặc còn chờ. `api-contracts.md` mô tả hành vi code hiện tại; `gold-data-requirements.md` là hợp đồng còn cần thống nhất với DE/AI. Các bản vẽ thể hiện phạm vi đích của đồ án, không phải xác nhận mọi tích hợp đã hoàn thành.
+
+Java theo MVC, chia theo chức năng `user`, `product`, `cart`, `tracking`, `recommendation`, `chatbot`, `admin`; mỗi chức năng gồm `controller/` (nhận request), `service/` (nghiệp vụ), `repository/` (SQL), `dto/` (dữ liệu vào/ra), xem [docs/architecture.md](docs/architecture.md). `common` chứa JSON/lỗi dùng chung, `config` chứa bảo mật và cấu hình. Thymeleaf ở `templates`, JavaScript/CSS ở `static`. JDBC dùng SQL tham số hóa; không có Hibernate tự sửa schema. `RecommendationProvider` và `ChatProvider` là điểm thay thế khi nối service thật.
+
+Đã bỏ `DemoCatalog` in-memory, trang kết quả đề xuất cũ dùng điểm gán sẵn và test giỏ localStorage; chức năng tương ứng chuyển sang database/API và kiểm thử tích hợp. Các tài liệu và ba sơ đồ hiện hành được giữ vì vẫn cần cho đồ án.

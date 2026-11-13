@@ -1,0 +1,11 @@
+spring:
+  thymeleaf:
+    cache: false
+  datasource:
+    password: ${SUPABASE_DB_PASSWORD:${DB_PASSWORD:smart_store_dev}}
+  flyway:
+    locations: classpath:db/migration,classpath:db/dev
+app:
+  sample-data: true
+  demo-admin-password: ${DEMO_ADMIN_PASSWORD:DemoAdmin123!}
+  demo-customer-password: ${DEMO_CUSTOMER_PASSWORD:DemoCustomer123!}

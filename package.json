@@ -1,0 +1,19 @@
+{
+  "name": "smart-store-web-frontend",
+  "private": true,
+  "description": "Công cụ kiểm tra và kiểm thử JavaScript phía trình duyệt của Smart Store Web",
+  "scripts": {
+    "lint": "eslint src/main/resources/static/js src/test/js",
+    "format": "prettier --write src/main/resources/static/js src/test/js",
+    "format:check": "prettier --check src/main/resources/static/js src/test/js",
+    "test": "node --test 'src/test/js/*.test.cjs'",
+    "check": "npm run format:check && npm run lint && npm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.14.0",
+    "jsdom": "^29.1.1",
+    "prettier": "^3.9.10"
+  }
+}

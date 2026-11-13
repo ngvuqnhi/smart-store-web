@@ -1,54 +1,72 @@
 # Kiến trúc Smart Store Web
 
-Tài liệu này dành cho thành viên nhóm khi thêm mã nguồn: phần nào đã chạy thật, phần nào còn là thiết kế, và ranh giới giữa web (FE/BE) với hệ thống Data Engineering (DE).
+Đối chiếu code và cấu hình ngày **05/11/2026**.
 
-## Trạng thái
-
-| Lớp | Hiện tại | Dự kiến |
-| --- | --- | --- |
-| Giao diện | Thymeleaf server-side render, CSS/JS thuần, không build step | giữ nguyên hướng này |
-| Dữ liệu | `DemoCatalog` in-memory (14 sản phẩm, 3 nhà cung cấp, 42 chào bán) | PostgreSQL qua Spring Data JPA |
-| Giỏ nhu cầu | `localStorage` trên trình duyệt (`cart.js`) | đồng bộ vào bảng `carts`/`cart_items` khi đã đăng nhập |
-| Đề xuất | lọc theo ngân sách + điểm gán sẵn trong `DemoCatalog` | gọi service đề xuất của DE |
-| Ghi nhận hành vi | `tracking.js` ghi vào `localStorage`, không gửi mạng | gửi batch tới endpoint ingest, đẩy vào lakehouse |
-| Trợ lý | `chatbot.js` trả lời theo kịch bản cố định | nối mô hình hội thoại |
-| Xác thực | chưa có; `/login`, `/register`, `/profile`, `/admin` là giao diện xem trước | Spring Security + BCrypt, chặn `/admin` |
-
-## Luồng hiện tại
+Backend hiện chạy trên Java 21, Spring Boot 3.5, Spring MVC/Thymeleaf, Spring Security, JDBC, Flyway và PostgreSQL 14+ (Compose dùng 16.6; lượt kiểm thử local dùng 14.19). SQL, API và giao diện đã nối với dữ liệu mẫu; Gold và AI là tích hợp đang chờ.
 
 ```text
-Trình duyệt ──GET──> StorefrontController ──> DemoCatalog (in-memory)
-     │                      │
-     │                      └──> Thymeleaf templates ──> HTML hoàn chỉnh
-     └── localStorage: giỏ nhu cầu (cart.js), hành vi (tracking.js)
+Trình duyệt ──HTML / JSON + session + CSRF──> Spring Boot
+                                               │
+                         ┌─────────────────────┼──────────────────────┐
+                         ↓                     ↓                      ↓
+                    serving.*                app.*           Provider gợi ý/chat
+                  catalog đọc         dữ liệu cá nhân ghi      bộ lọc/kịch bản
+                         ↑                     │
+                  seed dev/test                └── events chờ gửi DE
+                  Gold: chưa nối
 ```
 
-Không có lời gọi mạng nào ngoài việc tải chính trang web và tài nguyên tĩnh của nó.
+## Các lớp và trách nhiệm
 
-## Luồng dự kiến
+Backend theo MVC, chia theo chức năng; mỗi chức năng có cùng các lớp:
 
 ```text
-Nhà cung cấp ──> Ingest ──> Lakehouse (DE) ──> Recommendation service
-                                                     │
-Trình duyệt <──HTML/JSON── Spring Boot ──────────────┘
-                 │              │
-                 │              └──> PostgreSQL (catalog, offers, users, carts)
-                 └──event batch──> Ingest endpoint ──> Lakehouse
+vn.nhom05.smartstore.<chức năng>
+├── controller/   nhận request, lấy tài khoản/phiên, gọi service, trả kết quả (không SQL, không nghiệp vụ)
+├── service/      nghiệp vụ: kiểm tra dữ liệu, quyền sở hữu, transaction, gọi provider
+├── repository/   SQL duy nhất ở đây (JdbcTemplate, tham số hóa)
+├── dto/          record request/response
+└── provider/     (recommendation, chatbot) điểm thay nguồn AI
 ```
 
-## Phân lớp trong `src/main/java/vn/nhom05/smartstore`
+| Chức năng | Trách nhiệm hiện tại |
+| --- | --- |
+| `home/controller` | Render trang Thymeleaf qua `CatalogService`. |
+| `product` | Catalog, cấu hình, offers, lịch sử giá, URL chuyển trang; không ghi catalog từ API web. |
+| `user`, `config` | BCrypt, đăng nhập form qua API, session, CSRF, role/status được đọc lại mỗi request. |
+| `cart` | Giỏ tài khoản, khóa dòng giỏ khi upsert, số lượng nhu cầu; không suy ra tồn kho số lượng. |
+| `tracking` | Kiểm tra batch, đối chiếu product–offer, gắn user từ phiên, chống trùng bằng UUID. |
+| `recommendation` | Lọc theo danh mục/ngân sách/bộ lọc; gọi provider ngoài transaction rồi lưu request/result trong một transaction. Provider chưa nối AI. |
+| `chatbot` | Kiểm tra chủ sở hữu; lưu tin khách, gọi provider ngoài transaction, rồi lưu trả lời (khóa hội thoại khi ghi để đảm bảo sequence_no). Chỉ gắn thẻ cho mã sản phẩm đang bán. |
+| `admin` | Thống kê, quản lý quyền/trạng thái tài khoản, kiểm tra độ mới catalog. Không chỉnh giá. |
+| `common` | Định dạng lỗi API, `ApiException`, JSON, định dạng tiền/tìm kiếm, khóa phiên. |
 
-- `home/controller` — route và chuẩn bị model cho template. Toàn bộ 14 route hiện nằm ở `StorefrontController`; khi thêm nghiệp vụ, tách theo miền (`product`, `supplier`, `cart`, `recommendation`).
-- `product/service/DemoCatalog` — **nguồn dữ liệu mẫu duy nhất**. Mọi trang đọc qua đây, nên khi có database chỉ cần thay lớp này bằng service thật mà không sửa template.
-- `config` — `SecurityConfig` và `WebConfig` hiện còn rỗng (chưa có `spring-boot-starter-security` trong `pom.xml`).
+`ArchitectureTest` kiểm tra quy ước này mỗi lần `./mvnw verify`: chỉ repository dùng JdbcTemplate, controller không gọi thẳng repository, service không đọc HttpSession/request, mọi lớp nằm đúng thư mục lớp, không import `*`.
 
-## Quy ước giao diện
+SQL dùng tham số; Flyway là nguồn DDL duy nhất. DTO catalog được dùng chung cho JSON và Thymeleaf. JSON giữ nguyên hợp đồng cũ: một số response (lịch sử đề xuất, hội thoại, admin) dùng khóa snake_case qua `@JsonNaming`. Truy vấn catalog hiện ưu tiên rõ ràng cho bộ mẫu, có nhiều truy vấn theo sản phẩm; cần thay bằng truy vấn gộp/phân trang SQL khi dữ liệu tăng.
 
-- Mỗi trang là một template hoàn chỉnh, dùng lại `fragments/head`, `fragments/header`, `fragments/footer`, `fragments/catalog` (`visual`, `categories`, `card`) và `fragments/chatbot-widget`.
-- Widget trợ lý và vùng thông báo (`#toast`) nằm trong `fragments/footer`, nên có mặt trên mọi trang dùng footer; trang lỗi cố tình không có.
-- JavaScript chia theo trách nhiệm, nạp `defer` trong `fragments/head`: `main.js` (menu, toast) → `tracking.js` (định nghĩa `window.storeTrack`) → `cart.js` → `chatbot.js` → `recommendation.js`. Các script sau gọi script trước qua `window.storeTrack?.()` / `window.storeToast?.()`, luôn dùng optional call để không phụ thuộc thứ tự nạp.
-- Mọi script bọc `localStorage` trong `try/catch` và vẫn hoạt động khi trình duyệt chặn lưu trữ.
+## Phiên và quyền
 
-## Ranh giới với DE
+Session JSESSIONID ở bộ nhớ ứng dụng; cookie HttpOnly, SameSite=Lax, Secure ở prod. Tất cả thao tác ghi, kể cả login và register, cần CSRF. Trang HTML riêng tư chuyển tới `/login`; API trả 401. Account ID lấy từ phiên, không nhận userId/role từ body đăng ký hoặc API cá nhân. Khóa hoặc hạ quyền được áp dụng cho phiên đang dùng. Phiên mất khi restart; dữ liệu nghiệp vụ vẫn lưu DB.
 
-Web **không** tính toán điểm đề xuất và **không** xử lý dữ liệu lớn. Web chịu trách nhiệm: render giao diện, thu thập hành vi, gửi hành vi đi, gọi API đề xuất và hiển thị kết quả. Hợp đồng dữ liệu hai chiều nằm ở [api-contracts.md](api-contracts.md) và [tracking-events.md](tracking-events.md).
+Quy tắc đọc/ghi hiện được thực hiện trong code, chưa cưỡng chế bằng credential riêng: `serving` chỉ được runtime đọc; seed dev/test mô phỏng dữ liệu đầu ra pipeline. Ở local, cùng một tài khoản DB chạy Flyway và ứng dụng. Khi triển khai thật phải tách credential migration/pipeline/runtime và cấp SELECT cho runtime trên serving. Chưa cấu hình RLS/Data API Supabase; không đưa password database vào frontend.
+
+## Trình duyệt
+
+`api.js` lấy CSRF và tài khoản hiện tại, truyền cookie cùng nguồn, xử lý lỗi. Tiền JSON là chuỗi decimal; formatter dùng BigInt cho phần nguyên để tránh mất chính xác. `account.js`, `cart.js`, `recommendation.js`, `chatbot.js` gọi API thật. `tracking.js` giữ hàng đợi tạm trong sessionStorage, gửi UUID cố định, bỏ những bản đã được xác nhận. Không còn giỏ hoặc lịch sử cá nhân chính trong localStorage. Hàng đợi tracking là tạm thời, không bảo đảm giao nhận; đọc [tracking-events.md](tracking-events.md) về giới hạn owner/session và opt-out. Thêm vào giỏ chờ dữ liệu giỏ ban đầu tải xong trước khi tính số lượng mới.
+
+## Giới hạn triển khai hiện tại
+
+- UI danh mục/sản phẩm vẫn dùng SVG nội bộ; cột icon_url/image_url đã có nhưng chưa thay hình minh họa trên các thẻ.
+- Catalog chưa có bộ lọc cấu hình/ngân sách riêng; API đề xuất hỗ trợ brand/ram/storage, form chỉ có RAM. Tìm kiếm xét mọi biến thể nhưng giá/lọc còn hàng trong danh sách dùng biến thể mặc định.
+- Profile hiện 50 events, 100 request và 100 hội thoại gần nhất; UI chưa tải thêm. Tin nhắn hội thoại chưa phân trang.
+- Dashboard là 5 số đếm; độ mới nguồn dùng MAX timestamp, chưa có cảnh báo stale hoặc kiểm tra chất lượng dữ liệu.
+- Provider mẫu chưa thực hiện cá nhân hóa, hiểu nhu cầu tự do hay ngữ cảnh hội thoại. Service đề xuất ghi FALLBACK; schema dành sẵn SUCCESS/FAILED cho bước sau.
+
+## Ranh giới tích hợp đang chờ
+
+- Gold: ID chung theo cấu hình, ánh xạ source listing, ID ổn định, độ mới/nhịp đồng bộ và trạng thái tồn kho.
+- RecommendationProvider: hiện FALLBACK, không score/cá nhân hóa, không diễn giải nhu cầu tự do; thay provider khi hợp đồng AI được chốt.
+- ChatProvider: trả lời theo kịch bản, có nhãn rõ ràng. Không gọi nhà cung cấp AI, không cần API key.
+- Events: lưu bền vững trong app.events; chưa có worker gửi DE. synced_at chỉ được cập nhật sau xác nhận ingest ở bước tích hợp.
+- Không có endpoint nhà bán gửi giá hoặc tự đăng ký SELLER.

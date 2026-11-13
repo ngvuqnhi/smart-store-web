@@ -7,3 +7,15 @@ target/
 .env.*
 !.env.example
 .local-m2/
+
+# Công cụ JavaScript (npm)
+node_modules/
+
+# File tạm của Office và backup của draw.io
+~$*
+.~lock.*
+*.bkp
+.$*
+
+# Bản Word xuất từ docs/project-summary.md; chỉ đẩy bản .md
+docs/project-summary.docx

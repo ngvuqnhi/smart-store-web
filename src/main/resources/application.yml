@@ -1,13 +1,32 @@
 spring:
   application:
     name: smart-store-web
-  thymeleaf:
-    cache: false
+  profiles:
+    default: dev
+  # Ưu tiên SUPABASE_DB_*; DB_* là tên dự phòng (Docker local).
   datasource:
-    url: ${SUPABASE_DB_URL:${DB_URL:}}
-    username: ${SUPABASE_DB_USERNAME:${DB_USERNAME:}}
+    url: ${SUPABASE_DB_URL:${DB_URL:jdbc:postgresql://localhost:5432/smart_store}}
+    username: ${SUPABASE_DB_USERNAME:${DB_USERNAME:smart_store}}
     password: ${SUPABASE_DB_PASSWORD:${DB_PASSWORD:}}
+  flyway:
+    locations: classpath:db/migration
+    clean-disabled: true
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+      # Không làm tròn ngầm 1.5 thành 1 cho các trường số nguyên (ví dụ quantity); trả 400 thay vào đó.
+      accept-float-as-int: false
+  thymeleaf:
+    cache: true
 server:
   port: ${PORT:8080}
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        http-only: true
+        same-site: lax
   error:
     include-message: never
+app:
+  sample-data: false

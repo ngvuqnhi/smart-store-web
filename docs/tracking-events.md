@@ -1,49 +1,48 @@
 # Sự kiện hành vi
 
-Danh sách sự kiện web ghi nhận và hình dạng dữ liệu gửi về hệ thống Data Engineering.
+Đối chiếu `tracking` (EventController/EventService) và `tracking.js` ngày **05/11/2026**.
 
-**Trạng thái hiện tại:** [`static/js/tracking.js`](../src/main/resources/static/js/tracking.js) đã ghi nhận đủ 6 loại sự kiện dưới đây, nhưng **chỉ lưu vào `localStorage` của trình duyệt, không gửi bất kỳ yêu cầu mạng nào**. Trang `/profile` đọc lại dữ liệu này để hiển thị lịch sử xem và số lượt hoạt động.
+Browser đã gửi sự kiện tới backend và lưu bền vững trong `app.events`. Chưa có worker gửi sang DE. Dữ liệu lịch sử của tài khoản đọc từ database; sessionStorage chỉ là hàng đợi tạm để retry.
 
-## Lưu trữ phía trình duyệt
+## Hợp đồng ingest
 
-| Khóa | Nội dung |
-| --- | --- |
-| `smart-store.events.v1` | mảng sự kiện, giữ tối đa **200** bản ghi mới nhất |
-| `smart-store.tracking.optout` | `"true"` khi người dùng tạm dừng ghi nhận |
-| `smart-store.cart.v1` | giỏ nhu cầu (của `cart.js`, không phải dữ liệu tracking) |
-
-Mỗi bản ghi:
+`POST /api/v1/events`, JSON, CSRF bắt buộc. Tối đa 50 sự kiện mỗi batch:
 
 ```json
-{ "type": "product_view", "path": "/products/thinkpad-t14", "ts": 1774512000000, "meta": { "id": "thinkpad-t14" } }
+{
+  "events": [{
+    "id": "a8b7e61a-a3d0-4a27-9bbf-f17dcc3d9071",
+    "type": "product_view",
+    "occurredAt": "2026-11-04T04:30:00Z",
+    "path": "/products/dell-latitude-7420",
+    "productId": "dell-latitude-7420",
+    "payload": {}
+  }]
+}
 ```
 
-`ts` là epoch millisecond. Bản ghi sai định dạng bị bỏ khi đọc; mọi truy cập `localStorage` bọc `try/catch` nên trình duyệt chặn lưu trữ thì trang vẫn chạy bình thường, chỉ không có lịch sử.
+Server gắn `user_id` từ phiên, `session_key` từ khóa ngẫu nhiên của phiên server và `received_at` theo giờ server. Không nhận userId/sessionKey do client khai. timestamp phát sinh không được quá 5 phút trong tương lai; client có thể gửi lại bản cũ. Sự kiện không phải bằng chứng giao dịch.
 
-## Danh sách sự kiện
-
-| `type` | Phát sinh khi | `meta` |
+| type | Thời điểm | Tham chiếu / payload |
 | --- | --- | --- |
-| `page_view` | mọi trang, ngay khi `tracking.js` chạy | `{ title }` |
-| `product_view` | mở trang chi tiết sản phẩm | `{ id, name, icon, price, url }` |
-| `search` | URL có tham số `q` không rỗng | `{ query }` (cắt còn 100 ký tự) |
-| `add_to_cart` | bấm nút `[data-add-cart]` chưa bị vô hiệu hóa | `{ offer }` — id chào bán |
-| `recommendation_view` | xem kết quả đề xuất (`?submitted=true` hoặc `/recommendations/results`) | `{ category, budget }` |
-| `chatbot_open` | mở widget trợ lý | `{}` |
+| page_view | Mở trang | payload.title tối đa 200 ký tự do browser tạo |
+| product_view | Mở chi tiết | productId bắt buộc |
+| search | Có q | payload.query được browser cắt 100 ký tự |
+| add_to_cart | Sau API lưu số lượng thành công | offerId bắt buộc; bao gồm cập nhật số lượng nhu cầu |
+| recommendation_view | Hiển thị kết quả gợi ý | payload rỗng |
+| chatbot_open | Mở widget khi đăng nhập | payload rỗng |
+| outbound_click | Bấm link sang nhà cung cấp | offerId bắt buộc |
 
-`product_view` mang sẵn `name`/`icon`/`price` để trang `/profile` dựng lại danh sách "đã xem" mà không cần gọi server. Giá trị đọc từ `data-product-*` trên `<main>` của trang chi tiết — khi đổi template, giữ các thuộc tính này.
+API giới hạn payload 10 khóa/4000 ký tự JSON; không cho event_type ngoài danh sách, path có thể NULL/bỏ trường; khi có phải bắt đầu `/` và tối đa 500 ký tự. `id`, `type`, `occurredAt`, `payload` bắt buộc; `payload` phải là object, có thể `{}`. `productId` tối đa 120 ký tự và phải tồn tại nếu được lưu. Payload là dữ liệu không tin cậy; frontend không gửi email/họ tên/mật khẩu. Query người dùng có thể chứa thông tin cá nhân nên cần thống nhất lọc/retention trước tích hợp DE. Nếu có offerId, backend suy ra productId và từ chối productId mâu thuẫn.
 
-## Quy tắc ghi nhận
+## Chống trùng và lưu trữ
 
-- **Không ghi dữ liệu định danh.** Không email, họ tên, số điện thoại. `search` chỉ giữ từ khóa người dùng tự nhập.
-- **Tôn trọng lựa chọn tạm dừng.** Khi `smart-store.tracking.optout` bằng `"true"`, `window.storeTrack()` trả về ngay và không ghi gì. Công tắc nằm ở `/profile`.
-- **Loại sự kiện là danh sách đóng.** `storeTrack()` bỏ qua `type` không nằm trong 6 loại trên, tránh rác dữ liệu khi thêm tính năng.
-- **Script khác gọi qua `window.storeTrack?.(type, meta)`.** Luôn dùng optional call: nếu `tracking.js` chưa nạp hoặc bị chặn, tính năng gọi nó vẫn hoạt động.
+UUID được tạo một lần bằng crypto.randomUUID và giữ nguyên qua retry. PK events.id + INSERT ON CONFLICT DO NOTHING chống ghi trùng. Cùng một ID gửi lại không sửa payload/user của bản đã lưu. Batch ghi trong transaction. Phản hồi 200 với acceptedIds để client xóa đúng bản đã xác nhận (bao gồm ID đã tồn tại và ID bị bỏ qua do opt-out, không phải số dòng mới ghi); lỗi mạng không được coi là đã nhận.
 
-## Khi nối với DE
+Hàng đợi `smart-store.pending-events.v2` ở sessionStorage tối đa 200 bản. Gửi ngay, định kỳ 10 giây và khi trang chuyển hidden với fetch keepalive. Bản chờ được gắn chủ thể tài khoản/guest, không gửi lại dưới tài khoản khác. Đây là buffer hữu hạn, không bảo đảm giao nhận khi người dùng đóng tab trước khi gửi xong hoặc vượt giới hạn. Không lưu giỏ/hồ sơ trong buffer này.
 
-1. Gửi theo batch tới `POST /api/v1/events` (xem [api-contracts.md](api-contracts.md)), tối đa 50 sự kiện mỗi lần, kèm `sessionKey`; dùng `navigator.sendBeacon` khi rời trang để không chặn điều hướng.
-2. Chỉ xóa bản ghi khỏi `localStorage` sau khi nhận `202`, để mất mạng không mất dữ liệu.
-3. Server gắn `received_at`, `user_id` (nếu đã đăng nhập) và ghi vào bảng `events` — cấu trúc ở [database.md](database.md) — trước khi đẩy sang lakehouse.
-4. `ts` từ trình duyệt là giờ máy người dùng nên có thể lệch; khi phân tích, ưu tiên `received_at` và chỉ dùng `ts` để xếp thứ tự trong cùng một phiên.
-5. Trước khi bật gửi dữ liệu, bổ sung thông báo cho người dùng và bảng chính sách; hiện `/profile` đã ghi rõ dữ liệu không rời khỏi trình duyệt, câu này phải cập nhật cùng lúc.
+Tài khoản ADMIN được xử lý như đã opt-out: hành vi xem để kiểm tra không phải hành vi mua sắm nên không lưu và không gửi sang DE. Nếu tài khoản bật trackingOptOut, server vẫn kiểm tra payload/loại/thời gian/tham chiếu offer trước khi bỏ ghi và trả ignored=true; batch không hợp lệ vẫn có thể lỗi. Browser dừng tạo/gửi sự kiện khi biết tài khoản opt-out. Khi tải trang ở trạng thái opt-out, buffer được xóa; nếu vừa bật opt-out trên profile thì buffer hiện có bị tạm ngừng gửi, chưa được xóa ngay. Tắt opt-out trong cùng trang có thể gửi lại buffer đó. Thao tác giỏ/chat/request vẫn lưu dữ liệu phục vụ chức năng, không bị coi là tracking tùy chọn. Dữ liệu lịch sử cũ không tự xóa. Khách dùng session tạm, không có lịch sử xuyên thiết bị. Nhãn owner phía browser chỉ là user ID hoặc `guest`, không phải session ID; kiểm soát này không bảo đảm gắn lại đúng phiên guest sau khi phiên server hết hạn. Backend gắn user/session tại lúc nhận batch, không xác minh danh tính tại thời điểm phát sinh.
+
+`GET /api/v1/me/events` đọc các loại sự kiện của tài khoản, chưa có tham số lọc riêng product_view. Profile hiện hiển thị 50 sự kiện gần nhất (loại và thời điểm), chưa có phân trang UI hoặc danh sách sản phẩm đã xem riêng. Request gọi thẳng API cart/redirect không tự tạo sự kiện: ghi nhận hiện do JavaScript trên web thực hiện.
+
+`synced_at` NULL đến khi có worker DE nhận xác nhận. Sau đồng bộ vẫn giữ events phục vụ lịch sử. Cần thống nhất source_event_id với DE để chống trùng lần nữa phía Gold, ánh xạ product/offer IDs, chính sách lưu dữ liệu và retry/dead-letter. Chưa có tín hiệu purchase hoặc doanh thu.

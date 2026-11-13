@@ -1,0 +1,76 @@
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {load, json, until} = require('./browser.cjs');
+
+const html = `
+    <button data-price-history="o1" data-supplier-name="Hoàng Hà Mobile" aria-expanded="false">Lịch sử giá</button>
+    <div id="price-history" hidden></div>`;
+
+function historyPage(rows) {
+    const page = load({
+        html,
+        scripts: ['recommendation.js'],
+        route: r => (r.path === '/api/v1/offers/o1/history' ? json(200, rows) : undefined),
+    });
+    const host = () => page.document.getElementById('price-history');
+    const table = () => [...host().querySelectorAll('tbody tr')].map(tr => [...tr.children].map(td => td.textContent));
+    return {...page, host, table};
+}
+
+test('lịch sử giá có tên nhà bán, mới nhất ở trên, ghi rõ tăng giảm và tình trạng tiếng Việt', async () => {
+    const page = historyPage([
+        {recordedAt: '2026-10-30T03:00:00Z', price: '27870000.00', availability: 'IN_STOCK'},
+        {recordedAt: '2026-10-31T03:00:00Z', price: '27870000.00', availability: 'LOW_STOCK'},
+        {recordedAt: '2026-11-01T03:00:00Z', price: '27670000.00', availability: 'OUT_OF_STOCK'},
+        {recordedAt: '2026-11-02T03:00:00Z', price: '27970000.50', availability: 'UNKNOWN'},
+    ]);
+    try {
+        await page.window.storeApi.ready;
+        page.document.querySelector('[data-price-history]').click();
+        await until(() => !page.host().hidden);
+        assert.equal(page.host().querySelector('h3').textContent, 'Lịch sử giá · Hoàng Hà Mobile');
+        const rows = page.table();
+        assert.deepEqual(
+            rows.map(r => r.slice(1)),
+            [
+                ['27.970.000,5 ₫', '▲ 300.000,5 ₫', 'Chưa rõ tình trạng'],
+                ['27.670.000 ₫', '▼ 200.000 ₫', 'Hết hàng'],
+                ['27.870.000 ₫', 'Không đổi', 'Sắp hết hàng'],
+                ['27.870.000 ₫', '—', 'Còn hàng'],
+            ],
+        );
+        assert.match(rows[0][0], /^\d{2}:\d{2} · \d+\/\d+\/2026$/);
+        assert.doesNotMatch(page.host().textContent, /IN_STOCK|OUT_OF_STOCK|LOW_STOCK|UNKNOWN/);
+        assert.equal(page.document.querySelector('[data-price-history]').getAttribute('aria-expanded'), 'true');
+    } finally {
+        page.close();
+    }
+});
+
+test('nút Đóng ẩn khung và trả trạng thái cho nút mở', async () => {
+    const page = historyPage([{recordedAt: '2026-11-01T03:00:00Z', price: '1000.00', availability: 'IN_STOCK'}]);
+    try {
+        await page.window.storeApi.ready;
+        const opener = page.document.querySelector('[data-price-history]');
+        opener.click();
+        await until(() => !page.host().hidden);
+        [...page.host().querySelectorAll('button')].find(b => b.textContent === 'Đóng').click();
+        assert.equal(page.host().hidden, true);
+        assert.equal(opener.getAttribute('aria-expanded'), 'false');
+    } finally {
+        page.close();
+    }
+});
+
+test('chưa có lịch sử thì báo rõ thay vì khung trống', async () => {
+    const page = historyPage([]);
+    try {
+        await page.window.storeApi.ready;
+        page.document.querySelector('[data-price-history]').click();
+        await until(() => !page.host().hidden);
+        assert.match(page.host().textContent, /Chưa có lịch sử giá cho chào bán này\./);
+        assert.equal(page.host().querySelector('table'), null);
+    } finally {
+        page.close();
+    }
+});

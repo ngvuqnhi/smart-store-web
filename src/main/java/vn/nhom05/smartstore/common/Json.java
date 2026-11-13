@@ -1,0 +1,31 @@
+package vn.nhom05.smartstore.common;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.Map;
+import org.springframework.stereotype.Component;
+
+@Component
+public class Json {
+    private final ObjectMapper mapper;
+
+    public Json(ObjectMapper mapper) {
+        this.mapper = mapper;
+    }
+
+    public String write(Object object) {
+        try {
+            return mapper.writeValueAsString(object);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Invalid JSON", e);
+        }
+    }
+
+    public Map<String, Object> object(String text) {
+        try {
+            return mapper.readValue(text, new TypeReference<>() {});
+        } catch (Exception e) {
+            throw new IllegalStateException("Invalid stored JSON", e);
+        }
+    }
+}

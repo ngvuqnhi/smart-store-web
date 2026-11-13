@@ -1,107 +1,136 @@
 'use strict';
-/* Trợ lý minh họa: trả lời theo kịch bản sẵn có, không gọi mô hình AI hay API nào. */
-(() => {
-    const toggle = document.getElementById('chatbot-toggle');
-    const panel = document.getElementById('chatbot-panel');
-    const log = document.getElementById('chatbot-log');
-    const form = document.getElementById('chatbot-form');
-    const input = document.getElementById('chatbot-input');
-    if (!toggle || !panel || !log || !form || !input) return;
-
-    const normalize = value => value.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').toLowerCase();
-    const replies = [
-        {
-            keywords: ['xin chao', 'hello', 'hi ', 'chao ban', 'hey'],
-            text: 'Xin chào! Mình có thể giúp bạn tìm sản phẩm, so sánh nhà cung cấp hoặc lọc theo ngân sách.',
-            link: {label: 'Khám phá sản phẩm', href: '/products'}
-        },
-        {
-            keywords: ['laptop', 'may tinh', 'pc', 'man hinh', 'monitor', 'ram', 'ssd', 'cpu', 'gpu', 'may in', 'printer'],
-            text: 'Bạn có thể lọc theo danh mục, khoảng giá và tình trạng còn hàng ngay trên trang sản phẩm.',
-            link: {label: 'Mở danh mục sản phẩm', href: '/categories'}
-        },
-        {
-            keywords: ['ngan sach', 'trieu', 'gia re', 'duoi', 'de xuat', 'goi y', 'phu hop'],
-            text: 'Nhập danh mục và ngân sách tối đa, hệ thống sẽ lọc các chào bán còn hàng trong ngân sách đó.',
-            link: {label: 'Mở trang đề xuất', href: '/recommendations'}
-        },
-        {
-            keywords: ['so sanh', 'nha cung cap', 'supplier', 're nhat', 'gia tot'],
-            text: 'Bảng so sánh xếp cùng một sản phẩm cạnh giá của cả ba nhà cung cấp, ô rẻ nhất còn hàng được đánh dấu.',
-            link: {label: 'Mở bảng so sánh', href: '/suppliers/compare'}
-        },
-        {
-            keywords: ['gio hang', 'gio nhu cau', 'cart', 'them vao gio'],
-            text: 'Giỏ nhu cầu lưu ngay trên trình duyệt của bạn, tách theo từng chào bán. Thao tác này chưa tạo đơn hàng.',
-            link: {label: 'Mở giỏ nhu cầu', href: '/cart'}
-        },
-        {
-            keywords: ['diem ai', 'ai score', 'diem so', 'thuat toan', 'model', 'tinh diem'],
-            text: 'Điểm AI trong bản trải nghiệm là dữ liệu gán sẵn để minh họa giao diện, chưa phải kết quả từ mô hình.'
-        },
-        {
-            keywords: ['dang nhap', 'dang ky', 'tai khoan', 'mat khau', 'login'],
-            text: 'Đăng nhập và đăng ký hiện là giao diện xem trước. Bạn vẫn dùng được giỏ nhu cầu mà không cần tài khoản.',
-            link: {label: 'Xem trang đăng nhập', href: '/login'}
-        },
-        {
-            keywords: ['thanh toan', 'dat hang', 'van chuyen', 'ship', 'hoa don', 'mua ngay'],
-            text: 'Bản trải nghiệm chưa có thanh toán hay đặt hàng. Bạn có thể lưu lựa chọn vào giỏ nhu cầu để so sánh trước.'
+(async () => {
+    const api = window.storeApi;
+    try {
+        await api.ready;
+        const panel = document.getElementById('chatbot-panel');
+        const log = document.getElementById('chatbot-log');
+        const toggle = document.getElementById('chatbot-toggle');
+        const form = document.getElementById('chatbot-form');
+        const input = document.getElementById('chatbot-input');
+        if (!panel) return;
+        if (api.isAdmin()) {
+            toggle.hidden = true; // admin chỉ xem: không dùng trợ lý mua sắm
+            return;
         }
-    ];
-    const fallback = {
-        text: 'Mình chưa hiểu câu hỏi này. Bạn thử hỏi về tìm sản phẩm, so sánh nhà cung cấp, ngân sách hoặc giỏ nhu cầu nhé.',
-        link: {label: 'Khám phá sản phẩm', href: '/products'}
-    };
-    function answer(question) {
-        const needle = normalize(question) + ' ';
-        return replies.find(reply => reply.keywords.some(keyword => needle.includes(keyword))) || fallback;
-    }
-    function bubble(role, text, link) {
-        const row = document.createElement('div');
-        row.className = 'chatbot-message ' + role;
-        const body = document.createElement('p');
-        body.textContent = text;
-        row.append(body);
-        if (link) {
-            const anchor = document.createElement('a');
-            anchor.className = 'text-link';
-            anchor.href = link.href;
-            anchor.textContent = link.label + ' →';
-            row.append(anchor);
+        const newButton = document.getElementById('chatbot-new');
+        let conversation = null;
+        // true khi người dùng vừa bấm "Mới": không tự mở lại hội thoại gần nhất cho tới khi gửi tin đầu tiên.
+        let fresh = false;
+        if (newButton) newButton.hidden = !api.state.user;
+        function render(messages) {
+            log.replaceChildren();
+            for (const message of messages) {
+                const row = api.element(
+                    'div',
+                    (message.sender === 'USER' ? 'Bạn: ' : 'Trợ lý: ') + message.content,
+                    'chatbot-message',
+                );
+                for (const product of message.products || []) {
+                    const link = api.element('a', product.name);
+                    link.href = '/products/' + encodeURIComponent(product.id);
+                    row.append(api.element('br'), link);
+                }
+                log.append(row);
+            }
+            log.scrollTop = log.scrollHeight;
         }
-        log.append(row);
-        log.scrollTop = log.scrollHeight;
+        toggle.addEventListener('click', async () => {
+            panel.hidden = !panel.hidden;
+            toggle.setAttribute('aria-expanded', String(!panel.hidden));
+            if (panel.hidden) return;
+            if (!api.state.user) {
+                log.replaceChildren(api.element('p', 'Đăng nhập để lưu và tiếp tục hội thoại.'));
+                const link = api.element('a', 'Đăng nhập');
+                link.href = '/login';
+                log.append(link);
+                return;
+            }
+            window.storeTrack?.('chatbot_open');
+            try {
+                if (!conversation && !fresh) {
+                    const latest = (await api.request('/api/v1/conversations'))[0]?.id;
+                    // Trong lúc chờ, người dùng có thể đã gửi tin hoặc bấm "Mới"; không ghi đè lựa chọn đó.
+                    if (!fresh) conversation ||= latest;
+                }
+                if (conversation && !fresh) {
+                    render(await api.request('/api/v1/conversations/' + conversation + '/messages'));
+                }
+            } catch (error) {
+                window.storeToast?.(error.message);
+            }
+            input.focus();
+        });
+        document.getElementById('chatbot-close').addEventListener('click', () => {
+            panel.hidden = true;
+            toggle.setAttribute('aria-expanded', 'false');
+        });
+        // Nút gửi bị khóa không chặn được form.requestSubmit() từ các câu hỏi gợi ý,
+        // nên dùng cờ riêng để mỗi lúc chỉ có một tin đang gửi (tránh tạo hai hội thoại).
+        let sending = false;
+        newButton?.addEventListener('click', () => {
+            if (sending) return;
+            conversation = null;
+            fresh = true;
+            log.replaceChildren(
+                api.element('p', 'Cuộc trò chuyện mới. Bạn đang tìm sản phẩm gì?', 'chatbot-welcome muted'),
+            );
+            input.value = '';
+            input.focus();
+        });
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (!api.state.user) {
+                location.href = '/login';
+                return;
+            }
+            const content = input.value.trim();
+            if (!content || sending) return;
+            sending = true;
+            const button = form.querySelector('button');
+            button.disabled = true;
+            if (newButton) newButton.disabled = true;
+            try {
+                if (!conversation) {
+                    const created = await api.request('/api/v1/conversations', {
+                        method: 'POST',
+                        body: {title: content.slice(0, 200)},
+                    });
+                    // eslint-disable-next-line require-atomic-updates -- cờ sending bảo đảm chỉ một lần gửi chạy
+                    conversation = created.id;
+                    fresh = false;
+                }
+                render(
+                    await api.request('/api/v1/conversations/' + conversation + '/messages', {
+                        method: 'POST',
+                        body: {content},
+                    }),
+                );
+                // Chỉ xóa ô nhập nếu người dùng chưa gõ thêm gì trong lúc chờ trả lời.
+                if (input.value.trim() === content) input.value = '';
+            } catch (error) {
+                window.storeToast?.(error.message);
+            } finally {
+                // eslint-disable-next-line require-atomic-updates -- trả lại cờ do chính lần gửi này đặt
+                sending = false;
+                button.disabled = false;
+                if (newButton) newButton.disabled = false;
+            }
+        });
+        document.querySelectorAll('[data-chat-prompt]').forEach(button =>
+            button.addEventListener('click', () => {
+                input.value = button.dataset.chatPrompt;
+                form.requestSubmit();
+            }),
+        );
+        window.storeOpenConversation = async id => {
+            conversation = id;
+            fresh = false;
+            panel.hidden = false;
+            toggle.setAttribute('aria-expanded', 'true');
+            render(await api.request('/api/v1/conversations/' + id + '/messages'));
+        };
+    } catch (error) {
+        window.storeToast?.(error.message);
     }
-    function ask(question) {
-        const trimmed = question.trim().slice(0, 200);
-        if (!trimmed) return;
-        bubble('from-user', trimmed);
-        const reply = answer(trimmed);
-        bubble('from-bot', reply.text, reply.link);
-    }
-    function setOpen(open) {
-        panel.hidden = !open;
-        toggle.setAttribute('aria-expanded', String(open));
-        if (!open) return;
-        if (log.children.length === 0) {
-            bubble('from-bot', 'Chào bạn! Mình là trợ lý minh họa của Lakehouse Supplier AI. Chọn một câu hỏi nhanh hoặc nhập câu hỏi của bạn.');
-        }
-        window.storeTrack?.('chatbot_open');
-        input.focus();
-    }
-    toggle.addEventListener('click', () => setOpen(panel.hidden));
-    document.getElementById('chatbot-close')?.addEventListener('click', () => { setOpen(false); toggle.focus(); });
-    document.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && !panel.hidden) { setOpen(false); toggle.focus(); }
-    });
-    document.getElementById('chatbot-quick')?.addEventListener('click', event => {
-        const button = event.target.closest('[data-chat-prompt]');
-        if (button) ask(button.dataset.chatPrompt);
-    });
-    form.addEventListener('submit', event => {
-        event.preventDefault();
-        ask(input.value);
-        input.value = '';
-    });
 })();

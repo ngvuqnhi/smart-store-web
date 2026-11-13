@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: ${SUPABASE_DB_URL:${DB_URL}}
+    username: ${SUPABASE_DB_USERNAME:${DB_USERNAME}}
+    password: ${SUPABASE_DB_PASSWORD:${DB_PASSWORD}}
+server:
+  servlet:
+    session:
+      cookie:
+        secure: true
+app:
+  sample-data: false

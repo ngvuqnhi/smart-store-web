@@ -4,30 +4,33 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import vn.nhom05.smartstore.config.CatalogSchema;
 
 /** Truy cập app.carts và app.cart_items (mỗi tài khoản một giỏ). */
 @Repository
 public class CartRepository {
     /** Một dòng giỏ kèm tên để hiển thị; giá và tình trạng lấy từ catalog. */
-    public record Line(UUID offerId, int quantity, String productName, String variantName) {}
+    public record Line(String offerId, int quantity, String productName, String variantName) {}
 
     private final JdbcTemplate db;
+    private final CatalogSchema schema;
 
-    public CartRepository(JdbcTemplate db) {
+    public CartRepository(JdbcTemplate db, CatalogSchema schema) {
         this.db = db;
+        this.schema = schema;
     }
 
     public List<Line> lines(UUID userId) {
         return db.query(
-                """
-                SELECT i.offer_id,i.quantity,p.name AS product_name,v.name AS variant_name
+                ("""
+                SELECT i.listing_key,i.quantity,p.product_name AS product_name,l.product_url AS variant_name
                 FROM app.cart_items i JOIN app.carts c ON c.id=i.cart_id
-                JOIN serving.offers o ON o.id=i.offer_id JOIN serving.product_variants v ON v.id=o.variant_id
-                JOIN serving.products p ON p.id=v.product_id
-                WHERE c.user_id=? ORDER BY i.added_at,i.offer_id
-                """,
+                JOIN public.product_listings l ON l.listing_key::text=i.listing_key
+                JOIN public.products p ON p.product_key=l.product_key
+                WHERE c.user_id=? ORDER BY i.added_at,i.listing_key
+                """).replace("public.", schema.name() + "."),
                 (r, n) -> new Line(
-                        r.getObject("offer_id", UUID.class),
+                        r.getString("listing_key"),
                         r.getInt("quantity"),
                         r.getString("product_name"),
                         r.getString("variant_name")),
@@ -40,17 +43,17 @@ public class CartRepository {
         return db.queryForObject("SELECT id FROM app.carts WHERE user_id=? FOR UPDATE", UUID.class, userId);
     }
 
-    public void saveQuantity(UUID cartId, UUID offerId, int quantity) {
+    public void saveQuantity(UUID cartId, String offerId, int quantity) {
         db.update(
-                "INSERT INTO app.cart_items(cart_id,offer_id,quantity) VALUES (?,?,?) ON CONFLICT(cart_id,offer_id) DO UPDATE SET quantity=excluded.quantity",
+                "INSERT INTO app.cart_items(cart_id,listing_key,quantity) VALUES (?,?,?) ON CONFLICT(cart_id,listing_key) DO UPDATE SET quantity=excluded.quantity",
                 cartId,
                 offerId,
                 quantity);
     }
 
-    public void removeItem(UUID userId, UUID offerId) {
+    public void removeItem(UUID userId, String offerId) {
         db.update(
-                "DELETE FROM app.cart_items WHERE offer_id=? AND cart_id IN (SELECT id FROM app.carts WHERE user_id=?)",
+                "DELETE FROM app.cart_items WHERE listing_key=? AND cart_id IN (SELECT id FROM app.carts WHERE user_id=?)",
                 offerId,
                 userId);
     }

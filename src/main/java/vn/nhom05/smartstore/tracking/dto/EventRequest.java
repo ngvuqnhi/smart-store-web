@@ -14,5 +14,5 @@ public record EventRequest(
         @NotNull Instant occurredAt,
         @Size(max = 500) String path,
         @Size(max = 120) String productId,
-        UUID offerId,
+        String offerId,
         @NotNull Map<String, Object> payload) {}

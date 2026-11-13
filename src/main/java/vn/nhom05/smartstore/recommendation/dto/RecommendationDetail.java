@@ -22,12 +22,12 @@ public record RecommendationDetail(Request request, List<Item> items) {
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Item(
             UUID requestId,
-            UUID offerId,
+            String offerId,
             int position,
             BigDecimal score,
             String reason,
             BigDecimal priceSnapshot,
-            UUID variantId,
+            String variantId,
             String productId,
             String supplierId,
             String productName,

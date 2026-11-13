@@ -8,6 +8,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import vn.nhom05.smartstore.common.Json;
 import vn.nhom05.smartstore.common.Rows;
+import vn.nhom05.smartstore.config.CatalogSchema;
 import vn.nhom05.smartstore.recommendation.dto.RecommendationDetail;
 import vn.nhom05.smartstore.recommendation.dto.RecommendationSummary;
 import vn.nhom05.smartstore.recommendation.provider.RecommendationProvider.Input;
@@ -19,10 +20,16 @@ public class RecommendationRepository {
 
     private final JdbcTemplate db;
     private final Json json;
+    private final CatalogSchema schema;
 
-    public RecommendationRepository(JdbcTemplate db, Json json) {
+    public RecommendationRepository(JdbcTemplate db, Json json, CatalogSchema schema) {
         this.db = db;
         this.json = json;
+        this.schema = schema;
+    }
+
+    private String sql(String query) {
+        return query.replace("public.", schema.name() + ".");
     }
 
     public void saveRequest(
@@ -34,7 +41,7 @@ public class RecommendationRepository {
             String modelVersion,
             String status) {
         db.update(
-                "INSERT INTO app.recommendation_requests(id,user_id,category_id,session_key,max_budget,needs_text,preferences,personalized,model_version,status) VALUES (?,?,?,?,?,?,?::jsonb,?,?,?)",
+                "INSERT INTO app.recommendation_requests(id,user_id,category_key,session_key,max_budget,needs_text,preferences,personalized,model_version,status) VALUES (?,?,?,?,?,?,?::jsonb,?,?,?)",
                 id,
                 userId,
                 input.categoryId(),
@@ -48,9 +55,9 @@ public class RecommendationRepository {
     }
 
     public void saveResult(
-            UUID requestId, UUID offerId, int position, BigDecimal score, String reason, BigDecimal priceSnapshot) {
+            UUID requestId, String offerId, int position, BigDecimal score, String reason, BigDecimal priceSnapshot) {
         db.update(
-                "INSERT INTO app.recommendation_results(request_id,offer_id,position,score,reason,price_snapshot) VALUES (?,?,?,?,?,?)",
+                "INSERT INTO app.recommendation_results(request_id,listing_key,position,score,reason,price_snapshot) VALUES (?,?,?,?,?,?)",
                 requestId,
                 offerId,
                 position,
@@ -59,24 +66,24 @@ public class RecommendationRepository {
                 priceSnapshot);
     }
 
-    public VariantNames variantNames(UUID variantId) {
+    public VariantNames variantNames(String variantId) {
         return db.queryForObject(
-                "SELECT p.name AS product_name,v.name AS variant_name FROM serving.product_variants v JOIN serving.products p ON p.id=v.product_id WHERE v.id=?",
+                sql(                "SELECT p.product_name, l.product_url AS variant_name FROM public.product_listings l JOIN public.products p ON p.product_key=l.product_key WHERE l.listing_key::text=?"),
                 (r, n) -> new VariantNames(r.getString("product_name"), r.getString("variant_name")),
                 variantId);
     }
 
     public List<RecommendationSummary> history(UUID userId, int limit) {
         return db.query(
-                """
-                SELECT q.id,q.category_id,c.name AS category_name,q.max_budget,q.needs_text,q.personalized,q.status,
+                sql("""
+                SELECT q.id,q.category_key,c.category_name,q.max_budget,q.needs_text,q.personalized,q.status,
                        q.requested_at,(SELECT count(*) FROM app.recommendation_results r WHERE r.request_id=q.id) AS item_count
-                FROM app.recommendation_requests q LEFT JOIN serving.categories c ON c.id=q.category_id
+                FROM app.recommendation_requests q LEFT JOIN public.categories c ON c.category_key::text=q.category_key
                 WHERE q.user_id=? ORDER BY q.requested_at DESC LIMIT ?
-                """,
+                """),
                 (r, n) -> new RecommendationSummary(
                         r.getObject("id", UUID.class),
-                        r.getString("category_id"),
+                        r.getString("category_key"),
                         r.getString("category_name"),
                         r.getBigDecimal("max_budget"),
                         r.getString("needs_text"),
@@ -92,10 +99,10 @@ public class RecommendationRepository {
     public Optional<RecommendationDetail.Request> findRequest(UUID id, UUID userId) {
         return db
                 .query(
-                        "SELECT id,category_id,max_budget,needs_text,personalized,status,requested_at FROM app.recommendation_requests WHERE id=? AND user_id=?",
+                        "SELECT id,category_key,max_budget,needs_text,personalized,status,requested_at FROM app.recommendation_requests WHERE id=? AND user_id=?",
                         (r, n) -> new RecommendationDetail.Request(
                                 r.getObject("id", UUID.class),
-                                r.getString("category_id"),
+                                r.getString("category_key"),
                                 r.getBigDecimal("max_budget"),
                                 r.getString("needs_text"),
                                 r.getBoolean("personalized"),
@@ -109,25 +116,25 @@ public class RecommendationRepository {
 
     public List<RecommendationDetail.Item> items(UUID requestId) {
         return db.query(
-                """
-                SELECT r.request_id,r.offer_id,r.position,r.score,r.reason,r.price_snapshot,
-                       o.variant_id,v.product_id,o.supplier_id,
-                       p.name AS product_name,v.name AS variant_name,s.name AS supplier_name
-                FROM app.recommendation_results r JOIN serving.offers o ON o.id=r.offer_id
-                JOIN serving.product_variants v ON v.id=o.variant_id JOIN serving.products p ON p.id=v.product_id
-                JOIN serving.suppliers s ON s.id=o.supplier_id
+                sql("""
+                SELECT r.request_id,r.listing_key,r.position,r.score,r.reason,r.price_snapshot,
+                       l.listing_key,l.listing_key,p.product_key,l.retailer_key,
+                       p.product_name,l.product_url,rtr.retailer_name AS supplier_name
+                FROM app.recommendation_results r JOIN public.product_listings l ON l.listing_key::text=r.listing_key
+                JOIN public.products p ON p.product_key=l.product_key
+                JOIN public.retailers rtr ON rtr.retailer_key=l.retailer_key
                 WHERE r.request_id=? ORDER BY r.position
-                """,
+                """),
                 (r, n) -> new RecommendationDetail.Item(
                         r.getObject("request_id", UUID.class),
-                        r.getObject("offer_id", UUID.class),
+                        r.getString("listing_key"),
                         r.getInt("position"),
                         r.getBigDecimal("score"),
                         r.getString("reason"),
                         r.getBigDecimal("price_snapshot"),
-                        r.getObject("variant_id", UUID.class),
-                        r.getString("product_id"),
-                        r.getString("supplier_id"),
+                        r.getString("listing_key"),
+                        r.getString("product_key"),
+                        r.getString("retailer_key"),
                         r.getString("product_name"),
                         r.getString("variant_name"),
                         r.getString("supplier_name")),

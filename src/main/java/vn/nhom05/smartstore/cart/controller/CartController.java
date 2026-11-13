@@ -31,12 +31,12 @@ public class CartController {
     }
 
     @PutMapping("/items/{offerId}")
-    public Cart setQuantity(@PathVariable UUID offerId, @Valid @RequestBody QuantityRequest body) {
+    public Cart setQuantity(@PathVariable String offerId, @Valid @RequestBody QuantityRequest body) {
         return carts.setQuantity(accounts.currentId(), offerId, body.quantity());
     }
 
     @DeleteMapping("/items/{offerId}")
-    public Cart remove(@PathVariable UUID offerId) {
+    public Cart remove(@PathVariable String offerId) {
         return carts.remove(accounts.currentId(), offerId);
     }
 }

@@ -2,7 +2,7 @@
 
 Trạng thái đối chiếu code/tài liệu: **05/11/2026**.
 
-Website tìm kiếm sản phẩm, so sánh giá cùng biến thể, gợi ý theo nhu cầu và chuyển sang nhà cung cấp. Backend Spring Boot đã nối PostgreSQL với dữ liệu mẫu; không có tài khoản nhà bán, duyệt giá, đặt hàng hay thanh toán.
+Website tìm kiếm sản phẩm, so sánh giá cùng biến thể, gợi ý theo nhu cầu và chuyển sang nhà cung cấp. Production đọc trực tiếp catalog Supabase trong schema `public`; mỗi `product_listings` là một biến thể.
 
 ## Chạy local
 
@@ -13,7 +13,20 @@ docker compose up -d postgres
 ./mvnw spring-boot:run
 ```
 
-Mở http://localhost:8080. Profile mặc định `dev` tạo bảng bằng Flyway và nạp catalog mẫu. Không cần API key AI. `.env` được Docker Compose đọc; Spring Boot không tự đọc file này. Khi đổi DB, truyền biến môi trường vào tiến trình Java:
+Mở http://localhost:8080. Profile mặc định `dev` tạo bảng bằng Flyway và nạp catalog mẫu. Không cần API key AI. Spring Boot không tự đọc `.env`; trên Windows, dùng script sau để nạp `.env` rồi chạy profile và kết nối Supabase đã cấu hình:
+
+```powershell
+.\run-supabase.ps1
+```
+
+Script không in mật khẩu ra màn hình. Không commit `.env`; file này đã bị gitignore. Với cấu hình hiện tại, `.env` chỉ cần chứa mật khẩu và profile:
+
+```dotenv
+SPRING_PROFILES_ACTIVE=prod,local
+SUPABASE_DB_PASSWORD=<mật khẩu database Supabase>
+```
+
+URL Session Pooler và username đã được đặt trong `application-prod.yml`. Profile `local` chỉ phù hợp khi truy cập bằng HTTP localhost; khi triển khai thật chỉ dùng `prod`. Nếu chạy trên Unix hoặc muốn truyền biến trực tiếp, dùng:
 
 ```sh
 DB_URL=jdbc:postgresql://localhost:5432/smart_store \
@@ -97,25 +110,21 @@ Có thể đặt `PG_BINDIR`, `TEST_PG_PORT`, `MAVEN_REPO_LOCAL` nếu cần. Th
 
 Dữ liệu mẫu chỉ nằm ở `src/main/resources/db/dev/` (catalog) và `config/DemoAccounts.java` (2 tài khoản demo); cả hai chỉ chạy ở profile `dev`/`test`. Với Supabase **luôn chạy profile `prod`**. Profile `dev` tự dừng nếu database (`SUPABASE_DB_URL` hoặc `DB_URL`) không phải localhost (`DevDatabaseGuard`), để catalog mẫu và tài khoản demo mật khẩu công khai không lọt vào database dùng chung.
 
-1. **Lấy chuỗi kết nối.** Supabase → project → **Connect** → **Session pooler** (chạy được trên mạng IPv4). Không dùng *Transaction pooler* (cổng 6543) cho web/Flyway; kết nối trực tiếp `db.<ref>.supabase.co` chỉ có IPv6 nếu chưa bật add-on IPv4.
-2. **Chạy web một lần để Flyway tạo bảng.** Không tự chạy `V1__init_schema.sql` trong SQL Editor: Flyway sẽ không biết và chạy V1 lần nữa rồi báo lỗi.
+1. **Lấy chuỗi kết nối.** Supabase → project → **Connect** → **Session pooler** (chạy được trên mạng IPv4). Không dùng *Transaction pooler* (cổng 6543) cho web/Flyway; kết nối trực tiếp `db.<ref>.supabase.co` chỉ có IPv6 nếu chưa bật add-on IPv4. URL và username production nằm trong `application-prod.yml`; chỉ cần cấp `SUPABASE_DB_PASSWORD` từ secret manager hoặc biến môi trường.
+2. **Chạy web một lần để Flyway tạo bảng.** Trên Windows, đặt mật khẩu trong `.env` rồi chạy `.\run-supabase.ps1`. Không tự chạy `V1__init_schema.sql` trong SQL Editor: Flyway sẽ không biết và chạy V1 lần nữa rồi báo lỗi.
 
    ```sh
    SPRING_PROFILES_ACTIVE=prod \
-   SUPABASE_DB_URL='jdbc:postgresql://<host-session-pooler>:5432/postgres?sslmode=require' \
-   SUPABASE_DB_USERNAME='postgres.<project-ref>' SUPABASE_DB_PASSWORD='<mật khẩu database>' \
+   SUPABASE_DB_PASSWORD='<mật khẩu database>' \
    ./mvnw spring-boot:run
    ```
 
-   `SUPABASE_DB_*` được ưu tiên hơn `DB_*` (tên dùng cho Docker local); mẫu có trong `.env.example`.
+   `SUPABASE_DB_PASSWORD` được ưu tiên hơn `DB_PASSWORD` (tên dùng cho Docker local). Không ghi mật khẩu thật vào `application-prod.yml` hoặc commit `.env`.
 
-   Kết quả: schema `serving` (catalog, đang rỗng), schema `app` (dữ liệu do web ghi) và `app.flyway_schema_history` chỉ có V1. Mật khẩu chỉ đặt trong biến môi trường, không ghi vào file được commit. Profile `prod` đặt cookie Secure; khi chạy thử ở http://localhost hãy dùng Chrome.
-3. **Nạp dữ liệu thật vào `serving`** (pipeline, dbt, Spark JDBC hoặc SQL Editor) theo thứ tự khóa ngoại: `categories` → `suppliers` → `products` → `product_variants` → `offers` → `price_history`. Không ghi vào `app`, không nạp dữ liệu bằng migration Flyway. Cột và ràng buộc xem [gold-data-requirements.md](docs/gold-data-requirements.md) và V1. Để giao diện hiển thị đúng:
-   - `categories.id` nên dùng mã có icon sẵn: `laptop`, `pc`, `monitor`, `ram`, `ssd`, `cpu`, `gpu`, `printer` (mã khác vẫn chạy nhưng không có icon); trang chủ có link cố định tới `monitor` và `printer`.
-   - `product_variants.specs` là JSON object; bộ lọc đề xuất đọc khóa `ram` và `storage` (ví dụ `"16GB"`).
-   - `offers.availability` chỉ nhận `IN_STOCK`/`LOW_STOCK`/`OUT_OF_STOCK`/`UNKNOWN`; giá chưa biết để NULL, đã biết phải > 0; `source_url` phải là https.
+   Kết quả: schema `app` (dữ liệu do web ghi) và `app.flyway_schema_history` chỉ có V1. Catalog `public` không bị Flyway tạo, sửa hoặc xóa.
+3. **Nạp dữ liệu thật vào Supabase `public`** theo thứ tự: `categories` → `products`/`retailers` → `product_specifications`/`product_listings` → `product_listing_snapshots`. Các khóa là chuỗi `category_key`, `product_key`, `retailer_key`, `listing_key`; snapshot hiện hành đặt `is_current=true`. Không ghi vào `app`, không xóa dữ liệu public.
 4. **Tạo admin đầu tiên.** Profile `prod` không có tài khoản demo: đăng ký ở `/register`, rồi chạy trong SQL Editor `UPDATE app.users SET role='ADMIN' WHERE email='<email vừa đăng ký>';`.
-5. **Cảnh báo bảo mật của Supabase.** Flyway lưu lịch sử ở `app.flyway_schema_history`, không dùng schema `public` đang chứa dữ liệu pipeline. Web không dùng Supabase Data API; schema `serving`/`app` không mở qua API trừ khi tự thêm trong cài đặt.
+5. **Cảnh báo bảo mật của Supabase.** Flyway lưu lịch sử ở `app.flyway_schema_history`; web đọc catalog `public` qua JDBC và không dùng Supabase Data API. Không mở `app` qua API trừ khi tự thêm trong cài đặt.
 
 Nếu lỡ chạy dữ liệu mẫu trên Supabase bằng cách khác, hãy tạo lại database: Flyway ở `prod` sẽ báo lỗi khi thấy V2/V3 trong lịch sử.
 

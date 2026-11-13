@@ -49,7 +49,7 @@ public class CartService {
     }
 
     @Transactional
-    public Cart setQuantity(UUID userId, UUID offerId, int quantity) {
+    public Cart setQuantity(UUID userId, String offerId, int quantity) {
         var offer = catalog.offer(offerId, true);
         if (!offer.available()) throw ApiException.conflict("Chào bán chưa có giá hoặc không xác nhận còn hàng.");
         UUID cartId = carts.lockCart(userId);
@@ -59,7 +59,7 @@ public class CartService {
     }
 
     @Transactional
-    public Cart remove(UUID userId, UUID offerId) {
+    public Cart remove(UUID userId, String offerId) {
         carts.removeItem(userId, offerId);
         carts.touch(userId);
         return get(userId);

@@ -1,7 +1,6 @@
 package vn.nhom05.smartstore.product.controller;
 
 import java.util.List;
-import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -54,22 +53,22 @@ public class CatalogController {
     }
 
     @GetMapping("/products/{id}")
-    public Product product(@PathVariable String id, @RequestParam(required = false) UUID variantId) {
+    public Product product(@PathVariable String id, @RequestParam(required = false) String variantId) {
         return catalog.product(id, variantId);
     }
 
     @GetMapping("/variants/{id}/offers")
-    public List<Offer> offers(@PathVariable UUID id) {
+    public List<Offer> offers(@PathVariable String id) {
         return catalog.offers(id);
     }
 
     @GetMapping("/offers/{id}/history")
-    public List<PricePoint> history(@PathVariable UUID id) {
+    public List<PricePoint> history(@PathVariable String id) {
         return catalog.history(id);
     }
 
     @GetMapping("/offers/{id}/redirect")
-    public ResponseEntity<Void> redirect(@PathVariable UUID id) {
+    public ResponseEntity<Void> redirect(@PathVariable String id) {
         return ResponseEntity.status(HttpStatus.FOUND)
                 .location(catalog.sourceUrl(id))
                 .build();

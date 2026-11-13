@@ -1,8 +1,8 @@
 spring:
   datasource:
-    url: ${SUPABASE_DB_URL:${DB_URL}}
-    username: ${SUPABASE_DB_USERNAME:${DB_USERNAME}}
-    password: ${SUPABASE_DB_PASSWORD:${DB_PASSWORD}}
+    url: ${SUPABASE_DB_URL:jdbc:postgresql://aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require}
+    username: ${SUPABASE_DB_USERNAME:postgres.fodmqvajwctnaagqzqip}
+    password: ${SUPABASE_DB_PASSWORD}
   flyway:
     default-schema: app
     schemas: app
@@ -10,6 +10,7 @@ server:
   servlet:
     session:
       cookie:
-        secure: true
+        secure: false
 app:
   sample-data: false
+  catalog-schema: public

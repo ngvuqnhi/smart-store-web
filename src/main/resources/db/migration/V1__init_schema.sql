@@ -107,10 +107,10 @@ CREATE TABLE app.carts (
 
 CREATE TABLE app.cart_items (
     cart_id uuid NOT NULL REFERENCES app.carts (id),
-    offer_id uuid NOT NULL REFERENCES serving.offers (id),
+    listing_key varchar(120) NOT NULL,
     quantity smallint NOT NULL,
     added_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (cart_id, offer_id),
+    PRIMARY KEY (cart_id, listing_key),
     CHECK (quantity BETWEEN 1 AND 99)
 );
 
@@ -119,8 +119,8 @@ CREATE TABLE app.events (
     user_id uuid REFERENCES app.users (id),
     session_key varchar(64) NOT NULL,
     event_type varchar(40) NOT NULL,
-    product_id varchar(120) REFERENCES serving.products (id),
-    offer_id uuid REFERENCES serving.offers (id),
+    product_key varchar(120),
+    listing_key varchar(120),
     path text,
     payload jsonb NOT NULL DEFAULT '{}'::jsonb,
     occurred_at timestamptz NOT NULL,
@@ -134,7 +134,7 @@ CREATE TABLE app.events (
 CREATE TABLE app.recommendation_requests (
     id uuid NOT NULL DEFAULT gen_random_uuid(),
     user_id uuid REFERENCES app.users (id),
-    category_id varchar(40) REFERENCES serving.categories (id),
+    category_key varchar(40),
     session_key varchar(64) NOT NULL,
     max_budget numeric(19,2),
     needs_text text,
@@ -152,12 +152,12 @@ CREATE TABLE app.recommendation_requests (
 
 CREATE TABLE app.recommendation_results (
     request_id uuid NOT NULL REFERENCES app.recommendation_requests (id),
-    offer_id uuid NOT NULL REFERENCES serving.offers (id),
+    listing_key varchar(120) NOT NULL,
     position smallint NOT NULL,
     score numeric(5,2),
     reason text,
     price_snapshot numeric(19,2) NOT NULL,
-    PRIMARY KEY (request_id, offer_id),
+    PRIMARY KEY (request_id, listing_key),
     UNIQUE (request_id, position),
     CHECK (position > 0),
     CHECK (score BETWEEN 0 AND 100),
@@ -189,40 +189,32 @@ CREATE TABLE app.chat_messages (
 
 CREATE TABLE app.chat_message_products (
     message_id uuid NOT NULL REFERENCES app.chat_messages (id),
-    product_id varchar(120) NOT NULL REFERENCES serving.products (id),
+    product_key varchar(120) NOT NULL,
     position smallint NOT NULL,
-    PRIMARY KEY (message_id, product_id),
+    PRIMARY KEY (message_id, product_key),
     UNIQUE (message_id, position),
     CHECK (position > 0)
 );
 
 CREATE UNIQUE INDEX users_email_uq ON app.users (lower(email));
 
-CREATE INDEX products_category_id_idx ON serving.products (category_id);
-
-CREATE INDEX offers_supplier_id_idx ON serving.offers (supplier_id);
-
-CREATE INDEX cart_items_offer_id_idx ON app.cart_items (offer_id);
+CREATE INDEX cart_items_listing_key_idx ON app.cart_items (listing_key);
 
 CREATE INDEX events_user_id_idx ON app.events (user_id);
 
-CREATE INDEX events_product_id_idx ON app.events (product_id);
+CREATE INDEX events_product_key_idx ON app.events (product_key);
 
-CREATE INDEX events_offer_id_idx ON app.events (offer_id);
+CREATE INDEX events_listing_key_idx ON app.events (listing_key);
 
 CREATE INDEX recommendation_requests_user_id_idx ON app.recommendation_requests (user_id);
 
-CREATE INDEX recommendation_requests_category_id_idx ON app.recommendation_requests (category_id);
+CREATE INDEX recommendation_requests_category_key_idx ON app.recommendation_requests (category_key);
 
-CREATE INDEX recommendation_results_offer_id_idx ON app.recommendation_results (offer_id);
+CREATE INDEX recommendation_results_listing_key_idx ON app.recommendation_results (listing_key);
 
 CREATE INDEX chat_conversations_user_id_idx ON app.chat_conversations (user_id);
 
-CREATE INDEX chat_message_products_product_id_idx ON app.chat_message_products (product_id);
-
-CREATE INDEX variants_specs_idx ON serving.product_variants USING GIN (specs);
-
-CREATE INDEX offers_variant_price_idx ON serving.offers (variant_id, price);
+CREATE INDEX chat_message_products_product_key_idx ON app.chat_message_products (product_key);
 
 CREATE INDEX events_user_time_idx ON app.events (user_id, occurred_at DESC);
 

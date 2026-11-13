@@ -1,6 +1,5 @@
 package vn.nhom05.smartstore.home.controller;
 
-import java.util.UUID;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -53,7 +52,7 @@ public class StorefrontController {
     }
 
     @GetMapping("/products/{id}")
-    String product(@PathVariable String id, @RequestParam(required = false) UUID variantId, Model model) {
+    String product(@PathVariable String id, @RequestParam(required = false) String variantId, Model model) {
         var product = catalog.product(id, variantId);
         model.addAttribute("product", product);
         model.addAttribute("products", catalog.related(product, 4));

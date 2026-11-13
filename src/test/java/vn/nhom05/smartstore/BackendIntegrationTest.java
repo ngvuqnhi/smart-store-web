@@ -203,7 +203,7 @@ class BackendIntegrationTest {
                     .andExpect(status().isOk());
         assertThat(db.queryForObject("SELECT count(*) FROM app.events WHERE id=?", Long.class, id))
                 .isEqualTo(1);
-        var offer = catalog.offer(UUID.fromString(available()), false);
+        var offer = catalog.offer(available(), false);
         mvc.perform(post("/api/v1/events")
                         .session(a.session())
                         .with(csrf())
@@ -288,7 +288,7 @@ class BackendIntegrationTest {
         assertThat(response.get("items").size()).isPositive();
         for (var item : response.get("items")) {
             // Trang đề xuất hiển thị tên, không chỉ mã.
-            var offer = catalog.offer(UUID.fromString(item.get("offerId").asText()), true);
+            var offer = catalog.offer(item.get("offerId").asText(), true);
             assertThat(item.get("productName").asText())
                     .isEqualTo(catalog.find(offer.productId()).orElseThrow().name());
             assertThat(item.get("supplierName").asText()).isEqualTo(offer.supplierName());
@@ -307,7 +307,7 @@ class BackendIntegrationTest {
         mvc.perform(get("/api/v1/recommendations/" + id).session(b.session())).andExpect(status().isNotFound());
         var item = response.get("items").get(0);
         // Trang cá nhân cần tên để hiển thị, không chỉ mã.
-        var firstOffer = catalog.offer(UUID.fromString(item.get("offerId").asText()), true);
+        var firstOffer = catalog.offer(item.get("offerId").asText(), true);
         mvc.perform(get("/api/v1/recommendations/" + id).session(a.session()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].product_name")

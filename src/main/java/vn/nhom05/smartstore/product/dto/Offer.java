@@ -2,13 +2,12 @@ package vn.nhom05.smartstore.product.dto;
 
 import java.math.BigDecimal;
 import java.util.Set;
-import java.util.UUID;
 import vn.nhom05.smartstore.common.Formats;
 
 /** Chào bán của một nhà cung cấp cho một cấu hình. active = offer và mọi thứ nó thuộc về đều đang hiển thị. */
 public record Offer(
-        UUID id,
-        UUID variantId,
+        String id,
+        String variantId,
         String productId,
         String supplierId,
         String supplierName,

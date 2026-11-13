@@ -9,7 +9,7 @@ public record EventHistoryItem(
         UUID id,
         String type,
         String productId,
-        UUID offerId,
+        String offerId,
         String path,
         Map<String, Object> payload,
         Instant occurredAt,

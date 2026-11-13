@@ -14,14 +14,17 @@ import vn.nhom05.smartstore.chatbot.dto.ChatMessage;
 import vn.nhom05.smartstore.chatbot.dto.ChatMessage.ProductCard;
 import vn.nhom05.smartstore.chatbot.dto.ConversationSummary;
 import vn.nhom05.smartstore.common.Rows;
+import vn.nhom05.smartstore.config.CatalogSchema;
 
 /** Truy cập app.chat_conversations, app.chat_messages và app.chat_message_products. */
 @Repository
 public class ChatRepository {
     private final JdbcTemplate db;
+    private final CatalogSchema schema;
 
-    public ChatRepository(JdbcTemplate db) {
+    public ChatRepository(JdbcTemplate db, CatalogSchema schema) {
         this.db = db;
+        this.schema = schema;
     }
 
     public void createConversation(UUID id, UUID userId, String title) {
@@ -78,7 +81,8 @@ public class ChatRepository {
     public List<String> activeProducts(List<String> productIds) {
         if (productIds.isEmpty()) return List.of();
         Set<String> active = Set.copyOf(db.queryForList(
-                "SELECT id FROM serving.products WHERE active AND id IN ("
+                "SELECT product_key::text FROM public.products WHERE is_active AND product_key::text IN ("
+                        .replace("public.", schema.name() + ".")
                         + String.join(",", Collections.nCopies(productIds.size(), "?")) + ")",
                 String.class,
                 productIds.toArray()));
@@ -89,7 +93,7 @@ public class ChatRepository {
         int position = 0;
         for (String productId : productIds)
             db.update(
-                    "INSERT INTO app.chat_message_products(message_id,product_id,position) VALUES (?,?,?)",
+                    "INSERT INTO app.chat_message_products(message_id,product_key,position) VALUES (?,?,?)",
                     messageId,
                     productId,
                     ++position);
@@ -106,12 +110,12 @@ public class ChatRepository {
                 r -> cards.computeIfAbsent(r.getObject("message_id", UUID.class), k -> new ArrayList<>())
                         .add(new ProductCard(r.getString("id"), r.getString("name")));
         db.query(
-                """
-                SELECT cp.message_id,p.id,p.name
+                ("""
+                SELECT cp.message_id,p.product_key AS id,p.product_name AS name
                 FROM app.chat_message_products cp JOIN app.chat_messages m ON m.id=cp.message_id
-                JOIN serving.products p ON p.id=cp.product_id
+                JOIN public.products p ON p.product_key::text=cp.product_key
                 WHERE m.conversation_id=? ORDER BY cp.message_id,cp.position
-                """,
+                """).replace("public.", schema.name() + "."),
                 collect,
                 conversationId);
         return db.query(

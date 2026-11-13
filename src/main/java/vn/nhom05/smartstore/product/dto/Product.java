@@ -4,7 +4,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 /** Sản phẩm kèm cấu hình đang chọn và các chào bán của cấu hình đó. */
 public record Product(
@@ -16,7 +15,7 @@ public record Product(
         String description,
         String imageUrl,
         List<Variant> variants,
-        UUID selectedVariantId,
+        String selectedVariantId,
         String variantName,
         List<String> specs,
         List<Offer> offers) {

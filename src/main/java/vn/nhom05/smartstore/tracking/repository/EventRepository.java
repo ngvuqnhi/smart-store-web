@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import vn.nhom05.smartstore.common.Json;
 import vn.nhom05.smartstore.common.Rows;
+import vn.nhom05.smartstore.config.CatalogSchema;
 import vn.nhom05.smartstore.tracking.dto.EventHistoryItem;
 import vn.nhom05.smartstore.tracking.dto.EventRequest;
 
@@ -15,16 +16,18 @@ import vn.nhom05.smartstore.tracking.dto.EventRequest;
 public class EventRepository {
     private final JdbcTemplate db;
     private final Json json;
+    private final CatalogSchema schema;
 
-    public EventRepository(JdbcTemplate db, Json json) {
+    public EventRepository(JdbcTemplate db, Json json, CatalogSchema schema) {
         this.db = db;
         this.json = json;
+        this.schema = schema;
     }
 
     /** productId đã được service đối chiếu với offer; trùng id thì bỏ qua (trình duyệt gửi lại). */
     public void insert(EventRequest event, UUID userId, String sessionKey, String productId) {
         db.update(
-                "INSERT INTO app.events(id,user_id,session_key,event_type,product_id,offer_id,path,payload,occurred_at) VALUES (?,?,?,?,?,?,?,?::jsonb,?) ON CONFLICT(id) DO NOTHING",
+                "INSERT INTO app.events(id,user_id,session_key,event_type,product_key,listing_key,path,payload,occurred_at) VALUES (?,?,?,?,?,?,?,?::jsonb,?) ON CONFLICT(id) DO NOTHING",
                 event.id(),
                 userId,
                 sessionKey,
@@ -38,20 +41,20 @@ public class EventRepository {
 
     public List<EventHistoryItem> history(UUID userId, int limit, long offset) {
         return db.query(
-                """
-                SELECT e.id,e.event_type,e.product_id,e.offer_id,e.path,e.payload,e.occurred_at,
-                       p.name AS product_name,s.name AS supplier_name
+                ("""
+                SELECT e.id,e.event_type,e.product_key,e.listing_key,e.path,e.payload,e.occurred_at,
+                       p.product_name,s.retailer_name AS supplier_name
                 FROM app.events e
-                LEFT JOIN serving.products p ON p.id=e.product_id
-                LEFT JOIN serving.offers o ON o.id=e.offer_id
-                LEFT JOIN serving.suppliers s ON s.id=o.supplier_id
+                LEFT JOIN public.products p ON p.product_key::text=e.product_key
+                LEFT JOIN public.product_listings o ON o.listing_key::text=e.listing_key
+                LEFT JOIN public.retailers s ON s.retailer_key=o.retailer_key
                 WHERE e.user_id=? ORDER BY e.occurred_at DESC,e.id LIMIT ? OFFSET ?
-                """,
+                """).replace("public.", schema.name() + "."),
                 (r, n) -> new EventHistoryItem(
                         r.getObject("id", UUID.class),
                         r.getString("event_type"),
-                        r.getString("product_id"),
-                        r.getObject("offer_id", UUID.class),
+                        r.getString("product_key"),
+                        r.getString("listing_key"),
                         r.getString("path"),
                         json.object(r.getString("payload")),
                         Rows.instant(r, "occurred_at"),

@@ -7,7 +7,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import vn.nhom05.smartstore.common.ApiException;
 import vn.nhom05.smartstore.common.Formats;
@@ -45,15 +44,15 @@ public class CatalogService {
     }
 
     /** includeInactive=true dùng cho giỏ hàng và đối chiếu sự kiện, khi chào bán có thể đã ngừng hiển thị. */
-    public Offer offer(UUID id, boolean includeInactive) {
+    public Offer offer(String id, boolean includeInactive) {
         return catalog.offer(id).filter(o -> includeInactive || o.active()).orElseThrow(ApiException::missing);
     }
 
-    public List<Offer> offers(UUID variantId) {
+    public List<Offer> offers(String variantId) {
         return catalog.offersByVariant(variantId).stream().filter(Offer::active).toList();
     }
 
-    public List<PricePoint> history(UUID offerId) {
+    public List<PricePoint> history(String offerId) {
         offer(offerId, false);
         return catalog.priceHistory(offerId);
     }
@@ -63,15 +62,15 @@ public class CatalogService {
     }
 
     /** selectedVariantId=null chọn cấu hình đầu tiên; ID cấu hình không thuộc sản phẩm thì báo 404. */
-    public Optional<Product> find(String id, UUID selectedVariantId) {
+    public Optional<Product> find(String id, String selectedVariantId) {
         return catalog.product(id).map(row -> assemble(row, selectedVariantId));
     }
 
-    public Product product(String id, UUID selectedVariantId) {
+    public Product product(String id, String selectedVariantId) {
         return find(id, selectedVariantId).orElseThrow(ApiException::missing);
     }
 
-    private Product assemble(ProductRow row, UUID selectedVariantId) {
+    private Product assemble(ProductRow row, String selectedVariantId) {
         List<Variant> variants = catalog.variants(row.id());
         Variant selected = selectedVariantId == null
                 ? variants.stream().findFirst().orElse(null)
@@ -105,14 +104,17 @@ public class CatalogService {
     }
 
     public List<Product> featured(int limit) {
-        return products().stream().limit(limit).toList();
+        if (limit <= 0) return List.of();
+        return catalog.activeProductIds(limit).stream()
+                .map(id -> find(id).orElseThrow())
+                .toList();
     }
 
     /** Sản phẩm cùng danh mục, trừ chính nó. */
     public List<Product> related(Product product, int limit) {
-        return products().stream()
-                .filter(p -> p.categoryId().equals(product.categoryId()) && !p.id().equals(product.id()))
-                .limit(limit)
+        if (limit <= 0) return List.of();
+        return catalog.activeProductIdsByCategory(product.id(), product.categoryId(), limit).stream()
+                .map(id -> find(id).orElseThrow())
                 .toList();
     }
 
@@ -147,7 +149,7 @@ public class CatalogService {
     }
 
     /** Link trang nhà cung cấp; chỉ chấp nhận https để không chuyển người dùng tới link lạ. */
-    public URI sourceUrl(UUID offerId) {
+    public URI sourceUrl(String offerId) {
         URI url = URI.create(offer(offerId, false).sourceUrl());
         if (!"https".equalsIgnoreCase(url.getScheme()) || url.getHost() == null || url.getUserInfo() != null)
             throw ApiException.invalid("Link nguồn không hợp lệ.");

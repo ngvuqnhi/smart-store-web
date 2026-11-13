@@ -78,3 +78,10 @@ SQL, API và backend mẫu đã đồng bộ. preferences hiện hỗ trợ bran
 `db/dev/V2__sample_catalog.sql` chỉ chạy ở dev/test: 8 danh mục, 14 sản phẩm, 19 biến thể, 6 nhà cung cấp, 114 offers và 228 mốc lịch sử. Tất cả giá/tình trạng là giả lập, link dùng example.com. Tài khoản dev/test do DemoAccounts tạo nếu chưa có, không ghi đè tài khoản. Prod không seed nếu chỉ bật profile prod với cấu hình hiện hành; không bật kèm dev/test. V2 dùng cho seed và V3 đổi tên nguồn ở dev/test, nên migration chung tiếp theo phải dùng số chưa trùng (từ V4), không sửa V1/V2 đã áp dụng. V3 trong db/dev cập nhật tên nguồn `nvt` thành Thuận Computer; giữ nguyên ID và các URL mẫu.
 
 `python3 scripts/check-schema.py` đối chiếu mọi cột/kiểu/nullability và 19 FK của SQL với các sheet schema. Tests chạy PostgreSQL thật, không dùng H2; xem [README](../README.md). Không tự xóa/reset database cũ. Runtime web chỉ đọc serving về mặt code; quyền DB riêng cho migration/pipeline/runtime phải được provision trước triển khai thật.
+## Production catalog
+
+Production reads the Supabase `public` tables directly. Flyway owns only `app` tables and
+never creates, updates, or deletes public catalog data. Catalog keys are strings:
+`category_key`, `product_key`, `retailer_key`, and `listing_key`. A
+`product_listings` row is the product variant; its current price and stock come from
+`product_listing_snapshots` where `is_current` is true.

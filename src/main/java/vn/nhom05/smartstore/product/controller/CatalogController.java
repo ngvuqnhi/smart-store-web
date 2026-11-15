@@ -9,14 +9,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.nhom05.smartstore.product.dto.Category;
-import vn.nhom05.smartstore.product.dto.Offer;
+import vn.nhom05.smartstore.product.dto.PageResult;
 import vn.nhom05.smartstore.product.dto.PricePoint;
 import vn.nhom05.smartstore.product.dto.Product;
-import vn.nhom05.smartstore.product.dto.ProductPage;
+import vn.nhom05.smartstore.product.dto.ProductCard;
 import vn.nhom05.smartstore.product.dto.Supplier;
 import vn.nhom05.smartstore.product.service.CatalogService;
 
-/** API đọc catalog: danh mục, nhà cung cấp, sản phẩm, chào bán và lịch sử giá. */
+/** API đọc catalog: danh mục, nhà bán, sản phẩm, chào bán và lịch sử giá. */
 @RestController
 @RequestMapping("/api/v1")
 public class CatalogController {
@@ -42,7 +42,7 @@ public class CatalogController {
     }
 
     @GetMapping("/products")
-    public ProductPage products(
+    public PageResult<ProductCard> products(
             @RequestParam(defaultValue = "") String q,
             @RequestParam(defaultValue = "") String category,
             @RequestParam(defaultValue = "featured") String sort,
@@ -53,13 +53,8 @@ public class CatalogController {
     }
 
     @GetMapping("/products/{id}")
-    public Product product(@PathVariable String id, @RequestParam(required = false) String variantId) {
-        return catalog.product(id, variantId);
-    }
-
-    @GetMapping("/variants/{id}/offers")
-    public List<Offer> offers(@PathVariable String id) {
-        return catalog.offers(id);
+    public Product product(@PathVariable String id) {
+        return catalog.product(id);
     }
 
     @GetMapping("/offers/{id}/history")

@@ -1,8 +1,7 @@
 package vn.nhom05.smartstore.product.dto;
 
-public record Category(String id, String name, String description, String iconUrl) {
-    /** Tên icon SVG nội bộ dùng trong template. */
-    public String icon() {
-        return id;
-    }
-}
+/**
+ * Danh mục đã đổi sang tên tiếng Việt. parentId null là nhóm lớn (cấp 0). id "none" là mục "Chưa phân loại".
+ * productCount: số sản phẩm đang bán, kể cả của danh mục con khi là nhóm lớn.
+ */
+public record Category(String id, String code, String name, String icon, String parentId, long productCount) {}

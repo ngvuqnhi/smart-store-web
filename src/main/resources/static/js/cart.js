@@ -16,12 +16,8 @@
             itemHost.replaceChildren();
             for (const item of cart.items) {
                 const row = api.element('article', undefined, 'panel cart-item');
-                const link = api.element('a', item.productName + ' · ' + item.variantName);
-                link.href =
-                    '/products/' +
-                    encodeURIComponent(item.productId) +
-                    '?variantId=' +
-                    encodeURIComponent(item.offer.variantId);
+                const link = api.element('a', [item.productName, item.offer.supplierName].filter(Boolean).join(' · '));
+                link.href = '/products/' + encodeURIComponent(item.productId);
                 const available =
                     item.offer.active &&
                     ['IN_STOCK', 'LOW_STOCK'].includes(item.offer.availability) &&

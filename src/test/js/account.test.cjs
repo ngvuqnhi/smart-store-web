@@ -197,10 +197,8 @@ test('lịch sử đề xuất tóm tắt bằng tên danh mục, ngân sách v�
         detail: {
             items: [
                 {
-                    product_id: 'p1',
-                    variant_id: 'v1',
-                    product_name: 'Dell Latitude 7420',
-                    variant_name: '16GB / 512GB',
+                    product_id: '101',
+                    product_name: 'Dell Latitude 7420 (16GB / 512GB)',
                     supplier_name: 'FPT Shop',
                     price_snapshot: '24470000.00',
                 },
@@ -216,7 +214,7 @@ test('lịch sử đề xuất tóm tắt bằng tên danh mục, ngân sách v�
         await until(() => page.document.querySelector('.history-results li'));
         const li = page.document.querySelector('.history-results li');
         assert.equal(li.textContent, 'Dell Latitude 7420 (16GB / 512GB) · FPT Shop · 24.470.000 ₫');
-        assert.equal(li.querySelector('a').getAttribute('href'), '/products/p1?variantId=v1');
+        assert.equal(li.querySelector('a').getAttribute('href'), '/products/101');
         assert.equal(toggle.getAttribute('aria-expanded'), 'true');
         toggle.click();
         await until(() => page.document.querySelector('.history-results').hidden);

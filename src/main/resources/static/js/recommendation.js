@@ -123,8 +123,7 @@
             const card = api.element('article', undefined, 'panel result-card');
             const title = api.element('h3');
             const link = api.element('a', item.productName || item.productId);
-            link.href =
-                '/products/' + encodeURIComponent(item.productId) + '?variantId=' + encodeURIComponent(item.variantId);
+            link.href = '/products/' + encodeURIComponent(item.productId);
             title.append(link);
             const add = api.element('button', 'Thêm vào giỏ', 'button button-small');
             add.type = 'button';
@@ -132,7 +131,7 @@
             card.append(
                 api.element('span', '#' + (index + 1), 'result-rank'),
                 title,
-                api.element('p', [item.variantName, item.supplierName].filter(Boolean).join(' · '), 'result-meta'),
+                api.element('p', item.supplierName, 'result-meta'),
                 api.element('p', api.money(item.priceSnapshot), 'result-price'),
                 ...(shared ? [] : [api.element('p', item.reason, 'result-reason')]),
                 add,

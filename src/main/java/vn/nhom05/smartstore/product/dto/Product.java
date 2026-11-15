@@ -5,24 +5,21 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
-/** Sản phẩm kèm cấu hình đang chọn và các chào bán của cấu hình đó. */
+/**
+ * Trang chi tiết sản phẩm: các chào bán của mọi nhà bán, ảnh, thông số và mô tả.
+ * descriptionHtml đã được làm sạch (chỉ còn thẻ định dạng an toàn), hiển thị bằng th:utext.
+ */
 public record Product(
         String id,
         String name,
         String brand,
         String categoryId,
         String categoryName,
-        String description,
-        String imageUrl,
-        List<Variant> variants,
-        String selectedVariantId,
-        String variantName,
-        List<String> specs,
+        String icon,
+        String descriptionHtml,
+        List<String> images,
+        List<Spec> specs,
         List<Offer> offers) {
-    public String icon() {
-        return categoryId;
-    }
-
     /** Chào bán rẻ nhất còn mua được; nếu không có thì rẻ nhất bất kỳ; không có chào bán nào thì một dòng trống. */
     @JsonProperty
     public Offer bestOffer() {
@@ -31,8 +28,7 @@ public record Product(
                 .min(Comparator.comparing(Offer::price))
                 .orElseGet(() -> offers.stream()
                         .min(Comparator.comparing(Offer::price, Comparator.nullsLast(Comparator.naturalOrder())))
-                        .orElse(new Offer(
-                                null, null, id, "", "Chưa có chào bán", null, null, "UNKNOWN", null, null, false)));
+                        .orElse(Offer.none(id)));
     }
 
     public Optional<Offer> offerFor(String supplier) {

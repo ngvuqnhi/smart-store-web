@@ -2,18 +2,17 @@
 
 Đối chiếu code và cấu hình ngày **05/11/2026**.
 
-Backend hiện chạy trên Java 21, Spring Boot 3.5, Spring MVC/Thymeleaf, Spring Security, JDBC, Flyway và PostgreSQL 14+ (Compose dùng 16.6; lượt kiểm thử local dùng 14.19). SQL, API và giao diện đã nối với dữ liệu mẫu; Gold và AI là tích hợp đang chờ.
+Backend hiện chạy trên Java 21, Spring Boot 3.5, Spring MVC/Thymeleaf, Spring Security, JDBC, Flyway và PostgreSQL 14+ (Compose dùng 16.6; lượt kiểm thử local dùng 14.19). Production đọc catalog thật trên Supabase (schema `public` của pipeline); dev/test dùng bản sao cùng cấu trúc với dữ liệu mẫu. AI vẫn là tích hợp đang chờ.
 
 ```text
 Trình duyệt ──HTML / JSON + session + CSRF──> Spring Boot
                                                │
                          ┌─────────────────────┼──────────────────────┐
                          ↓                     ↓                      ↓
-                    serving.*                app.*           Provider gợi ý/chat
-                  catalog đọc         dữ liệu cá nhân ghi      bộ lọc/kịch bản
-                         ↑                     │
-                  seed dev/test                └── events chờ gửi DE
-                  Gold: chưa nối
+              public.* (pipeline)            app.*           Provider gợi ý/chat
+                catalog chỉ đọc        dữ liệu cá nhân ghi      bộ lọc/kịch bản
+                ↑            ↑                 │
+   Supabase (prod)   db/dev/V5 (dev/test)      └── events chờ gửi DE
 ```
 
 ## Các lớp và trách nhiệm
@@ -32,7 +31,7 @@ vn.nhom05.smartstore.<chức năng>
 | Chức năng | Trách nhiệm hiện tại |
 | --- | --- |
 | `home/controller` | Render trang Thymeleaf qua `CatalogService`. |
-| `product` | Catalog, cấu hình, offers, lịch sử giá, URL chuyển trang; không ghi catalog từ API web. |
+| `product` | Catalog từ schema `public` của pipeline: chỉ mục tìm kiếm trong bộ nhớ (`CatalogIndex`), sản phẩm, chào bán, lịch sử giá, URL chuyển trang; không ghi catalog. |
 | `user`, `config` | BCrypt, đăng nhập form qua API, session, CSRF, role/status được đọc lại mỗi request. |
 | `cart` | Giỏ tài khoản, khóa dòng giỏ khi upsert, số lượng nhu cầu; không suy ra tồn kho số lượng. |
 | `tracking` | Kiểm tra batch, đối chiếu product–offer, gắn user từ phiên, chống trùng bằng UUID. |
@@ -43,13 +42,21 @@ vn.nhom05.smartstore.<chức năng>
 
 `ArchitectureTest` kiểm tra quy ước này mỗi lần `./mvnw verify`: chỉ repository dùng JdbcTemplate, controller không gọi thẳng repository, service không đọc HttpSession/request, mọi lớp nằm đúng thư mục lớp, không import `*`.
 
-SQL dùng tham số; Flyway là nguồn DDL duy nhất. DTO catalog được dùng chung cho JSON và Thymeleaf. JSON giữ nguyên hợp đồng cũ: một số response (lịch sử đề xuất, hội thoại, admin) dùng khóa snake_case qua `@JsonNaming`. Truy vấn catalog hiện ưu tiên rõ ràng cho bộ mẫu, có nhiều truy vấn theo sản phẩm; cần thay bằng truy vấn gộp/phân trang SQL khi dữ liệu tăng.
+SQL dùng tham số; Flyway là nguồn DDL duy nhất. DTO catalog được dùng chung cho JSON và Thymeleaf. JSON giữ nguyên hợp đồng cũ: một số response (lịch sử đề xuất, hội thoại, admin) dùng khóa snake_case qua `@JsonNaming`. 
+
+### Đọc catalog nhanh với ~30 nghìn sản phẩm
+
+- **Chỉ mục trong bộ nhớ (`CatalogIndex`)**: mỗi sản phẩm vài trường (tên đã bỏ dấu, danh mục, giá thấp nhất, số nhà bán, còn hàng, danh sách nhà bán), nạp bằng một truy vấn (~200 ms trên Supabase) và làm mới định kỳ `app.catalog-refresh` (mặc định 10 phút); lỗi làm mới thì giữ bản cũ. Tìm kiếm không dấu, lọc, sắp xếp, đếm, phân trang chạy trên chỉ mục trong vài mili giây.
+- **Database chỉ cho phần hiển thị**: mỗi trang danh sách một truy vấn lấy chào bán tốt nhất của đúng 24 sản phẩm; trang chi tiết bốn truy vấn theo khóa (sản phẩm, chào bán, ảnh, thông số); trang nhà bán một truy vấn cho các sản phẩm của trang.
+- **Luôn so sánh trực tiếp trên cột bigint** của pipeline để dùng index (ép kiểu cột, ví dụ `listing_key::text = ?`, làm truy vấn chậm hơn ~700 lần). Bảng `app` lưu mã dạng chữ nên khi ghép bảng thì đổi kiểu phía `app` (`CASE WHEN x ~ '^[0-9]+$' THEN x::bigint END`).
+- **Quy đổi dữ liệu pipeline** gom ở `CatalogRepository.PRICE`/`AVAILABILITY` (giá 0 là chưa có giá; `REPORTED` + số lượng là còn/hết hàng). Nội dung crawl được làm sạch ở `ProductContent`: mô tả HTML qua danh sách thẻ an toàn (jsoup), tách ô nhiều URL ảnh, chỉ hiện thông số đã chuẩn hóa hoặc thông số thô có tên đọc được.
+- **Dev/test cùng cấu trúc production**: `db/dev/V5__public_catalog_mirror.sql` dựng các bảng `public` (khóa bigint, `product_catalog_current`, cùng index) từ dữ liệu mẫu, gồm cả các trường hợp khó của dữ liệu thật, để test chạy đúng câu SQL của production.
 
 ## Phiên và quyền
 
 Session JSESSIONID ở bộ nhớ ứng dụng; cookie HttpOnly, SameSite=Lax, Secure ở prod. Tất cả thao tác ghi, kể cả login và register, cần CSRF. Trang HTML riêng tư chuyển tới `/login`; API trả 401. Account ID lấy từ phiên, không nhận userId/role từ body đăng ký hoặc API cá nhân. Khóa hoặc hạ quyền được áp dụng cho phiên đang dùng. Phiên mất khi restart; dữ liệu nghiệp vụ vẫn lưu DB.
 
-Quy tắc đọc/ghi hiện được thực hiện trong code, chưa cưỡng chế bằng credential riêng: `serving` chỉ được runtime đọc; seed dev/test mô phỏng dữ liệu đầu ra pipeline. Ở local, cùng một tài khoản DB chạy Flyway và ứng dụng. Khi triển khai thật phải tách credential migration/pipeline/runtime và cấp SELECT cho runtime trên serving. Chưa cấu hình RLS/Data API Supabase; không đưa password database vào frontend.
+Quy tắc đọc/ghi hiện được thực hiện trong code, chưa cưỡng chế bằng credential riêng: catalog `public` chỉ được runtime đọc; seed dev/test mô phỏng dữ liệu đầu ra pipeline. Schema `serving` trong V1 là thiết kế cũ, web không còn đọc. Ở local, cùng một tài khoản DB chạy Flyway và ứng dụng. Khi triển khai thật phải tách credential migration/pipeline/runtime và cấp SELECT cho runtime trên catalog `public`. Chưa cấu hình RLS/Data API Supabase; không đưa password database vào frontend.
 
 ## Trình duyệt
 

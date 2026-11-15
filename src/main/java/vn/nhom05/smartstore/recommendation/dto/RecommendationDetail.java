@@ -19,6 +19,7 @@ public record RecommendationDetail(Request request, List<Item> items) {
             String status,
             Instant requestedAt) {}
 
+    /** productName/supplierName null khi listing đã bị pipeline xóa; price_snapshot vẫn giữ giá lúc đề xuất. */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Item(
             UUID requestId,
@@ -27,10 +28,8 @@ public record RecommendationDetail(Request request, List<Item> items) {
             BigDecimal score,
             String reason,
             BigDecimal priceSnapshot,
-            String variantId,
             String productId,
             String supplierId,
             String productName,
-            String variantName,
             String supplierName) {}
 }

@@ -7,8 +7,6 @@ public record RecommendationItem(
         String offerId,
         String productId,
         String productName,
-        String variantId,
-        String variantName,
         String supplierId,
         String supplierName,
         int position,

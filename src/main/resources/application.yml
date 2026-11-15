@@ -30,4 +30,3 @@ server:
     include-message: never
 app:
   sample-data: false
-  catalog-schema: ${CATALOG_SCHEMA:public}

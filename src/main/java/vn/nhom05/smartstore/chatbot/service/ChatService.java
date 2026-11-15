@@ -12,6 +12,7 @@ import vn.nhom05.smartstore.chatbot.dto.ConversationSummary;
 import vn.nhom05.smartstore.chatbot.provider.ChatProvider;
 import vn.nhom05.smartstore.chatbot.repository.ChatRepository;
 import vn.nhom05.smartstore.common.ApiException;
+import vn.nhom05.smartstore.product.service.CatalogService;
 
 /** Hội thoại với trợ lý: mỗi tài khoản chỉ đọc và ghi hội thoại của mình. */
 @Service
@@ -20,11 +21,14 @@ public class ChatService {
 
     private final ChatRepository chats;
     private final ChatProvider provider;
+    private final CatalogService catalog;
     private final TransactionTemplate transaction;
 
-    public ChatService(ChatRepository chats, ChatProvider provider, TransactionTemplate transaction) {
+    public ChatService(
+            ChatRepository chats, ChatProvider provider, CatalogService catalog, TransactionTemplate transaction) {
         this.chats = chats;
         this.provider = provider;
+        this.catalog = catalog;
         this.transaction = transaction;
     }
 
@@ -62,7 +66,7 @@ public class ChatService {
                 "ASSISTANT",
                 reply.content(),
                 provider.modelVersion(),
-                chats.activeProducts(productIds)));
+                catalog.activeProducts(productIds)));
         return chats.messages(conversationId);
     }
 

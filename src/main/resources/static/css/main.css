@@ -1224,43 +1224,6 @@ fieldset {
     color:var(--navy);
     line-height:1.4
 }
-/* Chọn cấu hình ở trang chi tiết: mỗi cấu hình là một ô bấm, ô đang chọn được tô nổi bật */
-.variant-picker {
-    margin:20px 0
-}
-.variant-label {
-    margin:0 0 8px;
-    font-size:13px;
-    font-weight:600;
-    color:var(--ink)
-}
-.variant-options {
-    display:flex;
-    flex-wrap:wrap;
-    gap:8px
-}
-.variant-option {
-    display:inline-flex;
-    align-items:center;
-    min-height:42px;
-    padding:8px 16px;
-    border:1px solid var(--line);
-    border-radius:6px;
-    background:var(--white);
-    color:var(--ink);
-    font-weight:600;
-    text-decoration:none
-}
-.variant-option:hover {
-    border-color:var(--navy);
-    background:var(--blue)
-}
-.variant-option.is-selected {
-    border:2px solid var(--navy);
-    padding:7px 15px;
-    background:var(--blue);
-    color:var(--navy)
-}
 /* Lịch sử giá của một chào bán, hiện dưới bảng so sánh */
 .price-history {
     margin-top:16px;
@@ -2623,4 +2586,179 @@ th,td {
 .compare-table th[scope=row] {
     min-width:160px
 }
+}
+
+/* Ảnh sản phẩm thật (crawl từ nhà bán) đặt chồng lên icon danh mục; ảnh lỗi bị main.js ẩn để icon hiện ra */
+.product-media {
+    position:relative
+}
+.product-photo {
+    position:absolute;
+    inset:0;
+    z-index:2;
+    width:100%;
+    height:100%;
+    object-fit:contain;
+    padding:12px;
+    background:var(--white)
+}
+.product-card .product-photo {
+    border-bottom:1px solid var(--line)
+}
+.product-body h3 a {
+    display:-webkit-box;
+    -webkit-line-clamp:2;
+    -webkit-box-orient:vertical;
+    overflow:hidden
+}
+.card-meta .tag:hover {
+    color:var(--navy);
+    text-decoration:underline
+}
+.breadcrumbs>*:not(:last-child)::after {
+    content:"›";
+    margin-left:10px;
+    color:var(--muted)
+}
+.breadcrumbs a:hover {
+    color:var(--navy);
+    text-decoration:underline
+}
+.retailer-count {
+    font-size:12px;
+    font-weight:600;
+    color:var(--green);
+    white-space:nowrap
+}
+
+/* Trang chi tiết: bộ ảnh, khung giá, thông số, mô tả */
+.detail-visual .product-media .product-visual,.detail-visual .product-photo {
+    border-radius:var(--radius)
+}
+.detail-visual .product-photo {
+    border:1px solid var(--line);
+    padding:24px
+}
+.gallery-thumbs {
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin-top:12px
+}
+.gallery-thumb {
+    width:64px;
+    height:64px;
+    padding:4px;
+    border:1px solid var(--line);
+    border-radius:7px;
+    background:var(--white);
+    cursor:pointer
+}
+.gallery-thumb img {
+    width:100%;
+    height:100%;
+    object-fit:contain
+}
+.gallery-thumb[aria-pressed=true] {
+    border:2px solid var(--navy);
+    padding:3px
+}
+.detail-info .eyebrow a:hover {
+    text-decoration:underline
+}
+.detail-summary {
+    padding:20px 22px;
+    margin:20px 0
+}
+.detail-summary p {
+    margin:0 0 6px
+}
+.detail-summary .detail-price {
+    color:var(--navy)
+}
+.detail-summary .detail-actions {
+    margin-top:14px
+}
+.spec-section h2 {
+    font-size:20px;
+    margin:28px 0 12px
+}
+.spec-table th,.spec-table td {
+    padding:10px 14px;
+    font-size:14px;
+    vertical-align:top
+}
+.spec-table th {
+    width:42%;
+    white-space:normal;
+    color:var(--muted);
+    background:var(--pale)
+}
+.spec-table td {
+    color:var(--ink);
+    overflow-wrap:anywhere
+}
+.spec-more {
+    margin-top:8px
+}
+.spec-more summary {
+    cursor:pointer;
+    font-weight:600;
+    color:var(--navy);
+    padding:8px 0
+}
+.product-description {
+    padding:20px 24px;
+    max-height:480px;
+    overflow:auto;
+    line-height:1.7
+}
+.product-description ul,.product-description ol {
+    padding-left:22px
+}
+.product-description h3,.product-description h4 {
+    font-size:16px;
+    margin:16px 0 8px
+}
+.best-row td {
+    background:#eefaf5
+}
+.original-price {
+    display:block;
+    text-decoration:line-through
+}
+.row-actions {
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px
+}
+
+/* Phân trang dùng chung cho danh sách sản phẩm, nhà bán, bảng so sánh */
+.pager {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:14px;
+    margin:32px 0 8px;
+    flex-wrap:wrap
+}
+.pager-status {
+    color:var(--muted);
+    font-size:14px
+}
+@media(max-width:760px) {
+    .spec-table th {
+        width:48%
+    }
+    /* Ô "Chỉ còn hàng" giữ nguyên độ rộng và tự xuống hàng, không bị bóp làm chữ tràn khỏi thanh lọc */
+    .filter-bar .checkbox-label {
+        flex:0 0 auto;
+        white-space:nowrap
+    }
+    .filter-bar select {
+        max-width:100%
+    }
+    .pager {
+        gap:8px
+    }
 }

@@ -1,3 +1,4 @@
 package vn.nhom05.smartstore.product.dto;
 
-public record Supplier(String id, String name, String website, String logoUrl, String location) {}
+/** Nhà bán. code là retailer_name của pipeline (fptshop); website suy ra từ link sản phẩm đã crawl. */
+public record Supplier(String id, String code, String name, String website, long listingCount) {}

@@ -36,5 +36,5 @@ expected=set()
 for name,body in re.findall(r'CREATE TABLE ([\w.]+) \(\n(.*?)\n\);',sql,re.S):
     for col,parent,pk in re.findall(r'^\s+(\w+).*?REFERENCES ([\w.]+) \((\w+)\)',body,re.M):expected.add((parent+'.'+pk,name+'.'+col))
 actual={(sid(c.get('source')),sid(c.get('target'))) for c in pages[0].values() if c.get('edge')=='1'}
-assert expected==actual and len(expected)==19,(expected^actual)
-print('PASS: 15 tables, all column types/nullability, 19 FKs agree with all schema sheets.')
+assert expected==actual and len(expected)==13,(expected^actual)
+print('PASS: 15 tables, all column types/nullability, 13 FKs agree with all schema sheets.')

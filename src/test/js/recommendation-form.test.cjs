@@ -67,15 +67,13 @@ test('"Không giới hạn" gửi maxBudget null thay vì chuỗi rỗng', async
     }
 });
 
-test('kết quả là các thẻ có tên sản phẩm, cấu hình, nhà bán và giá', async () => {
+test('kết quả là các thẻ có tên sản phẩm, nhà bán và giá', async () => {
     const p = page({
         items: [
             {
                 offerId: 'o1',
-                productId: 'dell-latitude-7420',
-                productName: 'Dell Latitude 7420',
-                variantId: 'v1',
-                variantName: '16GB / 512GB',
+                productId: '101',
+                productName: 'Dell Latitude 7420 (16GB / 512GB)',
                 supplierName: 'FPT Shop',
                 priceSnapshot: '24470000.00',
                 reason: 'Còn hàng và trong ngân sách.',
@@ -88,13 +86,12 @@ test('kết quả là các thẻ có tên sản phẩm, cấu hình, nhà bán v
         await until(() => p.$('.result-card'));
         assert.equal(p.$('#recommendation-results h2').textContent, '1 lựa chọn phù hợp');
         const card = p.$('.result-card');
-        assert.equal(card.querySelector('h3 a').textContent, 'Dell Latitude 7420');
-        assert.equal(card.querySelector('h3 a').getAttribute('href'), '/products/dell-latitude-7420?variantId=v1');
-        assert.match(card.textContent, /16GB \/ 512GB/);
+        assert.equal(card.querySelector('h3 a').textContent, 'Dell Latitude 7420 (16GB / 512GB)');
+        assert.equal(card.querySelector('h3 a').getAttribute('href'), '/products/101');
         assert.match(card.textContent, /FPT Shop/);
         assert.equal(card.querySelector('.result-price').textContent, '24.470.000 ₫');
         assert.equal(card.querySelector('[data-add-cart]').dataset.addCart, 'o1');
-        assert.doesNotMatch(card.textContent, /dell-latitude-7420/);
+        assert.doesNotMatch(card.textContent, /\b101\b/);
         // Lý do chung ghi một lần dưới tiêu đề, không lặp trong từng thẻ.
         assert.equal(p.$('.results-reason').textContent, 'Còn hàng và trong ngân sách.');
         assert.doesNotMatch(card.textContent, /Còn hàng và trong ngân sách/);

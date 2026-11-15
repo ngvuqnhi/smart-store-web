@@ -4,7 +4,7 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 import vn.nhom05.smartstore.common.Formats;
 import vn.nhom05.smartstore.product.dto.Category;
-import vn.nhom05.smartstore.product.dto.Product;
+import vn.nhom05.smartstore.product.dto.ProductCard;
 import vn.nhom05.smartstore.product.service.CatalogService;
 
 /** Trả lời theo kịch bản: nhận ra danh mục trong câu hỏi thì gợi ý 3 sản phẩm rẻ nhất còn hàng. */
@@ -24,19 +24,19 @@ public class SampleChatProvider implements ChatProvider {
     @Override
     public Reply reply(String message) {
         String text = Formats.normalize(message);
+        // Khớp tên danh mục tiếng Việt đã bỏ dấu ("man hinh", "laptop", "chuot"...), danh mục nhiều sản phẩm trước.
         String category = catalog.categories().stream()
+                .filter(c -> c.code() != null && text.contains(Formats.normalize(c.name())))
                 .map(Category::id)
-                .filter(text::contains)
                 .findFirst()
                 .orElse("");
         List<String> ids = category.isEmpty()
                 ? List.of()
-                : catalog.search("", category, "price-asc", true).stream()
-                        .limit(3)
-                        .map(Product::id)
+                : catalog.page("", category, "price-asc", true, 0, 3).items().stream()
+                        .map(ProductCard::id)
                         .toList();
         return new Reply(
-                "Trả lời mẫu, chưa kết nối AI. Bạn có thể chọn cấu hình để so sánh giá, hoặc dùng trang Đề xuất để lọc theo ngân sách. Các thẻ dưới đây chỉ minh họa theo danh mục nhận diện được.",
+                "Trả lời mẫu, chưa kết nối AI. Bạn có thể xem bảng so sánh giá giữa các nhà bán, hoặc dùng trang Đề xuất để lọc theo ngân sách. Các thẻ dưới đây chỉ minh họa theo danh mục nhận diện được.",
                 ids);
     }
 }

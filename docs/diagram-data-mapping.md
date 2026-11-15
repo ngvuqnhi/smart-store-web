@@ -34,7 +34,7 @@ Bảng mô tả cả phạm vi đích và mức triển khai hiện tại; “đ
 
 ## Ánh xạ ERD Chen sang bảng
 
-ERD có **12 thực thể và 16 quan hệ**. Schema có **15 bảng và 19 FK**. Ba quan hệ N–N có thuộc tính sinh thêm bảng liên kết:
+ERD có **12 thực thể và 16 quan hệ**. Schema có **15 bảng và 13 FK** (6 tham chiếu từ app tới catalog là mã logic, không có FK vì catalog thật nằm ở schema public của pipeline). Ba quan hệ N–N có thuộc tính sinh thêm bảng liên kết:
 
 | Quan hệ Chen | Bảng liên kết | Khóa chính |
 | --- | --- | --- |

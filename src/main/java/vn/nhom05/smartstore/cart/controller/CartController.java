@@ -1,7 +1,6 @@
 package vn.nhom05.smartstore.cart.controller;
 
 import jakarta.validation.Valid;
-import java.util.UUID;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

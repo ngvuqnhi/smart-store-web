@@ -14,15 +14,13 @@ const cartHtml = `
 function cartWith(quantity) {
     const offer = {
         id: 'o1',
-        variantId: 'v1',
+        productId: 'p1',
         supplierName: 'FPT Shop',
         price: '1000000.00',
         availability: 'IN_STOCK',
         active: true,
     };
-    const items = quantity
-        ? [{offerId: 'o1', productId: 'p1', productName: 'Laptop', variantName: '16GB', offer, quantity}]
-        : [];
+    const items = quantity ? [{offerId: 'o1', productId: 'p1', productName: 'Laptop', offer, quantity}] : [];
     return {items, quantity, total: String(1000000 * quantity) + '.00', completeTotal: true};
 }
 
@@ -59,6 +57,18 @@ test('nút "Thêm vào giỏ" tăng số lượng thêm 1 và ghi add_to_cart', 
         // Object tạo trong jsdom khác prototype với object của Node, nên so theo JSON.
         assert.deepEqual(JSON.parse(JSON.stringify(page.tracked[0])), {type: 'add_to_cart', meta: {offer: 'o1'}});
         assert.equal(page.document.querySelector('[data-cart-count]').textContent, '3');
+    } finally {
+        page.close();
+    }
+});
+
+test('mỗi món trong giỏ ghi tên sản phẩm, nhà bán và dẫn về trang sản phẩm', async () => {
+    const page = cartPage(1);
+    try {
+        await until(() => page.document.querySelector('#cart-items .cart-item a'));
+        const link = page.document.querySelector('#cart-items .cart-item a');
+        assert.equal(link.textContent, 'Laptop · FPT Shop');
+        assert.equal(link.getAttribute('href'), '/products/p1');
     } finally {
         page.close();
     }

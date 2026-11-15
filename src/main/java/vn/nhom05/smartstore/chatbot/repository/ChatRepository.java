@@ -1,11 +1,9 @@
 package vn.nhom05.smartstore.chatbot.repository;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowCallbackHandler;
@@ -14,17 +12,14 @@ import vn.nhom05.smartstore.chatbot.dto.ChatMessage;
 import vn.nhom05.smartstore.chatbot.dto.ChatMessage.ProductCard;
 import vn.nhom05.smartstore.chatbot.dto.ConversationSummary;
 import vn.nhom05.smartstore.common.Rows;
-import vn.nhom05.smartstore.config.CatalogSchema;
 
 /** Truy cập app.chat_conversations, app.chat_messages và app.chat_message_products. */
 @Repository
 public class ChatRepository {
     private final JdbcTemplate db;
-    private final CatalogSchema schema;
 
-    public ChatRepository(JdbcTemplate db, CatalogSchema schema) {
+    public ChatRepository(JdbcTemplate db) {
         this.db = db;
-        this.schema = schema;
     }
 
     public void createConversation(UUID id, UUID userId, String title) {
@@ -77,18 +72,6 @@ public class ChatRepository {
                 modelVersion);
     }
 
-    /** Lọc danh sách mã sản phẩm, chỉ giữ mã đang bán trong catalog, giữ nguyên thứ tự. */
-    public List<String> activeProducts(List<String> productIds) {
-        if (productIds.isEmpty()) return List.of();
-        Set<String> active = Set.copyOf(db.queryForList(
-                "SELECT product_key::text FROM public.products WHERE is_active AND product_key::text IN ("
-                        .replace("public.", schema.name() + ".")
-                        + String.join(",", Collections.nCopies(productIds.size(), "?")) + ")",
-                String.class,
-                productIds.toArray()));
-        return productIds.stream().filter(active::contains).toList();
-    }
-
     public void attachProducts(UUID messageId, List<String> productIds) {
         int position = 0;
         for (String productId : productIds)
@@ -110,12 +93,13 @@ public class ChatRepository {
                 r -> cards.computeIfAbsent(r.getObject("message_id", UUID.class), k -> new ArrayList<>())
                         .add(new ProductCard(r.getString("id"), r.getString("name")));
         db.query(
-                ("""
-                SELECT cp.message_id,p.product_key AS id,p.product_name AS name
-                FROM app.chat_message_products cp JOIN app.chat_messages m ON m.id=cp.message_id
-                JOIN public.products p ON p.product_key::text=cp.product_key
-                WHERE m.conversation_id=? ORDER BY cp.message_id,cp.position
-                """).replace("public.", schema.name() + "."),
+                """
+                SELECT cp.message_id, p.product_key AS id, p.product_name AS name
+                FROM app.chat_message_products cp JOIN app.chat_messages m ON m.id = cp.message_id
+                JOIN public.products p
+                     ON p.product_key = CASE WHEN cp.product_key ~ '^[0-9]{1,18}$' THEN cp.product_key::bigint END
+                WHERE m.conversation_id = ? ORDER BY cp.message_id, cp.position
+                """,
                 collect,
                 conversationId);
         return db.query(

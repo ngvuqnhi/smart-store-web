@@ -23,24 +23,27 @@ Backend đã triển khai với PostgreSQL và dữ liệu mẫu. Các route dư
 
 ## Catalog công khai
 
+Catalog đọc từ schema `public` của pipeline (Supabase). Mọi mã (sản phẩm, listing/chào bán, danh mục, nhà bán) là **chuỗi chữ số** lấy từ khóa bigint của pipeline, ví dụ `"25999"`; mã không phải số trả 404. Mỗi sản phẩm là một cấu hình cụ thể (pipeline tách cấu hình thành sản phẩm riêng); web không còn khái niệm biến thể.
+
 | Method/path | Nội dung |
 | --- | --- |
-| GET `/categories` | Mảng id, name, description, iconUrl. |
-| GET `/suppliers` | Mảng id, name, website, logoUrl, location. |
-| GET `/suppliers/{id}` | Một nguồn đang active. |
-| GET `/products?q=&category=&sort=featured&inStock=false&page=0&size=20` | `{items,page,size,total}`; size 1–100, page ≥ 0, q tối đa 200 ký tự; sort featured/price-asc/price-desc. featured hiện sắp theo product id, chưa có xếp hạng nổi bật. |
-| GET `/products/{id}?variantId=UUID` | Sản phẩm, các variants active, selectedVariantId, variantName, specs, offers của đúng cấu hình, bestOffer. Nếu không chọn, dùng biến thể đầu theo variant_key/id. |
-| GET `/variants/{id}/offers` | Mảng offer có cả chuỗi category/product/variant/supplier/offer active; không tồn tại hoặc không có offer hiển thị đều trả `[]`. |
-| GET `/offers/{id}/history` | Mảng recordedAt, price, availability theo thời gian tăng dần; offer không tồn tại hoặc bị ẩn trả 404. |
-| GET `/offers/{id}/redirect` | 302 tới source_url HTTPS đã lưu của offer đang hiển thị; không nhận URL từ client. Không bắt buộc còn hàng hoặc có giá; route này không tự ghi outbound_click. |
+| GET `/categories` | Danh mục con đang có sản phẩm, nhiều sản phẩm trước: id, code (category_code), name (tiếng Việt), icon, parentId, productCount. Có thêm mục id `none` "Chưa phân loại" nếu có sản phẩm chưa gán danh mục. |
+| GET `/suppliers` | Nhà bán đang hoạt động: id, code (retailer_name của pipeline), name (tên hiển thị), website (suy ra từ link sản phẩm), listingCount. |
+| GET `/suppliers/{id}` | Một nhà bán. |
+| GET `/products?q=&category=&sort=featured&inStock=false&page=0&size=20` | `{items,page,size,total}`; size 1–100, page 0–100.000, q tối đa 200 ký tự; sort featured/price-asc/price-desc. `category`: mã danh mục con, mã nhóm lớn (gồm cả danh mục con) hoặc `none`. Item là thẻ sản phẩm: id, name, brand, categoryId, categoryName, icon, imageUrl, retailerCount, bestOffer. featured: nhiều nhà bán trước, rồi còn hàng, có ảnh, mới cập nhật. |
+| GET `/products/{id}` | Sản phẩm: id, name, brand, categoryId, categoryName, icon, descriptionHtml (HTML đã làm sạch, chỉ còn thẻ định dạng), images (URL http(s), đã tách ô nhiều URL, tối đa 8), specs (`[{name,value}]`, đã bỏ trường kỹ thuật của trang gốc), offers (chào bán đang hiển thị của mọi nhà bán, tốt nhất trước), bestOffer. |
+| GET `/offers/{id}/history` | Mảng recordedAt, price, availability theo thời gian tăng dần (product_listing_snapshots); offer không tồn tại hoặc bị ẩn trả 404. |
+| GET `/offers/{id}/redirect` | 302 tới product_url HTTPS đã lưu của listing đang hiển thị; không nhận URL từ client. Không tự ghi outbound_click. |
 
-Offer gồm id (UUID), variantId, productId, supplierId, supplierName, price, originalPrice, availability, sourceUrl, crawledAt, active. `availability`: IN_STOCK/LOW_STOCK/OUT_OF_STOCK/UNKNOWN. Giá NULL giữ nguyên. bestOffer chọn chào bán có giá, xác nhận còn hàng, rẻ nhất trong cấu hình; nếu không có thì chọn giá biết được để xem tham khảo, không cho thêm giỏ. Nếu không có offer, bestOffer có id/price NULL và active=false. Không mặc định UNKNOWN là hết hàng hoặc còn hàng.
+Offer (một dòng product_listings và snapshot hiện tại) gồm id, productId, supplierId, supplierName, price, originalPrice, availability, sourceUrl, crawledAt, active. `availability`: IN_STOCK/LOW_STOCK/OUT_OF_STOCK/UNKNOWN. bestOffer chọn chào bán có giá, còn hàng, rẻ nhất; nếu không có thì giá biết được rẻ nhất để tham khảo (không cho thêm giỏ); không có chào bán thì id/price NULL, active=false.
 
-Tìm kiếm không dấu, khớp tất cả từ không phụ thuộc thứ tự. Danh sách sản phẩm và bảng so sánh dùng cấu hình mặc định được ghi rõ; trang chi tiết cho chọn cấu hình. Không trộn chào bán khác biến thể để kết luận rẻ nhất. Tìm kiếm xét tên/hãng/danh mục và toàn bộ biến thể; lọc `inStock` và sắp giá lại xét biến thể mặc định, nên có thể tìm thấy từ khóa cấu hình khác cấu hình đang hiển thị. `/products` chưa có bộ lọc RAM/ngân sách riêng; các bộ lọc này thuộc API đề xuất.
+Quy đổi dữ liệu pipeline (giả định, chờ nhóm dữ liệu xác nhận; nằm ở `CatalogRepository.PRICE/AVAILABILITY`): giá 0 hoặc `price_status=ZERO` là chưa có giá; `stock_status=REPORTED` với `stock_quantity > 0` là IN_STOCK, `= 0` là OUT_OF_STOCK; `UNKNOWN`/thiếu là UNKNOWN. Không mặc định UNKNOWN là còn hoặc hết hàng.
+
+Tìm kiếm không dấu, khớp mọi từ không phụ thuộc thứ tự, xét tên, thương hiệu và tên danh mục. Tìm, lọc, sắp xếp và đếm chạy trên chỉ mục catalog trong bộ nhớ của web (làm mới mỗi `app.catalog-refresh`, mặc định 10 phút); dữ liệu mới của pipeline hiện trên web chậm tối đa bằng khoảng này. `/products` chưa có bộ lọc RAM/ngân sách riêng; các bộ lọc này thuộc API đề xuất.
 
 ## Giỏ theo tài khoản
 
-- `GET /cart` → `{ items, quantity, total, completeTotal }`. Item: offerId, productId, productName, variantName, offer, quantity, subtotal.
+- `GET /cart` → `{ items, quantity, total, completeTotal }`. Item: offerId, productId, productName, offer, quantity, subtotal. Listing đã bị pipeline xóa hẳn thì không còn trong giỏ trả về.
 - `PUT /cart/items/{offerId}` với `{ "quantity": 3 }` → giỏ sau cập nhật. 1–99; đây là nhu cầu, không giới hạn theo stock số lượng. Từ chối offer inactive, thiếu giá, hết hoặc chưa rõ hàng.
 - `DELETE /cart/items/{offerId}` → giỏ sau xóa, idempotent.
 
@@ -54,9 +57,9 @@ GET không tạo giỏ; giỏ được tạo khi PUT đầu tiên thành công. 
 {"categoryId":"laptop","maxBudget":"30000000.00","needsText":"Học tập","preferences":{"brand":"Dell","ram":"16GB","storage":"512GB"}}
 ```
 
-categoryId/maxBudget/needsText có thể bỏ; preferences mặc định `{}`, chỉ nhận brand/ram/storage. categoryId tối đa 40 ký tự, phải tham chiếu danh mục tồn tại; dùng NULL/bỏ trường để lấy mọi danh mục, không dùng chuỗi rỗng. needsText tối đa 2000 ký tự. Mỗi giá trị preferences là chuỗi không NULL, tối đa 120 ký tự; so khớp không phân biệt hoa thường nhưng không tự chuẩn hóa đơn vị. Ngân sách ≥ 0, tối đa 17 chữ số nguyên và 2 số lẻ. Phản hồi: requestId UUID, status FALLBACK, modelVersion budget-filter-v1, personalized false, items (tối đa 10). Mỗi item: offerId, productId, productName, variantId, variantName, supplierId, supplierName, position, score NULL, reason, priceSnapshot. Sắp giá tăng dần rồi offerId, chỉ chào bán xác nhận còn hàng và trong ngân sách. Mỗi kết quả là một offer; cùng sản phẩm/biến thể có thể xuất hiện nhiều lần từ các nhà cung cấp, không phải tối đa 10 sản phẩm khác nhau. Không khẳng định đã xử lý needsText hoặc cá nhân hóa.
+categoryId/maxBudget/needsText có thể bỏ; preferences mặc định `{}`, chỉ nhận brand/ram/storage. categoryId tối đa 40 ký tự, phải là mã danh mục tồn tại (danh mục con hoặc nhóm lớn; nhóm lớn gồm cả danh mục con), không thì 400; dùng NULL/bỏ trường để lấy mọi danh mục, không dùng chuỗi rỗng. needsText tối đa 2000 ký tự. Mỗi giá trị preferences là chuỗi không NULL, tối đa 120 ký tự; brand so khớp đúng thương hiệu (không phân biệt hoa thường); ram/storage khớp nếu tên sản phẩm hoặc thông số thô tương ứng ("Dung lượng RAM", "Ổ cứng"...) chứa giá trị, bỏ qua khoảng trắng. Ngân sách ≥ 0, tối đa 17 chữ số nguyên và 2 số lẻ. Phản hồi: requestId UUID, status FALLBACK, modelVersion budget-filter-v1, personalized false, items (tối đa 10). Mỗi item: offerId, productId, productName, supplierId, supplierName, position, score NULL, reason, priceSnapshot. Sắp giá tăng dần rồi offerId, chỉ chào bán xác nhận còn hàng và trong ngân sách. Mỗi kết quả là một offer; cùng sản phẩm có thể xuất hiện nhiều lần từ các nhà cung cấp, không phải tối đa 10 sản phẩm khác nhau. Không khẳng định đã xử lý needsText hoặc cá nhân hóa.
 
-Yêu cầu/kết quả được lưu transaction; guest user_id NULL. `GET /recommendations` trả tối đa 100 yêu cầu gần nhất của tài khoản; `GET /recommendations/{id}` trả `{request,items}` chỉ cho chủ sở hữu. Hai route lịch sử hiện trả tên cột snake_case (id, requested_at, max_budget, price_snapshot...); danh sách có thêm category_name, item_count, mỗi item chi tiết có thêm product_name, variant_name, supplier_name. price_snapshot giữ nguyên khi catalog đổi giá; đây không phải snapshot đầy đủ catalog, các ID liên quan trong lịch sử chi tiết được join từ offer/variant hiện tại. Khách không truy cập lại request bằng ID đơn thuần. POST thành công trả 200, chưa có idempotency key: gửi lại tạo request mới. Hiện service chỉ lưu FALLBACK. Provider được gọi trước, ngoài transaction; provider lỗi thì không lưu gì, chưa lưu dòng FAILED.
+Yêu cầu/kết quả được lưu transaction; guest user_id NULL. `GET /recommendations` trả tối đa 100 yêu cầu gần nhất của tài khoản; `GET /recommendations/{id}` trả `{request,items}` chỉ cho chủ sở hữu. Hai route lịch sử hiện trả tên cột snake_case (id, requested_at, max_budget, price_snapshot...); danh sách có thêm category_name, item_count, mỗi item chi tiết có thêm product_id, supplier_id, product_name, supplier_name (NULL nếu listing đã bị xóa). price_snapshot giữ nguyên khi catalog đổi giá; đây không phải snapshot đầy đủ catalog, tên trong lịch sử chi tiết được join từ listing hiện tại. Khách không truy cập lại request bằng ID đơn thuần. POST thành công trả 200, chưa có idempotency key: gửi lại tạo request mới. Hiện service chỉ lưu FALLBACK. Provider được gọi trước, ngoài transaction; provider lỗi thì không lưu gì, chưa lưu dòng FAILED.
 
 Form hiện có danh mục, ngân sách (bắt buộc trên UI), RAM và nhu cầu tự nhập; API còn hỗ trợ brand/storage. Lịch sử trên profile chỉ tải 100 yêu cầu gần nhất và chưa có nút tải thêm.
 

@@ -98,12 +98,9 @@
                     results = api.element('ol', undefined, 'history-results');
                     for (const result of detail.items) {
                         const li = api.element('li');
-                        const link = api.element('a', result.product_name + ' (' + result.variant_name + ')');
-                        link.href =
-                            '/products/' +
-                            encodeURIComponent(result.product_id) +
-                            '?variantId=' +
-                            encodeURIComponent(result.variant_id);
+                        // Sản phẩm đã bị gỡ khỏi catalog thì không còn tên: ghi rõ thay vì để trống.
+                        const link = api.element('a', result.product_name || 'Sản phẩm không còn bán');
+                        link.href = '/products/' + encodeURIComponent(result.product_id);
                         li.append(
                             link,
                             api.element(

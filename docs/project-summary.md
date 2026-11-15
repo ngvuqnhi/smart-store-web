@@ -26,7 +26,7 @@ Tài liệu này gồm hai phần: **những công việc đã thực hiện**, 
 | --- | --- | --- |
 | Use case UML | 25 use case, 5 actor, 40 association trực tiếp và 4 extend trên sheet tổng quan; tổng cộng 5 sheet | [use-case-final.drawio](diagrams/use-case-final.drawio) |
 | ERD Chen | 12 thực thể, 16 quan hệ, thuộc tính và lực lượng tham gia; tổng cộng 5 sheet | [erd-chen-final.drawio](diagrams/erd-chen-final.drawio) |
-| Schema quan hệ | 15 bảng, 19 khóa ngoại, cột/kiểu dữ liệu/ràng buộc; tổng cộng 6 sheet | [schema-decimal.drawio](diagrams/schema-decimal.drawio) |
+| Schema quan hệ | 15 bảng, 13 khóa ngoại, cột/kiểu dữ liệu/ràng buộc; tổng cộng 6 sheet | [schema-decimal.drawio](diagrams/schema-decimal.drawio) |
 
 Đã bỏ quan hệ extend không phù hợp giữa đăng ký, đăng nhập và đăng xuất; actor nối trực tiếp tới chức năng họ sử dụng. Chức năng dùng chung không bị nhân đôi trong tổng quan. Sơ đồ vẫn bao gồm AI và DE theo phạm vi hoàn thiện của đồ án, dù hai tích hợp này chưa chạy trong backend.
 
@@ -133,7 +133,7 @@ Kết quả lượt kiểm thử backend ngày **05/11/2026**, trước khi so�
 | Build Maven | Thành công |
 | Java, gồm StorefrontTest và BackendIntegrationTest | 24 lượt kiểm thử đạt trên PostgreSQL |
 | JavaScript | 2 kiểm thử đạt về định dạng tiền và request/CSRF |
-| SQL so với schema draw.io | 15 bảng, kiểu/nullability các cột và 19 FK khớp |
+| SQL so với schema draw.io | 15 bảng, kiểu/nullability các cột và 13 FK khớp |
 | Trình duyệt | Đăng ký/đăng nhập; giỏ giữ sau đăng nhập lại; đề xuất; mở lại chat/lịch sử; dashboard Admin hoạt động trong lượt thử |
 | Tài liệu và sơ đồ | Liên kết nội bộ, cấu trúc bảng Markdown, XML và tham chiếu đối tượng sơ đồ hợp lệ |
 

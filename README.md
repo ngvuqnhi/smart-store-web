@@ -13,13 +13,14 @@ docker compose up -d postgres
 ./mvnw spring-boot:run
 ```
 
-Mở http://localhost:8080. Profile mặc định `dev` tạo bảng bằng Flyway và nạp catalog mẫu. Không cần API key AI. Spring Boot không tự đọc `.env`; trên Windows, dùng script sau để nạp `.env` rồi chạy profile và kết nối Supabase đã cấu hình:
+Mở http://localhost:8080. Profile mặc định `dev` tạo bảng bằng Flyway và nạp catalog mẫu. Không cần API key AI. Spring Boot không tự đọc `.env`; dùng script sau để nạp `.env` rồi chạy profile và kết nối Supabase đã cấu hình:
 
-```powershell
-.\run-supabase.ps1
+```sh
+./run-supabase.sh        # macOS/Linux
+.\run-supabase.ps1       # Windows (PowerShell)
 ```
 
-Script không in mật khẩu ra màn hình. Không commit `.env`; file này đã bị gitignore. Với cấu hình hiện tại, `.env` chỉ cần chứa mật khẩu và profile:
+Hai script không in mật khẩu ra màn hình và đọc `.env` theo cùng cách (bỏ dòng trống/chú thích, bỏ dấu nháy quanh giá trị). Không commit `.env`; file này đã bị gitignore. Với cấu hình hiện tại, `.env` chỉ cần chứa mật khẩu và profile:
 
 ```dotenv
 SPRING_PROFILES_ACTIVE=prod,local
@@ -111,7 +112,7 @@ Có thể đặt `PG_BINDIR`, `TEST_PG_PORT`, `MAVEN_REPO_LOCAL` nếu cần. Th
 Dữ liệu mẫu chỉ nằm ở `src/main/resources/db/dev/` (catalog) và `config/DemoAccounts.java` (2 tài khoản demo); cả hai chỉ chạy ở profile `dev`/`test`. Với Supabase **luôn chạy profile `prod`**. Profile `dev` tự dừng nếu database (`SUPABASE_DB_URL` hoặc `DB_URL`) không phải localhost (`DevDatabaseGuard`), để catalog mẫu và tài khoản demo mật khẩu công khai không lọt vào database dùng chung.
 
 1. **Lấy chuỗi kết nối.** Supabase → project → **Connect** → **Session pooler** (chạy được trên mạng IPv4). Không dùng *Transaction pooler* (cổng 6543) cho web/Flyway; kết nối trực tiếp `db.<ref>.supabase.co` chỉ có IPv6 nếu chưa bật add-on IPv4. URL và username production nằm trong `application-prod.yml`; chỉ cần cấp `SUPABASE_DB_PASSWORD` từ secret manager hoặc biến môi trường.
-2. **Chạy web một lần để Flyway tạo bảng.** Trên Windows, đặt mật khẩu trong `.env` rồi chạy `.\run-supabase.ps1`. Không tự chạy `V1__init_schema.sql` trong SQL Editor: Flyway sẽ không biết và chạy V1 lần nữa rồi báo lỗi.
+2. **Chạy web một lần để Flyway tạo bảng.** Đặt mật khẩu trong `.env` rồi chạy `./run-supabase.sh` (macOS/Linux) hoặc `.\run-supabase.ps1` (Windows). Không tự chạy `V1__init_schema.sql` trong SQL Editor: Flyway sẽ không biết và chạy V1 lần nữa rồi báo lỗi.
 
    ```sh
    SPRING_PROFILES_ACTIVE=prod \

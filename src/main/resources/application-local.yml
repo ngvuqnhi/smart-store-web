@@ -1,0 +1,7 @@
+# Bật kèm prod khi chạy thử production trên máy (SPRING_PROFILES_ACTIVE=prod,local), truy cập bằng http://localhost.
+# Cookie Secure chỉ gửi qua HTTPS nên phải tắt ở đây; khi triển khai thật chỉ dùng profile prod.
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false

@@ -4,10 +4,12 @@ import java.math.BigDecimal;
 import java.util.Set;
 import vn.nhom05.smartstore.common.Formats;
 
-/** Chào bán của một nhà cung cấp cho một cấu hình. active = offer và mọi thứ nó thuộc về đều đang hiển thị. */
+/**
+ * Chào bán của một nhà bán (một dòng product_listings và giá/tình trạng hiện tại).
+ * active = listing, sản phẩm và nhà bán đều đang hiển thị.
+ */
 public record Offer(
         String id,
-        String variantId,
         String productId,
         String supplierId,
         String supplierName,
@@ -41,5 +43,10 @@ public record Offer(
 
     public String stockClass() {
         return available() ? "available" : "out";
+    }
+
+    /** Dòng thay thế khi sản phẩm chưa có chào bán nào. */
+    public static Offer none(String productId) {
+        return new Offer(null, productId, "", "Chưa có chào bán", null, null, "UNKNOWN", null, null, false);
     }
 }

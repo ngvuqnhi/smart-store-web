@@ -70,8 +70,20 @@ class BackendIntegrationTest {
         return new Login(email, read(result).get("id").asText(), login(email, "StrongPass123!"));
     }
 
+    /** Mã sản phẩm đầu tiên khớp từ khóa (mã do pipeline cấp nên test không viết cứng). */
+    String productId(String query) {
+        return catalog.page(query, "", "featured", false, 0, 1)
+                .items()
+                .getFirst()
+                .id();
+    }
+
+    String laptopId() {
+        return productId("Dell Latitude 7420 16GB");
+    }
+
     String available() {
-        return catalog.find("dell-latitude-7420").orElseThrow().bestOffer().id().toString();
+        return catalog.product(laptopId()).bestOffer().id();
     }
 
     @Test
@@ -153,7 +165,7 @@ class BackendIntegrationTest {
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/v1/cart").session(a.session()))
                 .andExpect(jsonPath("$.items[0].quantity").value(3));
-        var unknown = catalog.find("dell-latitude-7420").orElseThrow().offers().stream()
+        var unknown = catalog.product(laptopId()).offers().stream()
                 .filter(o -> o.availability().equals("UNKNOWN"))
                 .findFirst()
                 .orElseThrow();
@@ -163,13 +175,22 @@ class BackendIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"quantity\":1}"))
                 .andExpect(status().isConflict());
-        db.update("UPDATE serving.offers SET active=false WHERE id=?", UUID.fromString(offer));
+        // Pipeline ẩn listing: món vẫn nằm trong giỏ nhưng được đánh dấu ngừng hiển thị.
+        db.update("UPDATE public.product_listings SET is_active=false WHERE listing_key=?", Long.valueOf(offer));
         try {
             mvc.perform(get("/api/v1/cart").session(a.session()))
-                    .andExpect(jsonPath("$.items[0].offer.active").value(false));
+                    .andExpect(jsonPath("$.items[0].offer.active").value(false))
+                    .andExpect(jsonPath("$.items[0].productName")
+                            .value(catalog.product(laptopId()).name()));
         } finally {
-            db.update("UPDATE serving.offers SET active=true WHERE id=?", UUID.fromString(offer));
+            db.update("UPDATE public.product_listings SET is_active=true WHERE listing_key=?", Long.valueOf(offer));
         }
+        mvc.perform(put("/api/v1/cart/items/not-a-key")
+                        .session(a.session())
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantity\":1}"))
+                .andExpect(status().isNotFound());
         mvc.perform(delete("/api/v1/cart/items/" + offer).session(a.session()).with(csrf()))
                 .andExpect(jsonPath("$.items", hasSize(0)));
         mvc.perform(get("/api/v1/cart")).andExpect(status().isUnauthorized());
@@ -187,11 +208,11 @@ class BackendIntegrationTest {
                         "type",
                         "product_view",
                         "productId",
-                        "dell-latitude-7420",
+                        laptopId(),
                         "occurredAt",
                         Instant.now().toString(),
                         "path",
-                        "/products/dell-latitude-7420",
+                        "/products/" + laptopId(),
                         "payload",
                         Map.of()))));
         for (int i = 0; i < 2; i++)
@@ -220,10 +241,18 @@ class BackendIntegrationTest {
                                         "occurredAt",
                                         Instant.now().plusSeconds(1).toString(),
                                         "path",
-                                        "/products/dell-latitude-7420",
+                                        "/products/" + laptopId(),
                                         "payload",
                                         Map.of()))))))
                 .andExpect(status().isOk());
+        // Không còn khóa ngoại tới catalog: mã sản phẩm lạ bị service từ chối.
+        for (String bad : new String[] {"999999", "dell-latitude-7420"})
+            mvc.perform(post("/api/v1/events")
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(event.replace(laptopId(), bad)
+                                    .replace(id.toString(), UUID.randomUUID().toString())))
+                    .andExpect(status().isBadRequest());
         mvc.perform(patch("/api/v1/me")
                         .session(a.session())
                         .with(csrf())
@@ -247,7 +276,7 @@ class BackendIntegrationTest {
                         "type",
                         "outbound_click",
                         "productId",
-                        "hp-laserjet",
+                        productId("HP LaserJet"),
                         "offerId",
                         available(),
                         "occurredAt",
@@ -260,7 +289,7 @@ class BackendIntegrationTest {
                         .content(invalid))
                 .andExpect(status().isBadRequest());
         // Lịch sử trả kèm tên để giao diện hiển thị câu dễ hiểu thay cho mã sự kiện.
-        String productName = catalog.find("dell-latitude-7420").orElseThrow().name();
+        String productName = catalog.product(laptopId()).name();
         mvc.perform(get("/api/v1/me/events").session(a.session()))
                 .andExpect(jsonPath("$", hasSize(2)))
                 .andExpect(jsonPath("$[0].type").value("add_to_cart"))
@@ -275,7 +304,7 @@ class BackendIntegrationTest {
     void recommendationStoresInputsSnapshotAndRejectsCrossAccountRead() throws Exception {
         Login a = user(), b = user();
         String body =
-                "{\"categoryId\":\"laptop\",\"maxBudget\":\"30000000.00\",\"needsText\":\"học tập\",\"preferences\":{\"ram\":\"32GB\"}}";
+                "{\"categoryId\":\"2\",\"maxBudget\":\"30000000.00\",\"needsText\":\"học tập\",\"preferences\":{\"ram\":\"32GB\"}}";
         var response = read(mvc.perform(post("/api/v1/recommendations")
                         .session(a.session())
                         .with(csrf())
@@ -292,16 +321,16 @@ class BackendIntegrationTest {
             assertThat(item.get("productName").asText())
                     .isEqualTo(catalog.find(offer.productId()).orElseThrow().name());
             assertThat(item.get("supplierName").asText()).isEqualTo(offer.supplierName());
-            assertThat(item.get("variantName").asText()).isNotBlank();
             assertThat(item.get("score").isNull()).isTrue();
             assertThat(item.get("priceSnapshot").isTextual()).isTrue();
             assertThat(new BigDecimal(item.get("priceSnapshot").asText()))
                     .isLessThanOrEqualTo(new BigDecimal("30000000"));
-            var specs = db.queryForObject(
-                    "SELECT specs->>'ram' FROM serving.product_variants WHERE id=?",
+            // Bộ lọc RAM đọc thông số thô "Dung lượng RAM" của pipeline.
+            var ram = db.queryForObject(
+                    "SELECT raw_value FROM public.product_specifications WHERE product_key=? AND spec_name='Dung lượng RAM'",
                     String.class,
-                    UUID.fromString(item.get("variantId").asText()));
-            assertThat(specs).isEqualTo("32GB");
+                    Long.valueOf(item.get("productId").asText()));
+            assertThat(ram).isEqualTo("32GB");
         }
         String id = response.get("requestId").asText();
         mvc.perform(get("/api/v1/recommendations/" + id).session(b.session())).andExpect(status().isNotFound());
@@ -314,25 +343,46 @@ class BackendIntegrationTest {
                         .value(catalog.find(firstOffer.productId())
                                 .orElseThrow()
                                 .name()))
-                .andExpect(jsonPath("$.items[0].supplier_name").value(firstOffer.supplierName()))
-                .andExpect(jsonPath("$.items[0].variant_name").isNotEmpty());
+                .andExpect(jsonPath("$.items[0].supplier_name").value(firstOffer.supplierName()));
         mvc.perform(get("/api/v1/recommendations").session(a.session()))
                 .andExpect(jsonPath("$[0].category_name").value("Laptop"))
                 .andExpect(
                         jsonPath("$[0].item_count").value(response.get("items").size()));
-        UUID offer = UUID.fromString(item.get("offerId").asText());
-        BigDecimal old = db.queryForObject("SELECT price FROM serving.offers WHERE id=?", BigDecimal.class, offer);
-        db.update("UPDATE serving.offers SET price=price-100 WHERE id=?", offer);
+        String offer = item.get("offerId").asText();
+        String current = "SELECT price FROM public.product_listing_snapshots WHERE listing_key=? AND is_current";
+        BigDecimal old = db.queryForObject(current, BigDecimal.class, Long.valueOf(offer));
+        db.update(
+                "UPDATE public.product_listing_snapshots SET price=price-100 WHERE listing_key=? AND is_current",
+                Long.valueOf(offer));
         try {
             assertThat(db.queryForObject(
-                            "SELECT price_snapshot FROM app.recommendation_results WHERE request_id=? AND offer_id=?",
+                            "SELECT price_snapshot FROM app.recommendation_results WHERE request_id=? AND listing_key=?",
                             BigDecimal.class,
                             UUID.fromString(id),
                             offer))
                     .isEqualByComparingTo(old);
         } finally {
-            db.update("UPDATE serving.offers SET price=? WHERE id=?", old, offer);
+            db.update(
+                    "UPDATE public.product_listing_snapshots SET price=? WHERE listing_key=? AND is_current",
+                    old,
+                    Long.valueOf(offer));
         }
+        // Nhóm lớn (Máy tính = 1) gồm cả danh mục con; danh mục không tồn tại báo 400.
+        var computers = read(mvc.perform(post("/api/v1/recommendations")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"categoryId\":\"1\"}"))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(computers.get("items").size()).isPositive();
+        for (var result : computers.get("items"))
+            assertThat(catalog.product(result.get("productId").asText()).categoryId())
+                    .isIn("2", "3");
+        mvc.perform(post("/api/v1/recommendations")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"categoryId\":\"999\"}"))
+                .andExpect(status().isBadRequest());
         mvc.perform(post("/api/v1/recommendations")
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -420,7 +470,7 @@ class BackendIntegrationTest {
         MockHttpSession admin = login("admin@example.test", "DemoAdmin123!");
         // Xem cửa hàng vẫn được, để kiểm tra catalog.
         mvc.perform(get("/products").session(admin)).andExpect(status().isOk());
-        mvc.perform(get("/api/v1/products/dell-latitude-7420").session(admin)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/products/" + laptopId()).session(admin)).andExpect(status().isOk());
         // Chức năng mua sắm dành cho khách hàng.
         mvc.perform(get("/api/v1/cart").session(admin)).andExpect(status().isForbidden());
         mvc.perform(put("/api/v1/cart/items/" + available())
@@ -458,11 +508,11 @@ class BackendIntegrationTest {
                                         "type",
                                         "product_view",
                                         "productId",
-                                        "dell-latitude-7420",
+                                        laptopId(),
                                         "occurredAt",
                                         Instant.now().toString(),
                                         "path",
-                                        "/products/dell-latitude-7420",
+                                        "/products/" + laptopId(),
                                         "payload",
                                         Map.of()))))))
                 .andExpect(status().isOk())
@@ -480,41 +530,50 @@ class BackendIntegrationTest {
     }
 
     @Test
-    void variantsHistoryAndRedirectUseStoredData() throws Exception {
-        var p = catalog.find("dell-latitude-7420").orElseThrow();
-        var other = catalog.find("swift-go-14").orElseThrow();
-        mvc.perform(get("/api/v1/products/" + p.id())
-                        .param("variantId", other.selectedVariantId().toString()))
-                .andExpect(status().isNotFound());
+    void historyRedirectAndPagingUseStoredData() throws Exception {
+        mvc.perform(get("/api/v1/products/" + laptopId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.offers", hasSize(6)))
+                .andExpect(jsonPath("$.variants").doesNotExist());
         mvc.perform(get("/api/v1/offers/" + available() + "/history"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)));
         mvc.perform(get("/api/v1/offers/" + available() + "/redirect"))
                 .andExpect(status().isFound())
                 .andExpect(header().string("Location", startsWith("https://example.com/")));
-        mvc.perform(get("/api/v1/products").param("page", "2147483647").param("size", "100"))
+        mvc.perform(get("/api/v1/products").param("page", "99999").param("size", "100"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items", hasSize(0)));
+                .andExpect(jsonPath("$.items", hasSize(0)))
+                .andExpect(jsonPath("$.total").value(20));
+        mvc.perform(get("/api/v1/products").param("page", "2147483647")).andExpect(status().isBadRequest());
     }
 
     @Test
-    void migrationUsesDecimalAndEnforcesConstraints() {
+    void migrationsCreateAppTablesAndDevCatalogMirrorsSupabase() {
+        // Flyway tạo 9 bảng của web trong app; serving cũ vẫn còn nhưng web không đọc nữa.
         assertThat(db.queryForObject(
-                        "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('serving','app')",
+                        "SELECT count(*) FROM information_schema.tables WHERE table_schema='app' AND table_type='BASE TABLE'",
                         Long.class))
-                .isEqualTo(15);
-        assertThat(db.queryForObject("SELECT count(*) FROM serving.suppliers", Long.class))
-                .isEqualTo(6);
+                .isEqualTo(9);
+        // Dev/test dựng catalog cùng cấu trúc Supabase public: khóa bigint và product_catalog_current.
+        assertThat(db.queryForList(
+                        "SELECT table_name FROM information_schema.columns WHERE table_schema='public'"
+                                + " AND column_name IN ('product_key','listing_key') AND data_type='bigint'",
+                        String.class))
+                .contains("products", "product_listings", "product_specifications", "product_listing_snapshots");
+        assertThat(db.queryForObject("SELECT count(*) FROM public.product_catalog_current", Long.class))
+                .isEqualTo(20);
         assertThat(db.queryForObject(
-                        "SELECT numeric_scale FROM information_schema.columns WHERE table_schema='serving' AND table_name='offers' AND column_name='price'",
+                        "SELECT numeric_scale FROM information_schema.columns WHERE table_schema='app' AND table_name='recommendation_results' AND column_name='price_snapshot'",
                         Integer.class))
                 .isEqualTo(2);
-        assertThatThrownBy(
-                        () -> db.update("UPDATE serving.offers SET price=-1 WHERE id=?", UUID.fromString(available())))
-                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> db.update(
-                        "INSERT INTO serving.price_history(offer_id,recorded_at,price,availability) VALUES (?,now(),1,'WRONG')",
-                        UUID.fromString(available())))
+        UUID owner = db.queryForObject(
+                "INSERT INTO app.users(email,password_hash) VALUES (?, 'x') RETURNING id",
+                UUID.class,
+                UUID.randomUUID() + "@example.test");
+        UUID cart = db.queryForObject("INSERT INTO app.carts(user_id) VALUES (?) RETURNING id", UUID.class, owner);
+        assertThatThrownBy(() ->
+                        db.update("INSERT INTO app.cart_items(cart_id,listing_key,quantity) VALUES (?,'1',0)", cart))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
     }
 }

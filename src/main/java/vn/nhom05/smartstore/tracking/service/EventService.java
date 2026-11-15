@@ -80,6 +80,9 @@ public class EventService {
             throw ApiException.invalid("Sự kiện cần offerId.");
         if (event.type().equals("product_view") && productId == null)
             throw ApiException.invalid("Sự kiện cần productId.");
+        // Catalog nằm ở schema của pipeline nên không có khóa ngoại: kiểm tra mã sản phẩm ở đây.
+        if (event.offerId() == null && productId != null && !catalog.productExists(productId))
+            throw ApiException.invalid("Sản phẩm không tồn tại.");
         return productId;
     }
 

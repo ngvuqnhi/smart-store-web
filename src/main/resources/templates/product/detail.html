@@ -1,1 +1,45 @@
-<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments/head :: head(${pageTitle})}"></head><body><header th:replace="~{fragments/header :: header}"></header><main id="main-content" class="container page-content" th:attr="data-product-id=${product.id}"><nav class="breadcrumbs"><a th:href="@{/products}">Sản phẩm</a><span th:text="${product.name}"></span></nav><div class="detail-grid"><div th:replace="~{fragments/catalog :: visual(${product.icon})}"></div><div><h1 th:text="${product.name}"></h1><p th:text="${product.description}"></p><div class="variant-picker" th:if="${!product.variants.isEmpty()}"><p class="variant-label" id="variant-label">Cấu hình</p><div class="variant-options" role="group" aria-labelledby="variant-label"><a th:each="v : ${product.variants}" class="variant-option" th:classappend="${v.id == product.selectedVariantId} ? 'is-selected'" th:href="@{/products/{id}(id=${product.id},variantId=${v.id})}" th:attr="aria-current=${v.id == product.selectedVariantId} ? 'true' : null" th:text="${v.name}"></a></div></div><ul><li th:each="spec : ${product.specs}" th:text="${spec}"></li></ul></div></div><section class="subsection"><h2>So sánh chào bán cùng cấu hình</h2><div class="panel table-scroll"><table><thead><tr><th>Nhà cung cấp</th><th>Giá</th><th>Tình trạng</th><th>Thao tác</th></tr></thead><tbody><tr th:each="offer : ${product.offers}"><td th:text="${offer.supplierName}"></td><td th:text="${offer.formattedPrice()}"></td><td th:text="${offer.stockLabel()}"></td><td><button class="button" th:disabled="${!offer.available()}" th:attr="data-add-cart=${offer.id}">Thêm vào giỏ</button><a class="button" th:href="@{/api/v1/offers/{id}/redirect(id=${offer.id})}" th:attr="data-outbound-offer=${offer.id}" rel="nofollow noopener" target="_blank">Trang nhà cung cấp</a><button class="button" th:attr="data-price-history=${offer.id},data-supplier-name=${offer.supplierName}" aria-controls="price-history" aria-expanded="false">Lịch sử giá</button></td></tr></tbody></table></div><div id="price-history" class="panel price-history" hidden></div></section><section class="subsection"><h2>Có thể bạn quan tâm</h2><div class="product-grid"><th:block th:each="p : ${products}"><article th:replace="~{fragments/catalog :: card(${p})}"></article></th:block></div></section></main><footer th:replace="~{fragments/footer :: footer}"></footer></body></html>
+<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments/head :: head(${pageTitle})}"></head><body><header th:replace="~{fragments/header :: header}"></header>
+<main id="main-content" class="container page-content" th:attr="data-product-id=${product.id}" th:with="best=${product.bestOffer()}">
+<nav class="breadcrumbs" aria-label="Đường dẫn"><a th:href="@{/products}">Sản phẩm</a><a th:href="@{/products(category=${product.categoryId})}" th:text="${product.categoryName}"></a><span th:text="${product.name}"></span></nav>
+<div class="detail-grid">
+  <div class="detail-gallery">
+    <div class="detail-visual"><div th:replace="~{fragments/catalog :: media(${product.icon}, ${product.images.isEmpty() ? null : product.images[0]})}"></div></div>
+    <div class="gallery-thumbs" th:if="${product.images.size() > 1}" role="group" aria-label="Ảnh sản phẩm">
+      <button type="button" class="gallery-thumb" th:each="image, it : ${product.images}" th:attr="data-gallery-src=${image},aria-pressed=${it.first},aria-label=${'Ảnh ' + it.count}"><img th:src="${image}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>
+    </div>
+  </div>
+  <div class="detail-info">
+    <p class="eyebrow"><a th:href="@{/products(category=${product.categoryId})}" th:text="${product.categoryName}"></a></p>
+    <h1 th:text="${product.name}"></h1>
+    <p class="muted" th:if="${product.brand != null}">Thương hiệu: <strong th:text="${product.brand}"></strong></p>
+    <div class="panel detail-summary">
+      <p class="muted" th:text="${best.available() ? 'Giá tốt nhất hiện có' : 'Giá tham khảo'}"></p>
+      <p class="detail-price" th:text="${best.formattedPrice()}"></p>
+      <p><span class="stock" th:classappend="${best.stockClass()}" th:text="${best.stockLabel()}"></span> · tại <strong th:text="${best.supplierName}"></strong>
+        <th:block th:if="${product.offers.size() > 1}"> · có <span th:text="${product.offers.size()}"></span> chào bán bên dưới</th:block></p>
+      <div class="detail-actions" th:if="${best.id != null}">
+        <button type="button" class="button button-primary" th:disabled="${!best.available()}" th:attr="data-add-cart=${best.id}">Thêm vào giỏ</button>
+        <a class="button" th:href="@{/api/v1/offers/{id}/redirect(id=${best.id})}" th:attr="data-outbound-offer=${best.id}" rel="nofollow noopener" target="_blank" th:text="${'Xem tại ' + best.supplierName}"></a>
+      </div>
+    </div>
+    <section class="spec-section" th:if="${!product.specs.isEmpty()}">
+      <h2>Thông số kỹ thuật</h2>
+      <table class="spec-table"><tbody><tr th:each="spec, it : ${product.specs}" th:if="${it.index < 8}"><th scope="row" th:text="${spec.name}"></th><td th:text="${spec.value}"></td></tr></tbody></table>
+      <details class="spec-more" th:if="${product.specs.size() > 8}">
+        <summary th:text="${'Xem thêm ' + (product.specs.size() - 8) + ' thông số'}"></summary>
+        <table class="spec-table"><tbody><tr th:each="spec, it : ${product.specs}" th:if="${it.index >= 8}"><th scope="row" th:text="${spec.name}"></th><td th:text="${spec.value}"></td></tr></tbody></table>
+      </details>
+    </section>
+  </div>
+</div>
+<section class="subsection" th:if="${product.descriptionHtml != null}"><h2>Mô tả sản phẩm</h2><div class="panel product-description" th:utext="${product.descriptionHtml}"></div></section>
+<section class="subsection"><h2>So sánh giá giữa các nhà bán</h2>
+  <div class="panel table-scroll" th:if="${!product.offers.isEmpty()}"><table><thead><tr><th>Nhà bán</th><th>Giá</th><th>Tình trạng</th><th>Thao tác</th></tr></thead><tbody>
+    <tr th:each="offer : ${product.offers}" th:classappend="${offer.id == best.id and offer.available()} ? 'best-row'"><td><a class="supplier-name" th:href="@{/suppliers/{id}(id=${offer.supplierId})}" th:text="${offer.supplierName}"></a></td><td><strong th:text="${offer.formattedPrice()}"></strong><small class="muted original-price" th:if="${offer.originalPrice != null and offer.price != null and offer.originalPrice > offer.price}" th:text="${#numbers.formatInteger(offer.originalPrice, 1, 'POINT') + ' ₫'}"></small></td><td><span class="stock" th:classappend="${offer.stockClass()}" th:text="${offer.stockLabel()}"></span></td>
+      <td class="row-actions"><button class="button button-small" th:disabled="${!offer.available()}" th:attr="data-add-cart=${offer.id}">Thêm vào giỏ</button><a class="button button-small" th:href="@{/api/v1/offers/{id}/redirect(id=${offer.id})}" th:attr="data-outbound-offer=${offer.id}" rel="nofollow noopener" target="_blank">Trang nhà bán</a><button class="button button-small" th:attr="data-price-history=${offer.id},data-supplier-name=${offer.supplierName}" aria-controls="price-history" aria-expanded="false">Lịch sử giá</button></td></tr>
+  </tbody></table></div>
+  <p class="notice" th:if="${product.offers.isEmpty()}">Sản phẩm hiện chưa có nhà bán nào đang hiển thị.</p>
+  <div id="price-history" class="panel price-history" hidden></div>
+</section>
+<section class="subsection" th:if="${!products.isEmpty()}"><h2>Có thể bạn quan tâm</h2><div class="product-grid"><th:block th:each="p : ${products}"><article th:replace="~{fragments/catalog :: card(${p})}"></article></th:block></div></section>
+</main><footer th:replace="~{fragments/footer :: footer}"></footer></body></html>

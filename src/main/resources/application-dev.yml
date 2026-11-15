@@ -7,6 +7,5 @@ spring:
     locations: classpath:db/migration,classpath:db/dev
 app:
   sample-data: true
-  catalog-schema: serving
   demo-admin-password: ${DEMO_ADMIN_PASSWORD:DemoAdmin123!}
   demo-customer-password: ${DEMO_CUSTOMER_PASSWORD:DemoCustomer123!}

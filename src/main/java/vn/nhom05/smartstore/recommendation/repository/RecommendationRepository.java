@@ -6,9 +6,9 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import vn.nhom05.smartstore.common.CatalogLabels;
 import vn.nhom05.smartstore.common.Json;
 import vn.nhom05.smartstore.common.Rows;
-import vn.nhom05.smartstore.config.CatalogSchema;
 import vn.nhom05.smartstore.recommendation.dto.RecommendationDetail;
 import vn.nhom05.smartstore.recommendation.dto.RecommendationSummary;
 import vn.nhom05.smartstore.recommendation.provider.RecommendationProvider.Input;
@@ -16,20 +16,12 @@ import vn.nhom05.smartstore.recommendation.provider.RecommendationProvider.Input
 /** Truy cập app.recommendation_requests và app.recommendation_results. */
 @Repository
 public class RecommendationRepository {
-    public record VariantNames(String productName, String variantName) {}
-
     private final JdbcTemplate db;
     private final Json json;
-    private final CatalogSchema schema;
 
-    public RecommendationRepository(JdbcTemplate db, Json json, CatalogSchema schema) {
+    public RecommendationRepository(JdbcTemplate db, Json json) {
         this.db = db;
         this.json = json;
-        this.schema = schema;
-    }
-
-    private String sql(String query) {
-        return query.replace("public.", schema.name() + ".");
     }
 
     public void saveRequest(
@@ -66,25 +58,19 @@ public class RecommendationRepository {
                 priceSnapshot);
     }
 
-    public VariantNames variantNames(String variantId) {
-        return db.queryForObject(
-                sql(                "SELECT p.product_name, l.product_url AS variant_name FROM public.product_listings l JOIN public.products p ON p.product_key=l.product_key WHERE l.listing_key::text=?"),
-                (r, n) -> new VariantNames(r.getString("product_name"), r.getString("variant_name")),
-                variantId);
-    }
-
+    /** categoryName để trống: service điền tên tiếng Việt từ chỉ mục catalog. */
     public List<RecommendationSummary> history(UUID userId, int limit) {
         return db.query(
-                sql("""
-                SELECT q.id,q.category_key,c.category_name,q.max_budget,q.needs_text,q.personalized,q.status,
-                       q.requested_at,(SELECT count(*) FROM app.recommendation_results r WHERE r.request_id=q.id) AS item_count
-                FROM app.recommendation_requests q LEFT JOIN public.categories c ON c.category_key::text=q.category_key
+                """
+                SELECT q.id,q.category_key,q.max_budget,q.needs_text,q.personalized,q.status,q.requested_at,
+                       (SELECT count(*) FROM app.recommendation_results r WHERE r.request_id=q.id) AS item_count
+                FROM app.recommendation_requests q
                 WHERE q.user_id=? ORDER BY q.requested_at DESC LIMIT ?
-                """),
+                """,
                 (r, n) -> new RecommendationSummary(
                         r.getObject("id", UUID.class),
                         r.getString("category_key"),
-                        r.getString("category_name"),
+                        null,
                         r.getBigDecimal("max_budget"),
                         r.getString("needs_text"),
                         r.getBoolean("personalized"),
@@ -115,16 +101,18 @@ public class RecommendationRepository {
     }
 
     public List<RecommendationDetail.Item> items(UUID requestId) {
+        // app lưu mã dạng chữ, catalog dùng bigint: đổi kiểu phía app để vẫn dùng được index của catalog.
         return db.query(
-                sql("""
-                SELECT r.request_id,r.listing_key,r.position,r.score,r.reason,r.price_snapshot,
-                       l.listing_key,l.listing_key,p.product_key,l.retailer_key,
-                       p.product_name,l.product_url,rtr.retailer_name AS supplier_name
-                FROM app.recommendation_results r JOIN public.product_listings l ON l.listing_key::text=r.listing_key
-                JOIN public.products p ON p.product_key=l.product_key
-                JOIN public.retailers rtr ON rtr.retailer_key=l.retailer_key
-                WHERE r.request_id=? ORDER BY r.position
-                """),
+                """
+                SELECT r.request_id, r.listing_key, r.position, r.score, r.reason, r.price_snapshot,
+                       l.product_key, l.retailer_key, p.product_name, rt.retailer_name
+                FROM app.recommendation_results r
+                LEFT JOIN public.product_listings l
+                       ON l.listing_key = CASE WHEN r.listing_key ~ '^[0-9]{1,18}$' THEN r.listing_key::bigint END
+                LEFT JOIN public.products p ON p.product_key = l.product_key
+                LEFT JOIN public.retailers rt ON rt.retailer_key = l.retailer_key
+                WHERE r.request_id = ? ORDER BY r.position
+                """,
                 (r, n) -> new RecommendationDetail.Item(
                         r.getObject("request_id", UUID.class),
                         r.getString("listing_key"),
@@ -132,12 +120,12 @@ public class RecommendationRepository {
                         r.getBigDecimal("score"),
                         r.getString("reason"),
                         r.getBigDecimal("price_snapshot"),
-                        r.getString("listing_key"),
                         r.getString("product_key"),
                         r.getString("retailer_key"),
                         r.getString("product_name"),
-                        r.getString("variant_name"),
-                        r.getString("supplier_name")),
+                        r.getString("retailer_name") == null
+                                ? null
+                                : CatalogLabels.retailerName(r.getString("retailer_name"))),
                 requestId);
     }
 }

@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.nhom05.smartstore.common.ApiException;
+import vn.nhom05.smartstore.product.service.CatalogService;
 import vn.nhom05.smartstore.recommendation.dto.RecommendationDetail;
 import vn.nhom05.smartstore.recommendation.dto.RecommendationItem;
 import vn.nhom05.smartstore.recommendation.dto.RecommendationRequest;
@@ -28,14 +29,17 @@ public class RecommendationService {
 
     private final RecommendationRepository recommendations;
     private final RecommendationProvider provider;
+    private final CatalogService catalog;
     private final TransactionTemplate transaction;
 
     public RecommendationService(
             RecommendationRepository recommendations,
             RecommendationProvider provider,
+            CatalogService catalog,
             TransactionTemplate transaction) {
         this.recommendations = recommendations;
         this.provider = provider;
+        this.catalog = catalog;
         this.transaction = transaction;
     }
 
@@ -63,13 +67,10 @@ public class RecommendationService {
             var offer = result.offer();
             position++;
             recommendations.saveResult(id, offer.id(), position, result.score(), result.reason(), offer.price());
-            var names = recommendations.variantNames(offer.variantId());
             items.add(new RecommendationItem(
                     offer.id(),
                     offer.productId(),
-                    names.productName(),
-                    offer.variantId(),
-                    names.variantName(),
+                    catalog.productName(offer.productId()),
                     offer.supplierId(),
                     offer.supplierName(),
                     position,
@@ -80,8 +81,20 @@ public class RecommendationService {
         return new RecommendationResponse(id, STATUS, provider.modelVersion(), false, items);
     }
 
+    /** Lịch sử kèm tên danh mục tiếng Việt để trang cá nhân tóm tắt từng lần yêu cầu. */
     public List<RecommendationSummary> history(UUID userId) {
-        return recommendations.history(userId, HISTORY_LIMIT);
+        return recommendations.history(userId, HISTORY_LIMIT).stream()
+                .map(s -> new RecommendationSummary(
+                        s.id(),
+                        s.categoryId(),
+                        catalog.categoryName(s.categoryId()),
+                        s.maxBudget(),
+                        s.needsText(),
+                        s.personalized(),
+                        s.status(),
+                        s.requestedAt(),
+                        s.itemCount()))
+                .toList();
     }
 
     public RecommendationDetail detail(UUID id, UUID userId) {

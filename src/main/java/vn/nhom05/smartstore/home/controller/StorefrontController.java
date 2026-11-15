@@ -11,6 +11,10 @@ import vn.nhom05.smartstore.product.service.CatalogService;
 /** Render các trang Thymeleaf. Dữ liệu cá nhân (giỏ, lịch sử, chat) do JS tải qua API sau khi trang mở. */
 @Controller
 public class StorefrontController {
+    private static final int PRODUCTS_PER_PAGE = 24;
+    private static final int OFFERS_PER_PAGE = 30;
+    private static final int COMPARISONS_PER_PAGE = 15;
+
     private final CatalogService catalog;
 
     public StorefrontController(CatalogService catalog) {
@@ -19,8 +23,6 @@ public class StorefrontController {
 
     @ModelAttribute
     void common(Model model) {
-        model.addAttribute("categories", catalog.categories());
-        model.addAttribute("suppliers", catalog.suppliers());
         model.addAttribute("activePage", "");
     }
 
@@ -32,6 +34,7 @@ public class StorefrontController {
 
     @GetMapping("/")
     String home(Model model) {
+        model.addAttribute("categories", catalog.topCategories(8));
         model.addAttribute("products", catalog.featured(8));
         return page(model, "Tìm sản phẩm, chọn nhà cung cấp", "home", "home/index");
     }
@@ -42,18 +45,21 @@ public class StorefrontController {
             @RequestParam(defaultValue = "") String category,
             @RequestParam(defaultValue = "featured") String sort,
             @RequestParam(defaultValue = "false") boolean inStock,
+            @RequestParam(defaultValue = "0") int page,
             Model model) {
-        model.addAttribute("products", catalog.search(q, category, sort, inStock));
+        model.addAttribute("categories", catalog.categories());
+        model.addAttribute("result", catalog.page(q, category, sort, inStock, page, PRODUCTS_PER_PAGE));
         model.addAttribute("q", q);
         model.addAttribute("category", category);
+        model.addAttribute("categoryName", catalog.categoryName(category));
         model.addAttribute("sort", sort);
         model.addAttribute("inStock", inStock);
         return page(model, "Khám phá sản phẩm", "products", "product/list");
     }
 
     @GetMapping("/products/{id}")
-    String product(@PathVariable String id, @RequestParam(required = false) String variantId, Model model) {
-        var product = catalog.product(id, variantId);
+    String product(@PathVariable String id, Model model) {
+        var product = catalog.product(id);
         model.addAttribute("product", product);
         model.addAttribute("products", catalog.related(product, 4));
         return page(model, product.name(), "products", "product/detail");
@@ -61,36 +67,41 @@ public class StorefrontController {
 
     @GetMapping("/categories")
     String categories(Model model) {
+        model.addAttribute("categories", catalog.categories());
         return page(model, "Khám phá theo danh mục", "categories", "category/list");
     }
 
     @GetMapping("/suppliers")
     String suppliers(Model model) {
+        model.addAttribute("suppliers", catalog.suppliers());
         return page(model, "Các nhà cung cấp", "suppliers", "supplier/list");
     }
 
     @GetMapping("/suppliers/compare")
-    String compare(@RequestParam(defaultValue = "") String category, Model model) {
-        model.addAttribute("products", catalog.search("", category, "featured", false));
+    String compare(
+            @RequestParam(defaultValue = "") String category, @RequestParam(defaultValue = "0") int page, Model model) {
+        model.addAttribute("categories", catalog.categories());
+        model.addAttribute("suppliers", catalog.suppliers());
+        model.addAttribute("result", catalog.comparison(category, page, COMPARISONS_PER_PAGE));
         model.addAttribute("category", category);
         return page(model, "So sánh nhà cung cấp", "suppliers", "supplier/compare");
     }
 
     @GetMapping("/suppliers/{id}")
-    String supplier(@PathVariable String id, Model model) {
+    String supplier(@PathVariable String id, @RequestParam(defaultValue = "0") int page, Model model) {
         model.addAttribute("supplier", catalog.supplier(id));
-        model.addAttribute("products", catalog.products());
+        model.addAttribute("result", catalog.supplierOffers(id, page, OFFERS_PER_PAGE));
         return page(model, "Thông tin nhà cung cấp", "suppliers", "supplier/detail");
     }
 
     @GetMapping("/cart")
     String cart(Model model) {
-        model.addAttribute("allProducts", catalog.products());
         return page(model, "Giỏ nhu cầu mua sắm", "cart", "cart/index");
     }
 
     @GetMapping("/recommendations")
     String recommendations(Model model) {
+        model.addAttribute("categories", catalog.categories());
         return page(model, "Gợi ý phù hợp với nhu cầu", "recommendations", "recommendation/request");
     }
 
@@ -111,7 +122,6 @@ public class StorefrontController {
 
     @GetMapping("/admin")
     String admin(Model model) {
-        model.addAttribute("products", catalog.products());
         return page(model, "Tổng quan quản trị", "admin", "admin/index");
     }
 }

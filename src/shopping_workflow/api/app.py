@@ -95,7 +95,7 @@ def create_app(*, store_path='.cache/shopping/sessions.sqlite3', advisor_factory
             dsn = gold_dsn or os.environ.get('GOLD_PG_DSN')
             if not dsn:
                 raise ValueError('Gold repository requires gold_dsn or $GOLD_PG_DSN')
-            from ..gold import build_gold_repository
+            from ..gold.factory import build_gold_repository
             repo = build_gold_repository(dsn)
         else:
             repo = FixtureCatalogRepository()
@@ -160,6 +160,7 @@ def create_app(*, store_path='.cache/shopping/sessions.sqlite3', advisor_factory
             # Identical retry: cached result, no model invocation.
             code = 502 if turn['response'].get('metadata', {}).get('error_code') else 200
             return JSONResponse(status_code=code, content=turn)
+        advisor = None
         try:
             try:
                 advisor = factory()
@@ -180,6 +181,11 @@ def create_app(*, store_path='.cache/shopping/sessions.sqlite3', advisor_factory
             store.release(turn)
             logger.error('Chat turn failed before persistence')
             raise HTTPException(503, 'Unable to process message; retry later') from None
+        finally:
+            close = getattr(getattr(advisor, 'tools', None), 'repository', None)
+            close = getattr(close, 'close', None)
+            if callable(close):
+                close()
         return JSONResponse(status_code=502 if failed else 200, content=result)
 
     return app

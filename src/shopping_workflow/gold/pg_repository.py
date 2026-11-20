@@ -41,6 +41,17 @@ class GoldPgRepository:
         # for reads (psycopg with autocommit=True, or a dedicated pool
         # connection). No network access at import or construction time.
         self._conn = conn
+        self._closed = False
+
+    def close(self) -> None:
+        """Release the underlying DB connection. Idempotent; safe to call
+        from CLI exit paths, API turn cleanup and test teardown alike."""
+        if self._closed:
+            return
+        self._closed = True
+        close = getattr(self._conn, 'close', None)
+        if callable(close):
+            close()
 
     # -- protocol -----------------------------------------------------------
     def list_products(self, category: str) -> list[dict]:

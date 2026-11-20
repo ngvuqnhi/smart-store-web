@@ -90,3 +90,10 @@ class DocumentFileRepository:
                 raise ValueError('Duplicate passage ID')
             seen.add(document['document_id'])
         return [deepcopy(d) for d in documents if d['product_id'] in product_ids]
+
+    def close(self):
+        """Forward lifecycle cleanup to a wrapped real catalog when present."""
+        close = getattr(self.catalog, 'close', None)
+        if callable(close):
+            close()
+

@@ -26,8 +26,8 @@ class GoldPgIntegrationTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import psycopg
-        from shopping_workflow.gold import build_gold_repository, load_sample, build_load
-        from shopping_workflow.gold.sync import write_to_pg
+        from shopping_workflow.gold.factory import build_gold_repository
+        from shopping_workflow.gold.sync import write_to_pg, load_sample, build_load
         from shopping_workflow.tools import ProductTools
 
         cls.conn = psycopg.connect(DSN, autocommit=False)
@@ -38,6 +38,7 @@ class GoldPgIntegrationTest(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        cls.repo.close()
         cls.conn.close()
 
     def test_repository_shape_and_eligibility(self):

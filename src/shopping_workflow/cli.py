@@ -34,7 +34,7 @@ def main():
         dsn = args.gold_dsn or os.environ.get('GOLD_PG_DSN')
         if not dsn:
             parser.error('--repository gold cần --gold-dsn hoặc biến GOLD_PG_DSN')
-        from .gold import build_gold_repository
+        from .gold.factory import build_gold_repository
         repository = build_gold_repository(dsn)
     else:
         repository = FixtureCatalogRepository()
@@ -42,36 +42,41 @@ def main():
         repository = DocumentFileRepository(repository, args.evidence_file)
     advisor = Advisor(model, ProductTools(repository, evidence_search))
     session = Conversation()
-    def run(query):
-        response = advisor.respond(query, session)
-        if args.json:
-            print(json.dumps(response, ensure_ascii=False, indent=2))
-        else:
-            print(response['answer'])
-            for card in response.get('product_cards', []):
-                price = f"{card['offer']['price_vnd']:,}".replace(',', '.')
-                print(f"- {card['name']} | {price} VND | Thông số catalog: "
-                      + json.dumps(card['attributes'], ensure_ascii=False))
-    if args.query:
-        run(args.query)
-        return
-    repo_label = 'dữ liệu thật (Gold serving store)' if args.repository == 'gold' else 'dữ liệu mẫu'
-    print(f'Tư vấn laptop với {repo_label}. /new: phiên mới; /quit: thoát.')
-    while True:
-        try:
-            query = input('Bạn: ').strip()
-        except (EOFError, KeyboardInterrupt):
-            print()
-            break
-        if query == '/quit':
-            break
-        if query == '/new':
-            session = Conversation()
-        elif query:
+    try:
+        def run(query):
+            response = advisor.respond(query, session)
+            if args.json:
+                print(json.dumps(response, ensure_ascii=False, indent=2))
+            else:
+                print(response['answer'])
+                for card in response.get('product_cards', []):
+                    price = f"{card['offer']['price_vnd']:,}".replace(',', '.')
+                    print(f"- {card['name']} | {price} VND | Thông số catalog: "
+                          + json.dumps(card['attributes'], ensure_ascii=False))
+        if args.query:
+            run(args.query)
+            return
+        repo_label = 'dữ liệu thật (Gold serving store)' if args.repository == 'gold' else 'dữ liệu mẫu'
+        print(f'Tư vấn laptop với {repo_label}. /new: phiên mới; /quit: thoát.')
+        while True:
             try:
-                run(query)
-            except ValueError as error:
-                print(str(error))
+                query = input('Bạn: ').strip()
+            except (EOFError, KeyboardInterrupt):
+                print()
+                break
+            if query == '/quit':
+                break
+            if query == '/new':
+                session = Conversation()
+            elif query:
+                try:
+                    run(query)
+                except ValueError as error:
+                    print(str(error))
+    finally:
+        close = getattr(repository, 'close', None)
+        if callable(close):
+            close()  # GoldPgRepository releases its PG connection; fixture is no-op
 
 
 if __name__ == '__main__':

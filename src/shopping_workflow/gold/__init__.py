@@ -1,20 +1,10 @@
-"""Gold serving-store layer: fail-closed EAV parser, PG schema, sync and adapter.
+"""Gold serving-store layer.
 
-The parser is shared between the demo path (JSON sample) and the production
-sync job. The PG repository is a read-model of Gold; Gold stays the single
-source of truth. `psycopg` is only needed by `sync.run` and the PG adapter,
-never by the fixture path.
+Gold modules are intentionally not eagerly imported here. In particular,
+`python -m shopping_workflow.gold.sync` must not import sync once before
+runpy executes it (which causes a RuntimeWarning and can be confusing while
+running the sync job). Import submodules explicitly, for example:
+`from shopping_workflow.gold.sync import build_load`.
 """
-from .parser import GoldSpecParser
-from .pg_repository import GoldPgRepository
-from .sync import build_load, load_sample, run
-from .factory import build_gold_repository
 
-__all__ = [
-    'GoldSpecParser',
-    'GoldPgRepository',
-    'build_load',
-    'load_sample',
-    'run',
-    'build_gold_repository',
-]
+__all__ = []

@@ -27,3 +27,5 @@ docs/BAO_CAO_TIEN_DO_04.md
 /docs/AGENT_GRAPH.mermaid
 /docs/AGENT_GRAPH.mmd
 /docs/BAO_CAO_TIEN_DO_04.md
+# Gold sample export: DE data used locally for adapter/integration tests; not committed
+/docs/ai_recommendation_laptops_sample_20261120.json

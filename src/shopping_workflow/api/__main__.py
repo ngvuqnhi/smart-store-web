@@ -10,11 +10,15 @@ def main():
     parser.add_argument('--database', default='.cache/shopping/sessions.sqlite3')
     parser.add_argument('--evidence-file')
     parser.add_argument('--cors-origin', action='append', default=[])
+    parser.add_argument('--repository', choices=['fixture', 'gold'], default='fixture',
+                        help='fixture (mặc định) hay gold = PostgreSQL serving store (cần --gold-dsn / $GOLD_PG_DSN)')
+    parser.add_argument('--gold-dsn', default=None, help='DSN PostgreSQL của serving store (thay bằng $GOLD_PG_DSN)')
     args = parser.parse_args()
     import uvicorn
     from .app import create_app
     app = create_app(store_path=args.database, retrieval=args.retrieval,
-                     evidence_file=args.evidence_file, cors_origins=args.cors_origin)
+                     evidence_file=args.evidence_file, cors_origins=args.cors_origin,
+                     repository=args.repository, gold_dsn=args.gold_dsn)
     uvicorn.run(app, host=args.host, port=args.port, workers=1)
 
 

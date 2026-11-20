@@ -75,19 +75,33 @@ class SessionSnapshot(BaseModel):
     next_after: int
 
 def create_app(*, store_path='.cache/shopping/sessions.sqlite3', advisor_factory=None,
-               retrieval='local', evidence_file=None, cors_origins=()):
+               retrieval='local', evidence_file=None, cors_origins=(),
+               repository='fixture', gold_dsn=None):
     """No network/key access at import time. Capability auth is for a local MVP,
     not a replacement for the web application's user authentication.
+
+    repository='gold' connects the advisor to the PostgreSQL serving store
+    (real data, not mock); requires gold_dsn (or $GOLD_PG_DSN) and psycopg.
     """
     if retrieval not in ('local', 'gemini'):
         raise ValueError('retrieval must be local or gemini')
+    if repository not in ('fixture', 'gold'):
+        raise ValueError('repository must be fixture or gold')
 
     def default_advisor():
         load_env()
-        repository = FixtureCatalogRepository()
+        if repository == 'gold':
+            import os
+            dsn = gold_dsn or os.environ.get('GOLD_PG_DSN')
+            if not dsn:
+                raise ValueError('Gold repository requires gold_dsn or $GOLD_PG_DSN')
+            from ..gold import build_gold_repository
+            repo = build_gold_repository(dsn)
+        else:
+            repo = FixtureCatalogRepository()
         if evidence_file:
-            repository = DocumentFileRepository(repository, evidence_file)
-        return Advisor(GeminiModel(), ProductTools(repository, build_evidence_search(retrieval)))
+            repo = DocumentFileRepository(repo, evidence_file)
+        return Advisor(GeminiModel(), ProductTools(repo, build_evidence_search(retrieval)))
 
     factory = advisor_factory or default_advisor
 
@@ -119,7 +133,8 @@ def create_app(*, store_path='.cache/shopping/sessions.sqlite3', advisor_factory
 
     @app.get('/health')
     def health():
-        return {'status': 'ok', 'retrieval': retrieval, 'is_mock': True}
+        return {'status': 'ok', 'retrieval': retrieval,
+                'repository': repository, 'is_mock': repository == 'fixture'}
 
     @app.post('/sessions', status_code=201, response_model=SessionCreated)
     def create_session(request: Request):

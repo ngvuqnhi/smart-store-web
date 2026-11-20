@@ -19,6 +19,9 @@ def main():
     parser.add_argument('--model', help='Gemini model ID; otherwise use GEMINI_MODEL')
     parser.add_argument('--retrieval', choices=['local', 'gemini'], default='local', help='Gemini sends passages/queries to the embedding API (may incur cost)')
     parser.add_argument('--embedding-cache', default='.cache/shopping/embeddings.sqlite3')
+    parser.add_argument('--repository', choices=['fixture', 'gold'], default='fixture',
+                        help='fixture = 6 laptops hư cấu (mặc định, không cần DB); gold = PostgreSQL serving store (cần --gold-dsn, dữ liệu thật, không mock)')
+    parser.add_argument('--gold-dsn', default=None, help='DSN PostgreSQL của serving store (thay bằng $GOLD_PG_DSN)')
     args = parser.parse_args()
     try:
         load_env()
@@ -26,7 +29,15 @@ def main():
         evidence_search = build_evidence_search(args.retrieval, args.embedding_cache)
     except ValueError as error:
         parser.error(str(error))
-    repository = FixtureCatalogRepository()
+    if args.repository == 'gold':
+        import os
+        dsn = args.gold_dsn or os.environ.get('GOLD_PG_DSN')
+        if not dsn:
+            parser.error('--repository gold cần --gold-dsn hoặc biến GOLD_PG_DSN')
+        from .gold import build_gold_repository
+        repository = build_gold_repository(dsn)
+    else:
+        repository = FixtureCatalogRepository()
     if args.evidence_file:
         repository = DocumentFileRepository(repository, args.evidence_file)
     advisor = Advisor(model, ProductTools(repository, evidence_search))
@@ -44,7 +55,8 @@ def main():
     if args.query:
         run(args.query)
         return
-    print('Tư vấn laptop với dữ liệu mẫu. /new: phiên mới; /quit: thoát.')
+    repo_label = 'dữ liệu thật (Gold serving store)' if args.repository == 'gold' else 'dữ liệu mẫu'
+    print(f'Tư vấn laptop với {repo_label}. /new: phiên mới; /quit: thoát.')
     while True:
         try:
             query = input('Bạn: ').strip()

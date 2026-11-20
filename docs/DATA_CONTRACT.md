@@ -1,249 +1,140 @@
-# Gold layer contract — dữ liệu cho AI layer (draft, chưa chốt)
+# Gold layer contract — dữ liệu cho AI layer
 
-Trạng thái: **draft để trình bày với DE**, bản thảo 31/10/2026. Gold chạy trên
-**Delta**. Đây là yêu cầu cấu trúc từ phía AI layer, không phải đặc tả vật lý đã
-thỏa thuận; các mục `[OPEN]` là câu hỏi cần DE trả lời trước khi build.
+Trạng thái: **draft, cập nhật 11/2026 theo Data Dictionary Gold Layer của DE
+(9 bảng, Iceberg trên S3 catalog, stack mã nguồn mở).** Đây là yêu cầu cấu trúc
+từ phía AI layer + các điểm cần DE xác nhận trước khi AI build adapter; các mục
+`[OPEN]` là câu hỏi mở.
 
-Mục đích: Gold cung cấp đúng 3 mẫu truy vấn mà `CatalogRepository` (adapter AI)
-cần. DE không cần hiểu retrieval của AI; AI không cần scan Gold thô. Mọi bảng có
-provenance + thời gian; mock/real tách tuyệt đối.
+Bản draft trước (31/10, 6 bảng AI tự thiết kế: dim_product/fact_offer/
+offer_current/fact_document/fact_chunk/dim_attribute_registry) đã được thay bằng
+schema 9 bảng của DE. Phần **document/chunk bị defer** (AI chưa có data review/PDF)
+— xem mục 6.
 
-## 1. Tổng quan 6 bảng
+Mục đích: Gold cung cấp đúng các mẫu truy vấn mà `CatalogRepository` (adapter
+AI) cần. DE không cần hiểu retrieval của AI; AI không đọc lớp raw/silver của
+lakehouse — chỉ đọc Gold, đúng phạm vi category + hiện hành.
 
-| # | Bảng | Chế độ Delta | Role |
-|---|---|---|---|
-| 1 | `dim_product` | current (merge upsert) | Entity ổn định: product/variant, thuộc tính, active flag |
-| 2 | `fact_offer` | **append-only event** | Giá/kho per supplier per product, đổi nhanh, audit được |
-| 3 | `offer_current` | current (build từ fact_offer) | Mỗi (product_id, supplier_id) giữ 1 offer mới nhất hợp lệ |
-| 4 | `fact_document` | append-only | Tài liệu gốc (text sạch), không sửa sau khi vào Gold |
-| 5 | `fact_chunk` | append-only, versioned | Đơn vị retrieval; re-chunk = chạy lại với version mới |
-| 6 | `dim_attribute_registry` | reference (merge, thay đổi hiếm) | Thuộc tính/đơn vị/kiểu/dự hướng so sánh theo category |
+## 1. Tổng quan 9 bảng (theo Data Dictionary DE)
 
-Nhóm hiện tại: category `laptop`. Thiết kế phải cho phép thêm category mới
-(router, ssd, monitor…) **không cần bảng mới** — chỉ thêm data và registry entry.
+| # | Bảng | Chế độ | Role | AI dùng? |
+|---|---|---|---|---|
+| 1 | `dim_product` | current | 1 dòng = 1 sản phẩm (bản hiện tại) | ✅ đọc |
+| 2 | `dim_retailer` | reference | Chiều nhà bán lẻ (thay `supplier_id` draft cũ) | ✅ đọc |
+| 3 | `dim_category` | reference (cây, `path`/`level`) | Phân loại phân cấp | ✅ đọc (filter category) |
+| 4 | `dim_date` | reference | Chiều thời gian | join theo `date_key`, không filter chính |
+| 5 | `dim_product_specification` | EAV (product_key, spec_name → spec_value) | Thông số kỹ thuật | ✅ đọc (parse số) |
+| 6 | `fact_product_listing` | **SCAD-2** (valid_from/valid_to/`is_current`) | Giá/kho per (product, retailer), 1 dòng current per cặp | ✅ đọc `WHERE is_current` |
+| 7 | `fact_product_rating` | append theo ngày | Điểm rating + review_count, chuẩn hóa 0–5 | ✅ đọc (tham khảo) |
+| 8 | `fact_webui_event` | transactional | Hành vi người dùng web | ❌ giai đoạn sau (feedback/CF) |
+| 9 | `fact_recommended` | append | "Engine tạo đề xuất" | ❓ `[OPEN-5]` — thiết kế cũ, cần DE xác nhận |
 
-## 2. DDL sketch (Delta)
+Điểm thay đổi quan trọng so với draft 6 bảng:
 
-> Khung để DE tinh chỉnh theo style nội bộ (naming, partitioning, storage format).
-> Mọi timestamp là UTC, dạng `TIMESTAMP`.
+- **Không có bảng `offer_current` riêng**: "hiện hành" nằm trên
+  `fact_product_listing.is_current` + index `(is_current, product_key,
+  retailer_key)`. Adapter đọc `WHERE is_current = TRUE`, không tự tính
+  "latest per pair" từ history.
+- **Spec tách ra bảng EAV** (`dim_product_specification`), thay vì MAP
+  attributes trong `dim_product` như draft.
+- **`product_key` (surrogate) là key ổn định** để nối các bảng — không phải
+  `listing_id` (DE ghi rõ: listing_id có thể trùng giữa các source).
+- `fact_product_listing` là **SCAD-2** → đã trả lời SCD question (draft
+  `[OPEN-1]`): giữ lịch sử theo interval, không phải snapshot daily.
 
-### 2.1 dim_product — current
-
-```sql
-CREATE TABLE gold.dim_product (
-  product_id      STRING NOT NULL,   -- PK, stable
-  variant_id      STRING,            -- null nếu không phân biến thể
-  category        STRING NOT NULL,   -- 'laptop'
-  name            STRING NOT NULL,
-  brand           STRING NOT NULL,
-  is_active       BOOLEAN NOT NULL,
-  attributes      MAP<STRING, DOUBLE>,   -- ram_gb, storage_gb, weight_kg, ...
-  schema_version  STRING NOT NULL,       -- ví dụ '1.0'
-  updated_at      TIMESTAMP NOT NULL
-)
-CLUSTER BY category, product_id;
-```
-
-- **Merge rule:** upsert theo `product_id`; `is_active` chỉ DE được phép đặt
-  false (retire), không xóa row. `attributes` chỉ chứa key đã đăng ký trong
-  registry (validate khi load). `[OPEN] SCD: snapshot theo ngày hay
-  last-update-only đủ?`
-- Chênh lệch so với fixture hiện tại: fixture gộp `offers` trong product; Gold
-  tách offers thành bảng riêng — adapter AI sẽ đọc bảng `offer_current`, không
-  đọc offers lồng.
-
-### 2.2 fact_offer — append-only event
-
-```sql
-CREATE TABLE gold.fact_offer (
-  event_id        STRING NOT NULL,   -- DE sinh, idempotent load
-  offer_id        STRING NOT NULL,
-  supplier_id     STRING NOT NULL,
-  product_id      STRING NOT NULL,   -- FK dim_product
-  variant_id      STRING,
-  price_vnd       BIGINT,            -- nguyên dương; currency khác thì null
-  currency        STRING,
-  stock_quantity  INT,
-  availability_status STRING,        -- enum: IN_STOCK, OUT_OF_STOCK, ...
-  source          STRING NOT NULL,   -- tên nguồn/pipeline
-  observed_at     TIMESTAMP NOT NULL -- thời điểm nguồn đo, không phải load time
-)
-PARTITION BY date(observed_at);
-```
-
-- Chỉ append; supplier đổi giá = event mới, không sửa event cũ.
-- `event_id` cho phép load idempotent khi pipeline chạy lại.
-
-### 2.3 offer_current — current, build từ fact_offer
-
-```sql
-CREATE TABLE gold.offer_current (
-  offer_id        STRING NOT NULL,
-  supplier_id     STRING NOT NULL,
-  product_id      STRING NOT NULL,
-  price_vnd       BIGINT NOT NULL,
-  currency        STRING NOT NULL,
-  stock_quantity  INT NOT NULL,
-  availability_status STRING NOT NULL,
-  observed_at     TIMESTAMP NOT NULL,
-  valid_from      TIMESTAMP NOT NULL  -- event cũ hơn bị thay khi nào
-)
-CLUSTER BY product_id;
-```
-
-- Build bằng merge job: giữ record mới nhất theo `(product_id, supplier_id,
-  observed_at, event_id)`. `valid_from` = `observed_at` của event đã thắng.
-- **AI adapter chỉ đọc bảng này** (mẫu 1+2 bên dưới), không tự tính
-  "latest per supplier" từ history.
-- `[OPEN] Offer bị thay (giá mới) có giữ lại bản cũ trong offer_current
-  không, hay chỉ giữ hiện tại? Đề xuất: chỉ hiện tại; history nằm trong
-  fact_offer. AI cần "giá tại thời điểm tư vấn" thì query fact_offer bằng
-  time-travel Delta (AS OF) — DE xác nhận pattern này được dùng không?`
-
-### 2.4 fact_document — append-only
-
-```sql
-CREATE TABLE gold.fact_document (
-  document_id     STRING NOT NULL,   -- PK, DE sinh stable
-  product_id      STRING NOT NULL,
-  variant_id      STRING,
-  document_type   STRING NOT NULL,   -- enum: manufacturer_spec, user_review, ...
-  text            STRING NOT NULL,   -- text sạch, không giữ HTML/PDF thô
-  source_url      STRING,            -- http(s) nếu nguồn online
-  publisher       STRING,
-  language        STRING,            -- default 'vi'
-  observed_at     TIMESTAMP NOT NULL,
-  is_mock         BOOLEAN NOT NULL
-)
-PARTITION BY date(observed_at);
-```
-
-- Không sửa row; bản cập nhật nội dung = document mới (mỗi nguồn/phiên bản là
-  1 record). Đây là tầng "nguyên bản" để audit và re-chunk.
-- Rule mock/real: `is_mock=true` thì không được có `source_url` thật và phải
-  sống trong store mock riêng; không trộn vào Gold real.
-
-### 2.5 fact_chunk — append-only, versioned
-
-```sql
-CREATE TABLE gold.fact_chunk (
-  chunk_id        STRING NOT NULL,   -- stable khi nội dung không đổi
-  document_id     STRING NOT NULL,   -- FK fact_document
-  product_id      STRING NOT NULL,
-  text            STRING NOT NULL,
-  offsets         STRING NOT NULL,   -- (start, end) trong text gốc
-  content_hash    STRING NOT NULL,   -- hash(text) chuẩn hóa
-  chunking_version STRING NOT NULL,  -- ví dụ 'chars-1200-150-v1'
-  observed_at     TIMESTAMP NOT NULL,
-  is_mock         BOOLEAN NOT NULL
-)
-PARTITION BY chunking_version;
-```
-
-- Chunk là **dataset phái sinh ổn định, chung cho nhiều consumer** nên nằm Gold,
-  không để mỗi service tự chunk (tránh embedding/index lệch nhau).
-- Re-chunk (đổi độ dài/overlap) = pipeline chạy lại với `chunking_version`
-  mới; partition cũ giữ lại hoặc drop theo policy retention `[OPEN]`.
-- `chunk_id` = hash(document_id + content_hash + chunking_version) để load
-  idempotent.
-- Boundary: **embedding vector không nằm ở đây.** Vector là sidecar của AI
-  service, key theo `(content_hash, model, dimensions, task)`. Đổi model
-  embedding → rebuild sidecar, không đụng Gold.
-
-### 2.6 dim_attribute_registry — reference
-
-```sql
-CREATE TABLE gold.dim_attribute_registry (
-  category        STRING NOT NULL,
-  attribute_key   STRING NOT NULL,   -- 'ram_gb', 'weight_kg', 'price_vnd', ...
-  data_type       STRING NOT NULL,   -- int, double, enum, string
-  unit            STRING,            -- gb, kg, vnd, ...
-  compare_direction STRING,          -- 'higher_better' | 'lower_better' | 'none'
-  valid_min DOUBLE, valid_max DOUBLE,
-  valid_values    ARRAY<STRING>,     -- nếu enum (availability_status, material...)
-  active          BOOLEAN NOT NULL,
-  updated_at      TIMESTAMP NOT NULL
-)
-CLUSTER BY category;
-```
-
-- Đây là bảng khiến "thêm category mới mà không sửa code retrieval" thật sự
-  chạy được: discovery/registry-based filters đọc bảng này, model không tạo
-  cột tùy ý.
-- `compare_direction` phục vụ kênh attribute preference (ví dụ weight_kg =
-  lower_better), thay vì hardcode trong code như hiện tại.
-- `[OPEN] Ai giữ ownership: DE (vì là metadata dữ liệu) hay AI service (vì
-  phục vụ retrieval)? Đề xuất DE giữ, AI review các entry mới. `
-
-## 3. Quy tắc chung DE cần cam kết
-
-1. **Provenance mọi dòng:** `source`/`observed_at` ở offer, `source_url`/
-   `observed_at` ở document/chunk. Không được có row "không rõ nguồn".
-2. **ID mapping:** `product_id` là key duy nhất nối dim_product ↔
-   fact_offer ↔ fact_document ↔ fact_chunk. Mapping với ID nguồn nằm trong
-   pipeline Gold, không phải trong adapter AI.
-3. **Freshness SLA `[OPEN]`:**
-   - `offer_current` — đề xuất ≤ 1 ngày (dữ liệu giá/kho), có thể tighter nếu
-     DE cho phép. Cần con số cam kết.
-   - `fact_document` / `fact_chunk` — đề xuất weekly; review mới không có
-     SLA cứng, pipeline chạy định kỳ.
-   - `dim_product` — daily đủ.
-4. **Delivery:** 3 bảng current/append đọc bằng Delta query (Spark/Pyspark,
-   Databricks SQL, DuckDB đọc Delta, hoặc connector nào DE chọn) `[OPEN]` —
-   AI adapter sẽ viết trên đúng engine DE xác nhận; không build Gold thành
-   "chỉ đọc được bằng Spark".
-5. **Time travel:** giữ log Delta đủ dài để query `fact_offer AS OF <ts>`
-   trong vòng ≥ 7 ngày (evidence "giá tại thời điểm tư vấn") `[OPEN]`.
-6. **Mock/real:** store mock (fixture hiện tại) tách hoàn toàn; Gold real
-   không chứa `is_mock=true`.
-
-## 4. Mapping vào `CatalogRepository` (adapter AI)
+## 2. 3 mẫu truy vấn của AI (phạm vi đọc chặt)
 
 | Method adapter | Truy vấn Gold |
 |---|---|
-| `list_products(category)` | `dim_product WHERE is_active` JOIN `offer_current` (đủ điều kiện offer hợp lệ: IN_STOCK, stock>0, price>0) — pool nhỏ theo category |
-| `get_products(product_ids)` | point lookup `dim_product` + `offer_current` theo IDs |
-| `get_documents(product_ids)` | `fact_chunk` (hoặc `fact_document` cho inspector cần text nguyên vẹn) theo IDs |
+| `list_products(category)` | `dim_product` (join `dim_category` theo `path LIKE '<branch>%'` hoặc category lá, `is_active = TRUE`) JOIN `fact_product_listing` (`WHERE is_current = TRUE`, offer hợp lệ: `price > 0`, `stock_quantity` đủ, `condition` phù hợp) JOIN `dim_product_specification` → pool nhỏ theo category |
+| `get_products(product_ids)` | Point lookup `dim_product` + `fact_product_listing (is_current)` + spec theo các `product_key` |
+| `get_documents(product_ids)` | **Deferred** — hiện trả về danh sách rỗng đúng format; khi có document/chunk (mục 6) mới điền |
 
-"Offer hợp lệ" (IN_STOCK + stock > 0 + giá nguyên dương) hiện đang nằm trong
-code tool; khi có Gold, rule này do DE enforce ở pipeline, adapter vẫn giữ
-validation phòng thủ. `[OPEN] DE cam kết offer_current chỉ chứa offer hợp lệ,
-hay adapter vẫn tự lọc?`
+Nguyên tắc đã giữ từ draft: query của advisor là **point/small-filter**
+(vài chục–vài nghìn dòng theo category), **không phải aggregate trên lakehouse**;
+ranking (RRF + attribute preference + soft intent) chạy trong code AI trên pool
+đã đọc. Chỉ số cần DE cam kết: mẫu 1+2 trả về **< 1s** ở quy mô vài nghìn SKU.
 
-3 pattern đọc trên (mẫu 1–2 bên dưới) phải đạt latency cho 1 lượt chat:
-pool nhỏ (vài chục–vài trăm dòng), nên đọc point/small-filter dưới ~1s.
+## 3. Điểm cần DE quy ước (ảnh hưởng trực tiếp code adapter)
 
-## 5. Cách kiểm chứng trước khi build
+1. **EAV convention — `[OPEN-1]` (bắt buộc trước khi viết filter):**
+   `spec_value` là STRING "chuẩn hóa". Cần quy ước chính xác:
+   `"16"` hay `"16GB"` (giá trị + đơn vị tách hay gộp)? Có cam kết
+   UNIQUE `(product_key, spec_name)`? Adapter parse số cho
+   `min_ram_gb`, `weight_kg`… — không quy ước là filter **im lặng sai**
+   (không crash, chỉ sai kết quả).
+2. **`compare_direction` — `[OPEN-2]`:** schema không có hướng so sánh
+   (weight = thấp tốt hơn, RAM = cao tốt hơn). Đề xuất: AI giữ mapping
+   phía code cho 1 category (laptop); nếu DE muốn, thêm bảng registry nhỏ
+   (draft `dim_attribute_registry` vẫn dùng được, chỉ thêm 1 bảng).
+3. **Job MERGE / tính lại `is_current` — `[OPEN-3]`:** ai vận hành
+   (Spark hay Flink), SLA cycle bao lâu? Đề xuất ≤ 1 ngày cho
+   `fact_product_listing` (giá/kho là dữ liệu AI sống bằng nó).
+4. **Đọc Gold — `[OPEN-4]`:** xác nhận adapter đọc bằng **PyIceberg
+   (S3 catalog, credentials read-only, không JVM)**; endpoint/credentials
+   cấp cho AI service? (Fallback nếu DE vận hành Trino: chỉ thay lớp
+   adapter, tools không sửa.)
+5. **`fact_recommended` — `[OPEN-5]`:** bảng này thuộc engine khuyến nghị
+   cũ, có còn dùng không? Nếu DE cho deprecated/xóa khỏi phạm vi Gold của
+   AI thì AI không đọc. Nếu sau này advisor AI là "engine đề xuất", đường
+   ghi feedback là `fact_webui_event` (hành vi người dùng), không phải AI
+   tự ghi Gold.
+6. **Snapshot retention — `[OPEN-6]`:** Iceberg giữ snapshot ≥ 7 ngày để
+   query "giá tại thời điểm tư vấn" trên `fact_product_listing`
+   (valid_from/valid_to + snapshot).
+7. **Rating text — `[OPEN-7]`:** `fact_product_rating` chỉ có điểm số +
+   review_count, không có text review (thuộc phần defer, mục 6). Khi có
+   text review, cần xác nhận quy tắc license/quyền sử dụng trước khi vào
+   Gold.
 
-1. **Contract test (offline):** DDL + JSON Schema từng bảng + 1 bộ sample
-   mini (50–200 product laptop thật, offer 2 ngày, 1–2 document/máy,
-   chunks + registry) phải load vào Delta test table thành công và pass
-   validation (registry check, id mapping, provenance không null).
-2. **Adapter test:** adapter AI đọc Gold-sample qua 3 method
-   `CatalogRepository`; chạy lại bộ 77 tests hiện có của
-   `shopping_workflow` **không sửa tools** — chỉ thay repository fixture bằng
-   adapter.
-3. **Provenance test:** drop 1 chunk / 1 document trong sample → inspect
-   phải báo `missing_evidence`, không bịa; offer hết hạn (out-of-stock)
-   biến mất khỏi `offer_current` đúng sau cycle.
+## 4. Cách kiểm chứng trước khi build adapter
 
-## 6. Câu hỏi cần DE trả lời trước khi build Gold
+1. **Script đọc thử:** 1 script 10 dòng PyIceberg đọc
+   `dim_product WHERE category = 'laptop'` qua S3 catalog test thành công
+   (credentials thật) → loại rủi ro kết nối.
+2. **EAV check:** dump 50 spec thật, chạy qua
+   `retrieval/filters.py` → filter `min_ram_gb >= 16` đúng, parse không
+   sai.
+3. **Latency:** đo `list_products('laptop') + is_current` trên Gold thật,
+   mục tiêu < 1s. Nếu vượt: bàn DE thêm pre-filter phía Gold (push hard
+   constraints xuống query) hoặc cache ngắn hạn pool phía AI.
+4. **Contract test:** adapter Gold thay `FixtureCatalogRepository`
+   → chạy lại bộ **77 test offline hiện có (baseline 77/77, máy local
+   Python 3.13, 11/2026) không sửa tools**. Test `get_documents` chạy
+   với chế độ deferred (trả về rỗng) và được đánh dấu rõ, không cắt test
+   qua loa.
 
-- `[OPEN-1]` SCD dim_product: snapshot daily hay last-update-only?
-- `[OPEN-2]` offer_current giữ bao nhiêu record per (product, supplier)?
-  (Đề xuất: 1, hiện tại; history trong fact_offer + time-travel)
-- `[OPEN-3]` Freshness SLA cụ thể của từng bảng (đề xuất ở mục 3)?
-- `[OPEN-4]` Engine đọc Gold cho adapter: Spark/Databricks, Delta Lake on
-  AWS, DuckDB, hay khác?
-- `[OPEN-5]` Retention: fact_chunk các version cũ giữ bao lâu?
-- `[OPEN-6]` Ownership của dim_attribute_registry (DE giữ, AI review)?
-- `[OPEN-7]` offer_current có cam kết "chỉ offer hợp lệ" không?
-- `[OPEN-8]` Quy tắc license/quyền sử dụng text review (document) — cần
-  xác nhận DE có quyền đưa text review người dùng vào Gold cho AI đọc.
+## 5. Ranh giới không nằm trong Gold (thuộc AI service)
 
-## 7. Ranh giới không nằm trong Gold (thuộc AI service)
+- Embedding vectors (sidecar, key theo `content_hash + model + task`) và
+  index FTS/ANN; cache embedding. Khi cần ANN thật: LanceDB (embeddable,
+  hợp stack open source) hoặc Qdrant — tùy chọn, chưa cần ở quy mô hiện tại.
+- Session state, lịch sử hội thoại, SQLite hiện có.
+- `fact_webui_event`: giai đoạn hiện tại **AI không ghi** bảng này; khi
+  làm personalization/feedback loop mới bàn đường ghi.
 
-- Embedding vectors (sidecar, key theo model/task/hash) và index FTS/ANN.
-- Session state, lịch sử hội thoại, cache embedding.
-- Chunking logic *thực thi* (Gold lưu kết quả chunk; công thức chunking
-  là pipeline DE chạy theo version do 2 bên thỏa thuận).
+## 6. Deferred: document / chunk (RAG)
+
+Đề xuất 2 bảng `fact_document` (text sạch, append-only, provenance) và
+`fact_chunk` (versioned, chunk là dataset phái sinh chung) từ draft 6 bảng
+**vẫn giữ nguyên thiết kế**, đánh dấu **deferred** vì AI chưa collect được
+review và PDF hướng dẫn. Khi có data: (a) DE bổ sung 2 bảng này vào Gold
+(khuyến nghị — giữ chunk chung, embedding vẫn là sidecar AI), hoặc (b) AI
+tự ingest sidecar riêng (RAG tách khỏi Gold, mất provenance chung).
+Trong thời gian chờ: `get_documents` trả rỗng; advisor tư vấn dựa trên
+`dim_product.description` + spec EAV + `fact_product_rating` (điểm tham
+khảo), và **thừa/thiếu evidence được nói thẳng, không bịa** — hành vi này
+code đã xử lý sẵn.
+
+## Phụ lục — so chiếu với draft 6 bảng cũ (31/10)
+
+| Draft cũ | Schema DE (9 bảng) | Trạng thái |
+|---|---|---|
+| dim_product (MAP attributes) | dim_product + dim_product_specification (EAV) | Thay bằng EAV — adapter phải parse (OPEN-1) |
+| fact_offer (append) | fact_product_listing (SCAD-2) | Chốt SCAD-2 |
+| offer_current (bảng riêng) | flag `is_current` + index trên fact_product_listing | Chốt |
+| fact_document | Chưa có (deferred) | Đợi data review/PDF |
+| fact_chunk | Chưa có (deferred) | Đợi data |
+| dim_attribute_registry | Chưa có (mất `compare_direction`) | AI giữ mapping (OPEN-2) |
+| — | dim_retailer, dim_category, dim_date | Thêm mới, dùng được |
+| — | fact_product_rating | Thêm mới, dùng làm điểm tham khảo |
+| — | fact_webui_event, fact_recommended | Giai đoạn sau / cần xác nhận (OPEN-5) |

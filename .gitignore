@@ -9,3 +9,21 @@ __pycache__/
 .venv/
 
 .cache/
+docs/Data_Dictionary_Gold_Layer.docx
+docs/AGENT_GRAPH.mermaid
+docs/AGENT_GRAPH.mmd
+docs/BAO_CAO_TIEN_DO_04.md
+docs/Data_Dictionary_Gold_Layer.docx
+docs/AGENT_GRAPH.mermaid
+docs/AGENT_GRAPH.mmd
+docs/BAO_CAO_TIEN_DO_04.md
+docs/Data_Dictionary_Gold_Layer.docx
+docs/AGENT_GRAPH.mermaid
+docs/AGENT_GRAPH.mmd
+docs/BAO_CAO_TIEN_DO_04.md
+
+# Cá nhân: diagram + báo cáo nội bộ + docx DE, không commit
+/docs/Data_Dictionary_Gold_Layer.docx
+/docs/AGENT_GRAPH.mermaid
+/docs/AGENT_GRAPH.mmd
+/docs/BAO_CAO_TIEN_DO_04.md

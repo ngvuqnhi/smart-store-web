@@ -1,8 +1,14 @@
 # Kiểm tra triển khai
 
-Kiểm tra offline lại: **2026-10-31**, 77 tests pass, không skip, không gọi mạng.
-Các smoke tests live bên dưới là ghi nhận trước đây (2026-10-30), không chạy lại
-trong lần rà soát bàn giao. Phạm vi: fixtures, một agent LangGraph, Gemini tool calling.
+Cập nhật **2026-11-20**: máy local Python 3.13 chạy `python -m unittest discover -s tests -v`:
+**120 tests pass**, bao gồm 3 integration tests trên PostgreSQL local; không gọi Gemini.
+Gold sync chạy trên JSON sample: 100 products, 100 offers, 1.685 attributes; parse report
+1.598 ok, 3 ambiguous, 84 missing, 0 unparseable. `eligible`: 59 IN_STOCK, 41 OUT_OF_STOCK.
+
+Các kiểm chứng này xác nhận code path/sample, không xác nhận chất lượng tư vấn tổng quát,
+registry chưa được DE duyệt hay production readiness. Smoke tests Gemini fixtures bên dưới
+là ghi nhận trước đây (2026-10-30), không chạy lại trong lần Gold integration. Phạm vi hiện
+có fixtures, một agent LangGraph, PostgreSQL Gold read-model trên sample JSON.
 
 ## Kiểm tra tự động
 
@@ -10,7 +16,7 @@ trong lần rà soát bàn giao. Phạm vi: fixtures, một agent LangGraph, Gem
 PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -v
 ```
 
-77 tests pass khi cài extras api,test. Nếu chưa cài FastAPI, HTTP tests được skip. Không gửi network trong suite. Bao phủ:
+120 tests pass (77 baseline 31/10 + 43 tests Gold: parser, sync, PG repository, 3 PG integration). Cài extras api,test,gold; nếu chưa cài FastAPI, HTTP tests được skip; 3 test PG integration tự skip khi thiếu psycopg + GOLD_PG_DSN + GOLD_SAMPLE_PATH. Không gọi Gemini/network trong suite. Bao phủ:
 
 - Lọc cứng, input sai, min/max mâu thuẫn, nguồn lỗi và nhãn fixtures.
 - Evidence thuộc đúng ID, unknown IDs, giới hạn hit và thiếu bằng chứng.
@@ -68,6 +74,57 @@ batch >100, prefilter trước embeddings/top-k, semantic channel và local fall
 và lần inspection thứ hai không tăng số API requests. Review pin của Code và
 Travel được truy xuất; đoạn phủ định "chưa có kiểm thử" vẫn được giữ nguyên.
 Không suy luận từ similarity thành bằng chứng tích cực.
+
+## Gold PostgreSQL serving store (20/11/2026)
+
+Đã chạy trên máy local (macOS, Python 3.13, PostgreSQL 16 Docker) với file
+`docs/ai_recommendation_laptops_sample_20261120.json`; không gọi Gemini trong
+integration tests. Cần cài optional extra `gold` với binary driver trong môi
+trường dev: `.venv/bin/python -m pip install -e '.[gold]'` (nếu project extra
+chỉ cài `psycopg` pure, dùng tạm `.venv/bin/python -m pip install
+'psycopg[binary]>=3.1,<4'`). Database demo đã phải recreate một lần do schema
+cũ không có `availability_status`; DDL hiện thêm `ALTER TABLE ... ADD COLUMN
+IF NOT EXISTS`, nên sync hỗ trợ DB cũ cho cột này.
+
+Lệnh đã chạy thành công:
+
+```bash
+export GOLD_PG_DSN='postgresql://khodo:<dev-password>@localhost:5433/gold_serving'
+export GOLD_SAMPLE_PATH="$PWD/docs/ai_recommendation_laptops_sample_20261120.json"
+PYTHONPATH=src .venv/bin/python -m shopping_workflow.gold.sync \
+  "$GOLD_SAMPLE_PATH" --dsn "$GOLD_PG_DSN"
+PYTHONPATH=src GOLD_PG_DSN="$GOLD_PG_DSN" GOLD_SAMPLE_PATH="$GOLD_SAMPLE_PATH" \
+  .venv/bin/python -m unittest tests.test_gold_pg_integration -v
+```
+
+Kết quả live: sync run_id=2; 100 product, 100 offer, 1.685 attribute;
+1.598 ok, 3 ambiguous, 84 missing, 0 unparseable; 59 IN_STOCK / 41
+OUT_OF_STOCK. Integration: 3/3 pass — repository shape/eligibility, hard
+constraints, inspection attributes/evidence deferred. Sau đó trên máy local
+full suite: 120 tests pass trong 1.194s, nhưng phát hiện `ResourceWarning`
+cho PG connection chưa đóng. Fix connection lifecycle đã thêm trong commit
+`b8ef66c`; cần chạy lại full suite để xác nhận warning biến mất.
+
+CLI Gold smoke: `python -m shopping_workflow.cli --repository gold
+--gold-dsn "$GOLD_PG_DSN" --query ... --json` trả `metadata.source=gold_pg`,
+`is_mock=false`, cards có giá/stock/attributes PG. CLI đã phát hiện và fix
+import lỗi sau khi làm `gold/__init__.py` lazy để bỏ RuntimeWarning của
+`python -m shopping_workflow.gold.sync`. **Chưa chạy lại CLI sau fix**.
+
+### Giới hạn & cảnh báo chất lượng
+
+Smoke answer của Gemini vẫn có thể nói nhầm “dữ liệu mẫu giả định” dù cards
+lấy từ Gold PG; limitations cũng có thể tự sinh (vd RAM soldered, brightness)
+không có trong catalog. Metadata/card được kiểm soát bởi code, nhưng free-text
+answer/reason/limitations chưa được fact-check tổng quát. Coi đây là lỗi
+claim grounding cần xử lý/evaluate trước demo người dùng; không diễn giải
+CLI exit success hay 120 tests pass thành câu trả lời đã đáng tin.
+
+Parser, sync và adapter chưa đồng nghĩa Gold integration production-ready:
+registry còn draft chờ DE duyệt, export thiếu `gold_snapshot_id`, không có
+staging/swap/rollback production, auth/observability chưa hoàn thiện.
+
+Cảnh báo giới hạn áp dụng trên trạng thái mới: model vẫn chịu trách nhiệm hiểu lời người dùng và tạo patch đúng ý; schema không chứng minh patch phản ánh chính xác yêu cầu. Validation trọng lượng chỉ bắt một nhóm lỗi trong reason, không kiểm tra toàn bộ facts/so sánh/con số trong answer hoặc limitations. Fixtures hư cấu và Gold sample chưa sign-off; retrieval chưa benchmark trên catalog thật. Chưa có quality benchmark đầy đủ hoặc personalized ranking. API FastAPI và SQLite persistence đã triển khai; chưa có frontend.
 
 End-to-end live: LangGraph → update_requirements → discover_products →
 inspect_products → finish_response với Gemini chat + embeddings đã trả recommended,

@@ -6,7 +6,7 @@ GOLD_SAMPLE_PATH points at a real export, the same checks run on it.
 import os
 import unittest
 
-from shopping_workflow.gold.sync import build_load, load_sample
+from shopping_workflow.gold.sync import build_load, load_sample, write_to_pg
 
 def sample_dict(sample: dict) -> dict:
     """build_load expects {'meta':..., 'datasets':...}; a raw export dict has them flat."""
@@ -60,6 +60,67 @@ SMALL = {
         ],
     },
 }
+
+
+class FakePgCursor:
+    def __init__(self, conn):
+        self.conn = conn
+        self.run_id = None
+
+    def execute(self, sql, params=None):
+        if self.conn.closed:
+            raise RuntimeError('query attempted after connection was closed')
+        if 'INSERT INTO sync_run' in sql:
+            self.run_id = 17
+
+    def fetchone(self):
+        return (self.run_id,)
+
+
+class FakeTransaction:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        return False
+
+
+class FakePgConnection:
+    def __init__(self):
+        self.closed = False
+        self._cursor = FakePgCursor(self)
+
+    def cursor(self):
+        return self._cursor
+
+    def transaction(self):
+        return FakeTransaction()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.closed = True
+        return False
+
+
+class WriteToPgTest(unittest.TestCase):
+    def test_write_keeps_provided_connection_open(self):
+        conn = FakePgConnection()
+        load = {
+            'meta': {},
+            'products': [],
+            'offers': [],
+            'attributes': [],
+            'row_counts': {},
+            'parse_report': {},
+            'registry_version': 'test',
+        }
+
+        result = write_to_pg(conn, load, apply_schema=False)
+
+        self.assertEqual(result['run_id'], 17)
+        self.assertFalse(conn.closed)
 
 
 class BuildLoadTest(unittest.TestCase):

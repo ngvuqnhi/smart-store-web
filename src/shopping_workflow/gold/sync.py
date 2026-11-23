@@ -193,9 +193,9 @@ def build_load(sample: dict, registry_path: str | Path | None = None) -> dict:
 def write_to_pg(conn, load: dict, apply_schema: bool = True) -> dict:
     """Insert a full rebuild into the provided psycopg connection (one txn)."""
     cur = conn.cursor()
-    if apply_schema:
-        cur.execute(_schema_sql())
-    with conn:  # transaction: all-or-nothing
+    with conn.transaction():
+        if apply_schema:
+            cur.execute(_schema_sql())
         for table in ('catalog_attribute', 'catalog_offer', 'catalog_product'):
             cur.execute(f'DELETE FROM {table}')
         for p in load['products']:
@@ -225,13 +225,12 @@ def write_to_pg(conn, load: dict, apply_schema: bool = True) -> dict:
         cur.execute(
             """INSERT INTO sync_run (source_path, gold_snapshot_id, source_snapshot_id,
                  registry_version, row_counts, parse_report, finished_at)
-               VALUES (%s,%s,%s,%s,%s::jsonb,%s::jsonb, now())""",
+               VALUES (%s,%s,%s,%s,%s::jsonb,%s::jsonb, now())
+               RETURNING run_id""",
             (load['meta'].get('generated_from'), load['meta'].get('gold_snapshot_id'),
              load['meta'].get('source_snapshot_id'), load['registry_version'],
              json.dumps(load['row_counts']), json.dumps(load['parse_report'])))
-    # fetch last run id
-    cur.execute('SELECT max(run_id) FROM sync_run')
-    run_id = cur.fetchone()[0]
+        run_id = cur.fetchone()[0]
     return {'run_id': run_id, 'row_counts': load['row_counts'],
             'parse_report': load['parse_report']}
 

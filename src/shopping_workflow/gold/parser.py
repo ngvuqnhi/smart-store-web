@@ -176,7 +176,7 @@ class GoldSpecParser:
                 return None
             v = float(m.group(1))
             if m.group(2).lower().startswith('t'):
-                v *= 1000.0  # decimal TB (assumption, DE to confirm)
+                v *= 1024.0  # binary TB, DE-confirmed v20112026 (20/11/2026)
             return _coerce(v)
         if rule == 'first_num':
             return _coerce(_first_number(t))

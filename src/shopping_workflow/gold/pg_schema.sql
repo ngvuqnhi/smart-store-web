@@ -34,9 +34,12 @@ CREATE TABLE IF NOT EXISTS catalog_offer (
     stock_quantity integer,
     stock_status   text,
     condition      text,
+    availability_status text NOT NULL DEFAULT 'OUT_OF_STOCK',
     eligible       boolean NOT NULL,
     observed_at    timestamptz
 );
+ALTER TABLE catalog_offer
+    ADD COLUMN IF NOT EXISTS availability_status text NOT NULL DEFAULT 'OUT_OF_STOCK';
 CREATE INDEX IF NOT EXISTS idx_catalog_offer_product
     ON catalog_offer (product_key, eligible);
 

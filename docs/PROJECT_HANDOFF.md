@@ -1,6 +1,6 @@
 # Bàn giao context — ChatbotRecommendation_LakeHouse
 
-Cập nhật: **31/10/2026**. Đây là ảnh chụp trạng thái và lịch sử lựa chọn để tiếp tục phát triển, không phải đặc tả cuối cùng.
+Cập nhật: **22/11/2026 (DE approve registry + Gold PG demo chạy thật)**. Nền: bản 20/11/2026 (Gold sample + PG serving store) và 31/10/2026. Đây là ảnh chụp trạng thái và lịch sử lựa chọn để tiếp tục phát triển, không phải đặc tả cuối cùng.
 
 ## 1. Cách hiểu dự án và cách làm việc
 
@@ -24,9 +24,10 @@ Dự án xây AI tư vấn mua sản phẩm CNTT trong bối cảnh hệ thống
 | Ingestion evidence | JSON/JSONL, chia đoạn, nguồn, timestamp, hash, offsets |
 | Chat CLI | Có; lịch sử trong RAM |
 | Chat API FastAPI | Có; lưu phiên SQLite, token, idempotency, version/lease |
-| Kiểm thử | Chạy lại 31/10/2026: **77 tests pass**, không skip, không gọi mạng |
+| Kiểm thử | 120 tests; full suite + CLI Gold xác nhận lại 22/11/2026 (không còn ResourceWarning); Gold PG integration 3/3 pass, không gọi Gemini |
+| Gold serving adapter | `GoldPgRepository` + sync JSON→PostgreSQL; sample 100 laptop chạy end-to-end local, không đọc Ozone/Iceberg trực tiếp |
 | Frontend/Java integration | Chưa có trong working tree hiện tại |
-| Lakehouse/Gold adapter thật | Chưa có; data contract với DE chưa xác nhận hoàn tất |
+| Gold production integration | Chưa có: export full/trigger chưa nối; registry chờ DE duyệt; `gold_snapshot_id` thiếu trong sample; C1/C2 sign-off pending |
 | Personalization/CF | Chưa có |
 | Build PC/bundle solver | Chưa có |
 | Triển khai production | Chưa có bằng chứng triển khai; hiện là local MVP |
@@ -46,7 +47,8 @@ Các giai đoạn dưới là diễn biến triển khai, không phải roadmap 
 7. **Evidence ingestion và retrieval local.** Nạp JSON/JSONL, giữ provenance, mở rộng query Việt–Anh, ưu tiên nhẹ bằng thông số và rank fusion. Không loại sản phẩm chỉ vì thiếu evidence.
 8. **Gemini embeddings opt-in.** Người dùng đã chọn cho phép thử với fixtures. Có cache, cosine search trong eligible pool, semantic + lexical + attribute fusion; lỗi discovery semantic giữ local fallback có cảnh báo.
 9. **API chat và persistence.** FastAPI + SQLite, tạo/đọc/xóa phiên, gửi tin, token, lịch sử phân trang, idempotency, version và lease. Chưa có frontend, account auth hoặc checkpoint giữa node.
-10. **Bàn giao hiện tại.** Rà source, tài liệu, Git và các chat liên quan; chỉnh mô tả lỗi thời, tổng hợp bối cảnh và chạy lại 77 tests. Không gọi Gemini, không triển khai server public.
+10. **Bàn giao (31/10/2026).** Rà source, tài liệu, Git và các chat liên quan; chỉnh mô tả lỗi thời, tổng hợp bối cảnh và chạy lại 77 tests. Không gọi Gemini, không triển khai server public.
+11. **Gold serving layer trên sample (20/11/2026).** Nhận câu trả lời DE + bộ mẫu 100 laptop; chốt hướng PostgreSQL làm serving store ngay từ demo (DATA_CONTRACT §4b). Xây module `src/shopping_workflow/gold/`: registry draft + parser EAV fail-closed + DDL 4 bảng + sync job JSON→PG + adapter `GoldPgRepository` + CLI/API flag `--repository gold`. Chạy thật trên PostgreSQL local: sync 100/100/1.685, 59 eligible; 3 integration tests pass; CLI trả cards từ PG. Registry và export vẫn chờ DE sign-off.
 
 ## 4. Kiến trúc hiện tại và phân công model/code
 
@@ -147,6 +149,8 @@ Một agent nhiều tools là lựa chọn hiện tại. Multi-agent chỉ cân 
 
 ## 6. Dữ liệu và phối hợp với DE
 
+**Cập nhật Gold (20/11/2026):** Chưa có contract production sign-off. Sample JSON 100 laptop đã sync vào PostgreSQL local; DE boundary vẫn là export JSON + snapshot metadata, không phải Python code sharing. `docs/DATA_CONTRACT.md` §4b và `docs/SPEC_REGISTRY_DRAFT.md` là hai tài liệu cần DE review; registry draft chưa được coi là chuẩn nghiệp vụ. Sample thiếu `gold_snapshot_id`; trước audit đầy đủ cần DE thêm key đó. `catalog_product`/`catalog_offer`/`catalog_attribute` + `sync_run` là schema của AI serving store, không phải DDL Gold/Iceberg.
+
 Chưa coi tên bảng/cột hay fixtures là contract vật lý đã chốt. `CatalogRepository` trong `tools/catalog.py` là interface logic: `list_products(category)`, `get_products(product_ids)`, `get_documents(product_ids)`, `name`, `is_mock`.
 
 Những điểm cần làm rõ khi nối nguồn thật:
@@ -177,8 +181,12 @@ src/shopping_workflow/
   evidence/                   Ingestion JSON/JSONL, local/vector search, provider factory
   integrations/               Gemini REST chat và embeddings/cache
   api/                        FastAPI, SQLite SessionStore, server CLI
+  gold/                       Gold serving store: registry draft, parser EAV,
+                              pg_schema.sql, sync JSON→PG, PG adapter, factory
   fixtures/catalog.json       6 laptop + 12 documents hư cấu
-tests/                        7 file, tổng 77 tests ở thời điểm bàn giao
+tests/                        11 file, tổng 120 tests (77 tests cũ + 43 Gold;
+                              3 PG integration tests skip khi thiếu
+                              psycopg/DSN/sample)
 docs/
   PROJECT_HANDOFF.md           Bản này: context, lịch sử, phần mở, bàn giao
   NEXT_AI_PROMPT.md            Prompt mở đầu để copy sang AI khác
@@ -186,6 +194,8 @@ docs/
   RETRIEVAL.md                 Retrieval, ingest, cache và giới hạn
   API.md                      Endpoints, token, retry và persistence
   TESTING.md                  Kết quả offline và smoke tests lịch sử
+  DATA_CONTRACT.md             Contract Gold (bổ sung mục 4b PG serving)
+  SPEC_REGISTRY_DRAFT.md       Draft registry spec_name→attribute (chờ DE)
 ```
 
 `tools/catalog.py` hiện gộp một số trách nhiệm; có thể tách repository/services/wrappers khi nguồn thật hoặc độ phức tạp tăng. Không cần tạo sẵn folder/module rỗng để giống kiến trúc mục tiêu.
@@ -209,6 +219,19 @@ PYTHONPATH=src .venv/bin/python -m shopping_workflow.cli --retrieval gemini
 PYTHONPATH=src .venv/bin/python -m shopping_workflow.api
 ```
 
+Gold serving store (data thật, không mock) — cần PostgreSQL local + optional extra:
+
+```bash
+.venv/bin/python -m pip install -e '.[gold]'    # psycopg (dev: ưu tiên psycopg[binary])
+export GOLD_PG_DSN='postgresql://...:5433/gold_serving'
+export GOLD_SAMPLE_PATH="$PWD/docs/ai_recommendation_laptops_sample_20261120.json"
+PYTHONPATH=src .venv/bin/python -m shopping_workflow.gold.sync "$GOLD_SAMPLE_PATH" --dsn "$GOLD_PG_DSN"
+PYTHONPATH=src .venv/bin/python -m unittest tests.test_gold_pg_integration -v
+PYTHONPATH=src .venv/bin/python -m shopping_workflow.cli --repository gold --gold-dsn "$GOLD_PG_DSN" --query "..." --json
+```
+
+`--repository gold` (CLI) / `repository='gold'` (API `create_app`) chỉ đổi lớp repository; tools/agent/schemas giữ nguyên. Default vẫn `fixture`. CLI đóng PG connection khi thoát; API đóng sau mỗi turn (commit `b8ef66c`).
+
 API mặc định localhost:8000, Swagger `/docs`; chat vẫn gọi Gemini dù retrieval=local. Product tools local và tests offline không cần model API. CLI/API đọc `.env`; khi dùng thư viện Python phải nạp cấu hình riêng hoặc truyền môi trường.
 
 Embeddings dùng SQLite cache `.cache/shopping/embeddings.sqlite3`; API dùng `.cache/shopping/sessions.sqlite3`. CLI chat không tự lưu bền; API lưu trạng thái sau lượt hoàn tất, không phải LangGraph checkpointer/resume giữa node. API tạo Advisor qua factory theo request; CLI tái sử dụng Advisor trong vòng chat.
@@ -226,17 +249,17 @@ Embeddings dùng SQLite cache `.cache/shopping/embeddings.sqlite3`; API dùng `.
 
 ## 10. Việc tiếp theo — đề xuất, có thể đổi thứ tự
 
-1. Chọn mục tiêu gần nhất với người dùng: demo có giao diện, nhận sample dữ liệu DE, hay tăng chất lượng tư vấn. Không cần mặc định xây tất cả cùng lúc.
-2. Tạo tập scenario độc lập: đổi/bỏ điều kiện nhiều lượt, phủ định, ngân sách mâu thuẫn, nguồn thiếu/cũ/trái chiều, hỏi chi tiết, không có kết quả. Đo patch correctness, constraint adherence, pool recall, groundedness/citation, clarification, latency và chi phí.
-3. Nếu DE có sample: viết adapter catalog + documents thật, contract validation và provenance/freshness trước khi mở quy mô.
-4. Nếu cần demo end-to-end: xây frontend chat/cards, tích hợp API hiện có; xác nhận vai trò Java/BFF trước khi viết trùng lớp backend.
-5. Cải thiện evidence và claim verification theo lỗi đo được; sau đó mới chọn index/reranker/personalization/bundle hoặc multi-agent khi có nhu cầu.
+1. **Commit nhóm working tree hiện tại** (DDL migration + `write_to_pg` transaction fix + docs 20–22/11 + thay đổi TB→×1024): full 120 tests đã xác nhận 22/11 không còn ResourceWarning; xem `git diff` trước khi commit.
+2. **Đóng 2 mục DE còn mở trong form phê duyệt:** A2 (quản trị sentinel theo source/spec) và A6 (quy tắc nhiều dòng cùng spec) chưa được tick; các trường ops §1 (cadence, đường dẫn export, retention, người duyệt/ngày) để trống; `gold_snapshot_id` vẫn thiếu trong export. Registry v20112026 đã được approve (A1/A3/A4/A5/C1/C2), nhưng khi A2/A6 chưa chốt thì hai quy tắc đó chỉ là *quy tắc tạm* của adapter, không phải chuẩn nghiệp vụ đã hiệu lực.
+3. **Nối publish → serving:** DE cung cấp Gold full JSON export/schema version và trigger sau publish; AI sync cần staging/reconcile/atomic promote/rollback trước production.
+4. **Chất lượng tư vấn:** tạo scenario độc lập cho patch correctness, hard constraints, candidate recall, groundedness/citation, nguồn thiếu/trái chiều, clarification, latency/cost. Smoke Gold hiện phát hiện free-text answer có thể nói nhầm dữ liệu là mock và tạo claims ngoài catalog.
+5. Chọn tiếp frontend + API hoặc cải thiện evidence theo mục tiêu; xác nhận vai trò Java/BFF trước khi viết trùng backend. Chỉ thêm pgvector khi có document/chunk và benchmark chứng minh lexical/embedding hiện tại chưa đủ.
 
 Không diễn giải roadmap này thành quyết định đã chốt. Khi đổi kiến trúc, ghi lý do, phần tác động và cách kiểm chứng; cập nhật tài liệu theo code thực tế.
 
 ## 11. Git và cách chuyển sang AI khác
 
-HEAD khi rà soát: `3e8f083` (06/10/2026). **Working tree đang có nhiều thay đổi chưa commit từ các lượt trước**, gồm xóa package/tài liệu cũ và thêm `shopping_workflow`, API, tests. Chỉ clone remote hoặc chỉ đọc HEAD có thể ra trạng thái cũ. Phiên bàn giao này không commit/push và không hoàn tác thay đổi sẵn có.
+Git tại lần cập nhật docs 20/11/2026: `b8ef66c` (fix lazy imports + PG connection lifecycle) atop `d99377a` (Gold serving implementation) atop `70c3b75` (contract/registry docs). **Working tree vẫn dirty**: `pg_schema.sql`, `sync.py`, `tests/test_gold_sync.py` có các sửa đổi migration/transaction mới; `src/shopping_advisor_agent.egg-info/` là file build phát sinh, không phải source. Trước khi commit tiếp, kiểm tra `git status` và diff, giữ các thay đổi này.
 
 Để chuyển context: gửi `NEXT_AI_PROMPT.md`, bản này và source/docs/tests/pyproject/.env.example của working tree hiện tại. Không gửi `.env`, `.venv`, `.cache`, session DB, embedding cache hoặc raw chat history. Nếu AI mới làm trực tiếp trên cùng folder, yêu cầu nó đọc Git status/diff trước khi sửa.
 
@@ -244,4 +267,4 @@ HEAD khi rà soát: `3e8f083` (06/10/2026). **Working tree đang có nhiều tha
 
 Bản này đối chiếu source/tests/docs hiện tại, `git status`, `git log`, tài liệu cũ từ HEAD, cùng các phần lịch sử đã đọc của ba chat cùng project: **“Tìm hiểu flow shopping_workflow”**, **“Giải thích shopping_workflow”**, **“Kết nối repo smart-store-web”**. Không tuyên bố đã đọc toàn bộ mọi chat/attachment hoặc kiểm tra các repo khác.
 
-Kết quả 77 tests là lần chạy mới 31/10/2026. Smoke tests Gemini/embeddings/HTTP trước đây được giữ như ghi nhận trong docs và chat; không được chạy live lại trong phiên bàn giao. Những mục chưa thấy implementation được đánh dấu chưa có hoặc hướng mở, không suy ra là đã triển khai.
+Kết quả full suite 120/120 + 3 PG integration 3/3 được người dùng chạy trên máy local ngày 20/11/2026 (Python 3.13, PostgreSQL Docker) và **xác nhận lại ngày 22/11/2026: không còn ResourceWarning, CLI Gold hoạt động bình thường**. Ngày 22/11: DE gửi form phê duyệt (`docs/DE_REGISTRY_APPROVAL_20261120.md`) — A1/A3/A4/A5/C1/C2 approve, registry v20112026, TB→×1024 (parser cập nhật cùng ngày, kèm test `test_binary_tb_de_confirmed`); **A2/A6 chưa tick, trường ops §1 để trống** nên chưa gọi là sign-off đầy đủ. Smoke tests Gemini/embeddings/HTTP lịch sử không được chạy live lại. Không suy ra DE sign-off đầy đủ hay production readiness từ test pass; demo nội bộ scope mẫu đã được C2 approve, demo công khai cần A2/A6 + các trường ops + `gold_snapshot_id`.

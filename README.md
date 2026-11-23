@@ -1,9 +1,15 @@
 # Shopping Advisor Agent
 
 AI tư vấn sản phẩm CNTT theo hướng một agent sử dụng tools, retrieval và evidence.
-Hiện có hai tools với fixtures và agent hội thoại gọi Gemini qua REST.
-Agent đã dùng LangGraph StateGraph. Có Gemini vector search opt-in trong pool nhỏ; đã có API chat local và SQLite session persistence, chưa có Lakehouse thật.
-Gemini đã chạy thử với fixtures trong hội thoại nhiều lượt; tests tự động không gọi mạng.
+Agent LangGraph gọi Gemini qua REST; CLI/API mặc định dùng fixtures, có thể chọn PostgreSQL
+Gold serving store bằng `--repository gold`. Gold path đã smoke-test end-to-end trên sample
+100 laptop và PostgreSQL local; đây chưa phải tích hợp trực tiếp Lakehouse/production.
+Gemini đã chạy thử với fixtures và Gold sample; tests tự động không gọi Gemini.
+
+Gold integration hiện dùng file sample JSON + PostgreSQL local làm serving read-model.
+Đây **không phải kết nối trực tiếp Lakehouse/Gold production**; registry còn draft,
+export thiếu `gold_snapshot_id` và chưa có DE sign-off. Xem
+[Gold data contract](docs/DATA_CONTRACT.md) và [kết quả test](docs/TESTING.md).
 
 ## Context và bàn giao
 
@@ -30,10 +36,11 @@ src/shopping_workflow/
 ├── integrations/           # Gemini REST chat, embeddings và cache
 ├── schemas/                # Tool, requirements, response, runtime validation
 ├── api/                    # FastAPI, SQLite session store, server CLI
+├── gold/                   # EAV parser, PG schema/sync/repository adapter (optional)
 └── fixtures/catalog.json   # 6 laptop + 12 tài liệu hoàn toàn hư cấu
 
-tests/                      # 7 file, 77 tests tại lần kiểm tra 31/10/2026
-docs/                       # Bàn giao, kiến trúc, retrieval, API và kiểm thử
+tests/                      # 11 file, 120 tests (bao gồm Gold parser/sync/PG integration)
+docs/                       # Bàn giao, kiến trúc, retrieval, API và kiểm thử + Gold contract
 ```
 
 ## Chạy thử

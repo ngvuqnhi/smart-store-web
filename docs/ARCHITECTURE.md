@@ -57,13 +57,22 @@ agent làm rõ mục đích, chọn hướng ưu tiên và giải thích các ph
 - Discovery bắt buộc dùng điều kiện state; thẻ sản phẩm lấy số liệu từ catalog.
 - Kiểm tra lỗi trọng lượng trong reason; chưa kiểm chứng toàn bộ văn bản model.
 
-Logical repository contract hiện nằm trong `tools/catalog.py`. Khi lớn hơn sẽ
-phân tách repository, discovery/evidence services và tool wrappers theo trách nhiệm.
-Chưa tạo những tầng này khi chưa có implementation thật.
+- Logical repository contract hiện nằm trong `tools/catalog.py`. Adapter PostgreSQL
+  `gold/pg_repository.py` (đọc Gold serving store) và fixture adapter đều implement
+  contract này; `gold/__init__.py` lazy import để không kéo `psycopg` vào đường
+  fixture. Khi lớn hơn sẽ phân tách repository, discovery/evidence services và
+  tool wrappers theo trách nhiệm. Chưa tạo những tầng này khi chưa có
+  implementation thật.
 
 - API FastAPI local: session token, message endpoint, lịch sử phân trang và delete.
 - SQLite session persistence, request idempotency, optimistic version và lease.
-- Dependency API là optional extra; chưa có frontend.
+- Gold serving path: JSON sample → fail-closed parser → PostgreSQL read-model →
+  `GoldPgRepository` → cùng ProductTools/Advisor; CLI/API cho chọn `repository=gold`,
+  mặc định vẫn là fixture. Local PG integration 3/3 và full suite 120 tests đã pass
+  trên máy người dùng (20/11/2026). Đây chưa phải đọc trực tiếp Lakehouse hoặc deploy.
+- Gold repository connection lifecycle: CLI đóng khi kết thúc; API đóng sau mỗi turn;
+  test teardown đóng cả repository và sync connection.
+- Dependency API là optional extra; psycopg là optional extra `[gold]`; chưa có frontend.
 
 ## Cần triển khai tiếp
 
@@ -83,8 +92,11 @@ phân tách độc lập và kiểm thử cho thấy có lợi hơn về chất 
 Fixtures hư cấu không xác nhận chất lượng tư vấn. Mở rộng từ vựng local chỉ
 hỗ trợ các nhóm đã định nghĩa, không hiểu phủ định tổng quát; có kênh trọng lượng
 nhưng chưa đánh giá đầy đủ use case. Local mode không phải vector search; Gemini mode có exact cosine trong pool nhỏ.
-Repository hiện đọc tập dữ liệu nhỏ; production cần pushdown/pagination và
-chính sách freshness. Chưa có ranking cá nhân hóa hoặc tiêu chí use case thật.
+Repository hiện đọc tập dữ liệu nhỏ; Gold read-model chạy trên PostgreSQL local
+theo sample, chưa phải production serving. Production cần staging/swap/rollback,
+pushdown/pagination, vận hành sync và chính sách snapshot/freshness. Registry còn
+draft, Gold full export/trigger chưa nối, `gold_snapshot_id` thiếu trong sample,
+DE sign-off C1/C2 pending. Chưa có ranking cá nhân hóa hoặc tiêu chí use case thật.
 
 ## Tiêu chí đánh giá
 

@@ -12,10 +12,23 @@ PYTHONPATH=src .venv/bin/python -m shopping_workflow.api
 Mặc định bind `127.0.0.1:8000`, retrieval local. Chat vẫn gọi Gemini qua .env;
 health, tạo phiên, lịch sử và tests không cần gọi model.
 
-Bật embeddings và cho phép một frontend cụ thể:
+Chọn Gold PostgreSQL serving repository (cần PG đã sync sample/Gold và extra psycopg):
 
 ```bash
+.venv/bin/python -m pip install -e '.[api,gold]'
+export GOLD_PG_DSN='postgresql://.../gold_serving'
 PYTHONPATH=src .venv/bin/python -m shopping_workflow.api \
+  --repository gold --gold-dsn "$GOLD_PG_DSN"
+```
+
+Dev trên macOS nếu psycopg báo thiếu `libpq`, cài binary wheel trong cùng `.venv`:
+`.venv/bin/python -m pip install 'psycopg[binary]>=3.1,<4'`. API tạo Advisor theo mỗi lượt
+và đóng Gold connection ở `finally`; CLI cũng đóng connection khi query xong/thoát. Fixture
+là mặc định và không cần PostgreSQL. Có thể kết hợp retrieval và CORS:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m shopping_workflow.api \\
+  --repository gold --gold-dsn "$GOLD_PG_DSN" \\
   --retrieval gemini --cors-origin http://localhost:3000
 ```
 

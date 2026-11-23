@@ -1,6 +1,11 @@
 # Draft registry spec_name → attribute (laptop, theo nguồn)
 
-Trạng thái: **DRAFT do AI soạn (20/11/2026), chờ DE DUYỆT trước khi bật filter số EAV.**
+Trạng thái: **Registry v20112026 được DE PHÊ DUYỆT (20/11/2026)** — xem
+`docs/DE_REGISTRY_APPROVAL_20261120.md`: A1 (mapping), A3 (eligibility), A4 (bỏ
+rating), A5 (UTC), C1 (product_key) và C2 (sign-off mẫu, scope demo) đã
+APPROVE; **A2 (sentinel theo source/spec) và A6 (quy tắc nhiều dòng spec)
+chưa được tick**, các trường ops §1 (cadence, đường dẫn export, retention,
+người duyệt/ngày) vẫn để trống. Bản gốc do AI soạn 20/11/2026.
 Cơ sở: quan sát trên `ai_recommendation_laptops_sample_20261120.json`
 (5.833 dòng spec, 100 laptop; phucanh 50 + cellphones 50).
 
@@ -42,7 +47,7 @@ Quy tắc sử dụng (fail-closed, theo quyết định OPEN-8):
 | `Card đồ họa` | `gpu_model` | chuỗi | hiển thị |
 | `Card tích hợp` | `gpu_class` | `"VGA onboard"`→integrated, `"VGA Nvidia/AMD"`→dedicated | hiển thị |
 | `Card màn hình` | `gpu_vendor` | chuỗi | hiển thị, phụ |
-| `Dung lượng ổ cứng` | `storage_gb` | `"512GB"` → 512; `"1TB"` → 1000 (giả định thập phân, cần DE xác nhận) | filter được |
+| `Dung lượng ổ cứng` | `storage_gb` | `"512GB"` → 512; `"1TB"` → **1024** (binary, DE xác nhận v20112026) | filter được |
 | `Loại ổ cứng` | `storage_type` | chuỗi | hiển thị |
 | `Ổ cứng` | (bỏ) | — | trùng nội dung `Dung lượng ổ cứng` dạng verbose |
 | `Kích thước màn hình` | `display_size_inch` | số đầu tiên | `"16 inch WUXGA"` → 16 |
@@ -109,8 +114,23 @@ riêng trong demo — cần DE xác nhận cách trình bày này chấp nhận 
 
 ## Danh mục DE cần DUYỆT trước khi bật filter số
 
-1. Bảng map trên (đặc biệt: TB → ×1000; `hdd_sdd`; 2 trường RAM phucanh; `Kích thước` ≠ màn hình).
+1. Bảng map trên (đặc biệt: TB → **×1024 (DE đã xác nhận)**; `hdd_sdd`; 2 trường RAM phucanh; `Kích thước` ≠ màn hình).
 2. Danh sách sentinel (trên là quan sát, chưa phải chuẩn).
 3. Ngữ nghĩa `stock_quantity=0` và `price_status=ZERO`.
 4. Cho phép hiển thị `review_count` hay không (hiện: bỏ).
 5. Cách trình bày product_key trực tiếp (C1) và sign-off rà soát dữ liệu mẫu (C2).
+
+## Implementation check (20/11/2026; không thay cho DE sign-off)
+
+Registry được nạp bởi `src/shopping_workflow/gold/parser.py` và dùng trong
+`sync.py` trước khi ghi EAV vào PostgreSQL. Chạy thật trên sample 100 laptop:
+1.685 thuộc tính được ghi; 1.598 `ok`, 3 `ambiguous` (display_panel=1,
+gpu_model=2), 84 `missing`, 0 `unparseable`. Các giá trị ambiguous bị loại
+khỏi `GoldPgRepository`/cards vì adapter chỉ trả `value_status='ok'`.
+
+Sync + PG integration tests chạy thành công trên PostgreSQL Docker local;
+CLI `--repository gold` trả cards từ PG (`metadata.source=gold_pg`,
+`is_mock=false`). Đây là smoke test kỹ thuật của draft, **không** xác nhận
+mapping nghiệp vụ, không bật registry cho production và không thay checklist
+DE phía trên. Export hiện thiếu `gold_snapshot_id`; `sync_run` không thể ghi
+Gold publication ID cho sample này.

@@ -51,7 +51,9 @@ sau này advisor AI là "engine tạo đề xuất", đường log output của 
 việc của pha feedback loop — **giữ nguyên quyết định "AI không ghi Gold"**
 ở giai đoạn hiện tại.
 
-## 2. Mẫu truy vấn của AI (trên bảng đơn `publication_v1`)
+## 2. Mẫu truy vấn của AI (Gold source model; serving implementation xem §4b)
+
+**Phân biệt:** phần này mô tả logical Gold/source model (`publication_v1`), không phải truy vấn chạy trực tiếp từ Advisor. Theo quyết định §4b, Advisor đọc PostgreSQL serving read-model; JSON sample là nguồn sync hiện tại. Gold full export/trigger → PG chưa được nối.
 
 Mọi truy vấn là: `WHERE dataset_name = '<dataset>'` (+ các điều kiện trên
 payload), parse `payload_json` phía AI.
@@ -76,7 +78,14 @@ này DE phát hành view Trino/SQL theo dataset thì adapter chỉ đổi lớp 
 
 ## 3. Trạng thái các câu hỏi OPEN (cập nhật 20/11/2026)
 
-1. **EAV convention — TRẢ LỜI (20/11), registry CHỜ DE DUYỆT:**
+1. **EAV convention — TRẢ LỜI (20/11), registry v20112026 ĐÃ PHÊ DUYỆT (20/11):**
+   Bản phê duyệt: `docs/DE_REGISTRY_APPROVAL_20261120.md` (A1 mapping, A3
+   eligibility, A4 bỏ rating, A5 UTC, C1 identity, C2 sign-off mẫu scope demo).
+   **Vẫn chưa tick: A2 (quản trị sentinel theo source/spec) và A6 (quy tắc
+   nhiều dòng cùng spec)** — parser/sync giữ nguyên hành vi fail-closed, chỉ
+   hiệu lực chính thức chờ DE xác nhận 2 mục này. Các trường ops §1 của form
+   (cadence, đường dẫn export, retention, người duyệt/ngày) vẫn để trống.
+   TB → **×1024 (binary, DE xác nhận)** — parser cập nhật 22/11/2026.
    `spec_unit` null 100%, `value_type` không đáng tin (dòng `number` chứa
    cả "True"/"False" — 255/5833 dòng mẫu), `confidence_score` null.
    **`attribute_key` null 100% (5833/5833) trong Gold mẫu** — không có
@@ -165,9 +174,10 @@ này DE phát hành view Trino/SQL theo dataset thì adapter chỉ đổi lớp 
    Gold thật, mục tiêu < 1s (gồm parse payload_json). Nếu vượt: cache
    ngắn hạn pool phía AI (TTL = tần suất publish, sau khi xác nhận
    mục 3.3).
-4. **Contract test:** adapter Gold thay `FixtureCatalogRepository` → bộ
-   **77 test offline (baseline, máy local Python 3.13) giữ xanh không sửa
-   tools**. Test `get_documents` ở chế độ deferred (trả rỗng), đánh dấu
+4. **Contract test:** adapter Gold thay repository fixture → bộ
+   **120 test offline (77 baseline + 43 Gold, máy local Python 3.13) giữ
+   xanh không sửa tools** (3 PG integration tự skip khi chưa có DSN).
+   Test `get_documents` ở chế độ deferred (trả rỗng), đánh dấu
    rõ.
 5. **Không trộn** bộ mẫu Gold (thật) với fixture catalog; kiểm
    provenance + thời điểm crawl trước khi đưa vào pipeline.
@@ -202,36 +212,63 @@ khi cần (mục 6).
   tỷ lệ cao → tín hiệu cần DE xem lại registry, không im lặng).
 - **PG là read-model; không ai ghi ngược lên Gold.**
 
-**Schema PG (3 bảng, tối giản):**
+**Schema PG (4 bảng, tối giản — DDL trong `src/shopping_workflow/gold/pg_schema.sql`,
+sync thêm `ALTER ... ADD COLUMN IF NOT EXISTS` cho DB tạo từ DDL cũ):**
 - `catalog_product`: identity qua `product_key`/`listing_key` (KHÔNG
   dùng `dim_product_group` — F8/C1); is_active; provenance
   (`gold_snapshot_id`, `source_snapshot_id`, `observed_at` UTC,
   `registry_version`).
 - `catalog_offer`: `price_vnd` bigint (đã parse từ string),
-  `price_status`, `stock_quantity`, `stock_status`, `condition`,
-  `observed_at`. Offer hợp lệ (giá>0, stock>0) vẫn do phía tool (không
-  đổi logic hiện có).
-- `catalog_attribute`: EAV typed (`attr_key`, `value_num`, `value_str`,
+  `price_status`, `stock_quantity`, `stock_status`,
+  **`availability_status` (IN_STOCK/OUT_OF_STOCK)** +
+  **`eligible` boolean** (giá>0 và stock>0 — tính tại sync, phía tool
+  vẫn tự lọc offer hợp lệ nên không đổi logic hiện có), `observed_at`.
+- `catalog_attribute`: EAV typed (`attribute`, `value_num`, `value_str`,
   `value_status` ∈ {ok, missing, ambiguous, unparseable}, `raw_value`,
   `spec_name`, `source`, `registry_version`). Chọn EAV-typed thay bảng
   wide: mở category chỉ thêm row, không sửa DDL.
+- `sync_run`: audit mỗi lần sync (run_id, snapshot, registry_version,
+  row_counts, parse_report, finished_at) — reconcile theo mục 4b.
 
-**Adapter AI (repo AI, không sửa tools):** class PG repository
+**Adapter AI (repo AI, không sửa tools):** class `GoldPgRepository`
 implement protocol `CatalogRepository` (3 method), map PG → shape
-fixture; bộ 77 test (repo AI, `tests/`) giữ xanh với fixture làm
-mặc định; test riêng cho PG adapter chạy trên máy có PG.
+fixture; chỉ expose attribute `value_status='ok'` (fail-closed);
+`get_documents` deferred (list rỗng đúng format, mục 6); repository có
+`close()` — CLI đóng khi thoát, API đóng sau mỗi turn. `psycopg` là
+optional extra `[gold]` (binary wheel; chưa import ở đường fixture).
+Bộ **120 test** (repo AI, `tests/`) giữ xanh với fixture làm mặc định;
+3 test integration PG tự skip khi thiếu psycopg/DSN/sample.
+
+**Trạng thái triển khai (20/11, đã commit + đang chạy được trên máy local):**
+- Commit `d99377a` (gold layer) và `b8ef66c` (lifecycle connection +
+  lazy imports). Working tree còn 3 sửa đổi chưa commit:
+  (a) DDL thêm cột `availability_status` + migration `ADD COLUMN IF
+  NOT EXISTS` (đã cần cho DB tạo từ schema cũ), (b) `write_to_pg`
+  chuyển sang `conn.transaction()` + `RETURNING run_id` (khép audit
+  vào cùng transaction; test offline mới `WriteToPgTest`), (c) test
+  giữ connection mở sau `write_to_pg`. Nên commit nhóm này trước khi
+  chạy thêm.
+- Sync thật trên `ai_recommendation_laptops_sample_20261120.json`
+  (PostgreSQL Docker local): `catalog_product`=100, `catalog_offer`=100,
+  `catalog_attribute`=1685; parse_report: ok=1598, ambiguous=3
+  (display_panel 1, gpu_model 2 — data MacBook dính HTML), missing=84,
+  unparseable=0; 59 IN_STOCK / 41 OUT_OF_STOCK. CLI
+  `--repository gold --gold-dsn ...` trả `metadata.source='gold_pg'`,
+  `is_mock=false`, cards đúng giá/thuộc tính từ PG (smoke 20/11).
+- **Provenance gap:** file mẫu **thiếu key `gold_snapshot_id`**
+  (chỉ có `source_snapshot_id` = Silver) → `sync_run.gold_snapshot_id`
+  null; DE cần thêm key này vào format export trước khi coi audit
+  "giá tại thời điểm Gold" là đầy đủ.
 
 **Giới hạn demo:** pool hiện hành theo mẫu 100 laptop = **59/100**
-(13 giá ZERO + 41 stock=0 bị loại bảo thủ — F3, chờ DE xác nhận ngữ
-nghĩa 0 trước khi nới). Demo công khai vẫn cần: DE sign-off rà dữ
-liệu nhạy cảm (C2) + duyệt registry (checklist 5 mục).
+(13 giá ZERO + 41 stock=0 bị loại bảo thủ — F3; **DE đã APPROVE
+điều kiện eligibility A3 trong form phê duyệt 20/11**). C2 sign-off
+mẫu (scope demo) + C1 identity đã approve; registry v20112026 đã
+duyệt; **còn mở: A2/A6 chưa tick và các trường ops §1** trước demo
+công khai; cadence/retention chưa xác nhận → vẫn không đặt TTL và
+không hứa tra snapshot cũ.
 
-**Thứ tự triển khai đã chốt:** (1) parser module + PG schema + sync
-trên JSON mẫu + PG adapter (77 test xanh) — làm ngay; (2) DE duyệt
-registry + sign-off C1/C2 → demo; (3) đổi nguồn sync sang Gold full
-(JSON export hoặc Iceberg S3G, do DE chọn) + benchmark → production;
-(4) pgvector khi có document/chunk (mục 6) + khi recall benchmark
-không đạt.
+**Trạng thái và bước kế tiếp (cập nhật 22/11/2026):** (1) parser + PG schema + sync JSON sample + PG adapter đã triển khai; full suite 120 tests + CLI Gold pass trên máy local, không còn ResourceWarning (người dùng xác nhận 22/11; chạy lại sau khi thay TB→×1024). (2) Registry v20112026 + C1/C2 DE đã approve (form 22/11 trong docs) → **điều kiện demo gần đủ**; còn A2/A6 chưa tick + trường ops (cadence/export path/retention/người duyệt) chưa điền + `gold_snapshot_id` thiếu trong export. (3) bổ sung `gold_snapshot_id` vào export và nối Gold full export/trigger → PG, thêm staging/swap/rollback + benchmark trước production; (4) pgvector khi có document/chunk (mục 6) và benchmark retrieval cho thấy cần.
 
 ## 5. Ranh giới không nằm trong Gold (thuộc AI service)
 
@@ -285,3 +322,4 @@ Pool demo dự kiến theo F2+F3: **59/100 laptop hợp lệ** (giá>0, stock>0)
 | 20/11 (bổ sung sau bộ mẫu): OPEN-8 ĐÓNG (fail-closed theo giá trị duy nhất); OPEN-3 không TTL, Gold timestamp là UTC; đường (b) mẫu JSON sẵn có kèm điều kiện chưa đáp hết; mục 7 phát hiện F1–F8 | Bổ sung |
 | 20/11 (sau câu trả lời DE): OPEN-1/3/4/6/8 cập nhật theo DE (attribute_key null 100%, Hadoop catalog không REST, retention chưa có, observation rule); OPEN-7 bỏ rating; **draft registry spec_name→attribute (docs/SPEC_REGISTRY_DRAFT.md) chờ DE duyệt** | Bổ sung |
 | 20/11 (chốt user): **serving layer PostgreSQL ngay từ demo** (mục 4b) — sync Gold→PG, parser trong sync, PG adapter, pgvector dự phòng; AI không đọc Ozone/Iceberg ở production | Hiện hành |
+| 20/11 (triển khai Gold sample): schema vật lý 4 bảng (thêm `sync_run` so với mô tả 3 catalog table); `availability_status` + `eligible`; 120 tests tổng; sample sync + PG CLI/integration chạy local; `gold_snapshot_id` còn thiếu trong export | Đã smoke-test; registry/export chưa DE sign-off |

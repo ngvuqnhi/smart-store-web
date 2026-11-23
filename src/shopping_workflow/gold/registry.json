@@ -1,10 +1,10 @@
 {
-  "registry_version": "draft-2026-11-20-r2",
+  "registry_version": "20112026",
   "notes": [
     "Draft do AI soan, DE PHAI DUYET truoc khi bat numeric EAV filter (checklist docs/SPEC_REGISTRY_DRAFT.md).",
     "Chi map ten da quan sat trong bo mau (phucanh/cellphones). Ten khong co trong bang = khong co signal (fail-closed).",
     "Sentinel theo source. value_type khong duoc tin dung (dong number chua True/False).",
-    "1TB = 1000GB (thap phan, theo cach ban hang) - GIA DINH, DE xac nhan."
+    "1TB = 1024GB (binary, ki duoi DE xac nhan v20112026, 20/11/2026); cau truyc draft con DOI DE duyet het moi cau (xem approval form)."
   ],
   "sentinels": {
     "phucanh": [

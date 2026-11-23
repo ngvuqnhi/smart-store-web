@@ -84,9 +84,10 @@ class ParserTest(unittest.TestCase):
                                                    row('phucanh', 'x', 'True', 'number')))
 
     # --- storage / display / battery ---------------------------------------
-    def test_decimal_tb_assumption(self):
+    def test_binary_tb_de_confirmed(self):
+        # DE xac nhan TB -> x1024 (registry v20112026, 20/11/2026)
         self.assertEqual(self.attributes('cellphones', row('cellphones', 'hdd_sdd', '1TB'))['storage_gb'],
-                         1000)
+                         1024)
 
     def test_gb_plain(self):
         self.assertEqual(self.attributes('phucanh', row('phucanh', 'Dung lượng ổ cứng', '512GB'))['storage_gb'],

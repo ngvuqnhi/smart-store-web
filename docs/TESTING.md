@@ -16,7 +16,7 @@ có fixtures, một agent LangGraph, PostgreSQL Gold read-model trên sample JSO
 PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -v
 ```
 
-143 tests pass (77 baseline 31/10 + 43 tests Gold: parser, sync, PG repository, 3 PG integration + 11 tests multi-category/COPY + 12 tests registry v2 draft: parser scoping theo category, rules mới first_hz/first_ms/first_nits/first_dpi/first_w/first_mbs/first_pages, weight grams, 5 allowlist danh mục mới fail-closed). 12 test cần langgraph (advisor/api/sessions/requirements) chạy trên máy local.. Cài extras api,test,gold; nếu chưa cài FastAPI, HTTP tests được skip; 3 test PG integration tự skip khi thiếu psycopg + GOLD_PG_DSN + GOLD_SAMPLE_PATH. Không gọi Gemini/network trong suite. Bao phủ:
+148 tests pass (77 baseline 31/10 + 43 tests Gold: parser, sync, PG repository, 3 PG integration + 11 tests multi-category/COPY + 12 tests registry v2 draft: parser scoping theo category, rules mới first_hz/first_ms/first_nits/first_dpi/first_w/first_mbs/first_pages, weight grams, 5 allowlist danh mục mới fail-closed). 12 test cần langgraph (advisor/api/sessions/requirements) chạy trên máy local.. Cài extras api,test,gold; nếu chưa cài FastAPI, HTTP tests được skip; 3 test PG integration tự skip khi thiếu psycopg + GOLD_PG_DSN + GOLD_SAMPLE_PATH. Không gọi Gemini/network trong suite. Bao phủ:
 
 - Lọc cứng, input sai, min/max mâu thuẫn, nguồn lỗi và nhãn fixtures.
 - Evidence thuộc đúng ID, unknown IDs, giới hạn hit và thiếu bằng chứng.

@@ -1,4 +1,5 @@
 from copy import deepcopy
+import pathlib
 import json
 from pathlib import Path
 import tempfile
@@ -142,6 +143,63 @@ class RetrievalTest(unittest.TestCase):
             chunk_documents([doc], product_ids=[PID], is_mock=False)
         doc['source_url'] = 'https://example.com/spec'
         self.assertTrue(chunk_documents([doc], product_ids=[PID], is_mock=False))
+
+
+class FilterConfigTest(unittest.TestCase):
+    """Tier B: the filter allowlists live in filter_fields.json; opening a
+    category/attribute is a JSON edit, not a code change."""
+
+    def test_config_is_loaded_and_categories_are_enforced(self):
+        from shopping_workflow.retrieval.filters import CATEGORY_FIELDS, parse_request
+        cat, preds = parse_request({'category': 'computer_components',
+                                    'hard_constraints': {'min_cpu_cores': 8}})
+        self.assertEqual('>=', preds[0].operator)  # cpu_cores is now a declared numeric type
+        self.assertIn('cpu_cores', CATEGORY_FIELDS['computer_components'])
+
+    def test_numeric_bounds_now_work_for_v2_component_fields(self):
+        from shopping_workflow.retrieval.filters import parse_request, matches
+        _, preds = parse_request({'category': 'computer_components',
+                                  'hard_constraints': {'min_ram_bus_mhz': 5200,
+                                                       'min_cpu_base_ghz': 3.5,
+                                                       'equals_ram_type': 'DDR5'}})
+        product = {'brand': 'X', 'attributes': {'ram_bus_mhz': 5600, 'cpu_base_ghz': 4.0, 'ram_type': 'DDR5'}}
+        self.assertTrue(matches(product, preds))
+        weak = {'brand': 'X', 'attributes': {'ram_bus_mhz': 3200, 'cpu_base_ghz': 4.0, 'ram_type': 'DDR5'}}
+        self.assertFalse(matches(weak, preds))
+
+    def test_text_field_rejects_ranges_still(self):
+        from shopping_workflow.retrieval.filters import parse_request
+        with self.assertRaises(ValueError):
+            parse_request({'category': 'office_equipment', 'hard_constraints': {'min_printer_type': 'laser'}})
+
+    def test_boolean_type_drives_validation(self):
+        from shopping_workflow.retrieval.filters import parse_request
+        _, preds = parse_request({'category': 'wifi', 'hard_constraints': {'equals_mesh_support': True}})
+        self.assertTrue(preds[0].value)
+        with self.assertRaises(ValueError):
+            parse_request({'category': 'wifi', 'hard_constraints': {'equals_mesh_support': 'yes'}})
+
+    def test_bad_config_fails_fast(self):
+        import json
+        import tempfile
+        import shutil
+        import importlib
+        from shopping_workflow import retrieval
+        from shopping_workflow.retrieval import filters
+        with tempfile.TemporaryDirectory() as d:
+            bad = json.loads(retrieval.filters._CONFIG_PATH.read_text())
+            bad['fields']['weird'] = {'type': 'nope'}
+            path = pathlib.Path(d) / 'bad.json'
+            path.write_text(json.dumps(bad))
+            with self.assertRaises(ValueError):
+                filters._load_filter_config(path)
+            # undeclared field in a category also fails
+            good = json.loads(retrieval.filters._CONFIG_PATH.read_text())
+            good['categories']['laptop'].append('no_such_field')
+            path2 = pathlib.Path(d) / 'bad2.json'
+            path2.write_text(json.dumps(good))
+            with self.assertRaises(ValueError):
+                filters._load_filter_config(path2)
 
 
 if __name__ == '__main__':

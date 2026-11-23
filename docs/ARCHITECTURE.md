@@ -70,6 +70,18 @@ agent làm rõ mục đích, chọn hướng ưu tiên và giải thích các ph
   `GoldPgRepository` → cùng ProductTools/Advisor; CLI/API cho chọn `repository=gold`,
   mặc định vẫn là fixture. Local PG integration 3/3 và full suite 120 tests đã pass
   trên máy người dùng (20/11/2026). Đây chưa phải đọc trực tiếp Lakehouse hoặc deploy.
+- Tầng B — filter allowlist data-driven (23/11/2026): allowlist filter KHÔNG CÒN
+  hardcode trong Python. `retrieval/filters.py` load từ
+  `retrieval/filter_fields.json` (AI-owned, query-time) và suy ra
+  `NUMERIC_FIELDS`/`TEXT_FILTER_FIELDS`/`BOOLEAN_FILTER_FIELDS`/`GENERIC_FIELDS`/
+  `CATEGORY_FIELDS` từ đó; `parse_request`/`matches` giữ nguyên logic, chỉ đổi
+  nguồn dữ liệu. Mở danh mục hoặc attribute MỚI = sửa JSON, không sửa code,
+  không redeploy (fail-fast validate khi load: field chưa khai báo trong
+  `fields` → lỗi ngay). Hai registry tách riêng: `gold/registry.json` (parse-time,
+  DE-owned, spec EAV → attribute) vs `retrieval/filter_fields.json` (query-time,
+  AI-owned, attribute nào được filter). Tầng C (ES/vector) chưa làm, chờ benchmark.
+  Khi DE duyệt registry v2, chỉ cần bổ sung field mới vào JSON này (đã khai sẵn
+  trong v2 draft) — không thêm Python nữa.
 - Gold repository connection lifecycle: CLI đóng khi kết thúc; API đóng sau mỗi turn;
   test teardown đóng cả repository và sync connection.
 - Dependency API là optional extra; psycopg là optional extra `[gold]`; chưa có frontend.

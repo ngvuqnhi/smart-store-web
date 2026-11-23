@@ -1,0 +1,290 @@
+{
+  "owner": "AI team (query-time filter allowlist; distinct from gold/registry.json which is DE-owned parse-time registry)",
+  "version": "v2",
+  "rules": [
+    "To open a NEW category: add it under \"categories\" (list of field names) and, if needed, declare the new field under \"fields\". No Python change; filters.py derives the allowlists from this file.",
+    "To add a NEW filterable attribute: declare it under \"fields\" (type: numeric|text|boolean) and list it in the relevant \"categories\" entries. It becomes filterable only when the sync job produced the attribute (registry) — until then, filtering on it is fail-closed.",
+    "Numeric fields support min_/max_/equals_; text/boolean support equality only (min_/max_ on them is rejected).",
+    "Fields not listed in a category are rejected fail-closed with a hint listing that category's allowed fields."
+  ],
+  "fields": {
+    "battery_type": {
+      "type": "text"
+    },
+    "battery_wh": {
+      "type": "numeric"
+    },
+    "bluetooth_version": {
+      "type": "text"
+    },
+    "brightness_nits": {
+      "type": "numeric"
+    },
+    "case_form_factor": {
+      "type": "text"
+    },
+    "connection_type": {
+      "type": "text"
+    },
+    "connectivity_detail": {
+      "type": "text"
+    },
+    "coverage_m2": {
+      "type": "numeric"
+    },
+    "cpu_cache_mb": {
+      "type": "numeric"
+    },
+    "cpu_family": {
+      "type": "text"
+    },
+    "cpu_model": {
+      "type": "text"
+    },
+    "cpu_socket": {
+      "type": "text"
+    },
+    "cpu_tdp_w": {
+      "type": "numeric"
+    },
+    "cpu_turbo_ghz": {
+      "type": "numeric"
+    },
+    "directx": {
+      "type": "text"
+    },
+    "display_panel": {
+      "type": "text"
+    },
+    "display_resolution": {
+      "type": "text"
+    },
+    "display_size_inch": {
+      "type": "numeric"
+    },
+    "display_use_case": {
+      "type": "text"
+    },
+    "duplex": {
+      "type": "text"
+    },
+    "functions": {
+      "type": "text"
+    },
+    "gpu_model": {
+      "type": "text"
+    },
+    "has_adf": {
+      "type": "text"
+    },
+    "has_led": {
+      "type": "text"
+    },
+    "ink_cartridge": {
+      "type": "text"
+    },
+    "lan_ports": {
+      "type": "numeric"
+    },
+    "material": {
+      "type": "text"
+    },
+    "max_ram_gb": {
+      "type": "numeric"
+    },
+    "mesh_support": {
+      "type": "boolean",
+      "note": "wifi: has mesh_support"
+    },
+    "mouse_dpi": {
+      "type": "numeric"
+    },
+    "noise_db": {
+      "type": "numeric"
+    },
+    "os": {
+      "type": "text"
+    },
+    "paper_size": {
+      "type": "text"
+    },
+    "polling_rate_hz": {
+      "type": "numeric"
+    },
+    "power_requirement_w": {
+      "type": "numeric"
+    },
+    "price_vnd": {
+      "type": "numeric"
+    },
+    "print_pages_min": {
+      "type": "numeric"
+    },
+    "printer_dpi": {
+      "type": "numeric"
+    },
+    "printer_type": {
+      "type": "text"
+    },
+    "process_node_nm": {
+      "type": "numeric"
+    },
+    "ram_gb": {
+      "type": "numeric"
+    },
+    "ram_slots": {
+      "type": "text"
+    },
+    "ram_type": {
+      "type": "text"
+    },
+    "refresh_hz": {
+      "type": "numeric"
+    },
+    "response_ms": {
+      "type": "numeric"
+    },
+    "speed_mbps": {
+      "type": "numeric"
+    },
+    "ssd_read_mbs": {
+      "type": "numeric"
+    },
+    "ssd_write_mbs": {
+      "type": "numeric"
+    },
+    "storage_gb": {
+      "type": "numeric"
+    },
+    "storage_interface": {
+      "type": "text"
+    },
+    "storage_type": {
+      "type": "text"
+    },
+    "webcam": {
+      "type": "text"
+    },
+    "weight_kg": {
+      "type": "numeric"
+    },
+    "wifi_generation": {
+      "type": "numeric"
+    },
+    "cpu_cores": {
+      "type": "numeric"
+    },
+    "cpu_threads": {
+      "type": "numeric"
+    },
+    "cpu_base_ghz": {
+      "type": "numeric"
+    },
+    "ram_bus_mhz": {
+      "type": "numeric"
+    }
+  },
+  "generic": [
+    "brand",
+    "price_vnd"
+  ],
+  "categories": {
+    "computer_components": [
+      "brand",
+      "case_form_factor",
+      "cpu_base_ghz",
+      "cpu_cores",
+      "cpu_socket",
+      "cpu_tdp_w",
+      "cpu_threads",
+      "cpu_turbo_ghz",
+      "gpu_model",
+      "price_vnd",
+      "process_node_nm",
+      "ram_bus_mhz",
+      "ram_gb",
+      "ram_type",
+      "ssd_read_mbs",
+      "ssd_write_mbs",
+      "storage_gb",
+      "storage_interface"
+    ],
+    "computer_monitors": [
+      "brand",
+      "brightness_nits",
+      "display_panel",
+      "display_resolution",
+      "display_size_inch",
+      "display_use_case",
+      "price_vnd",
+      "refresh_hz",
+      "response_ms"
+    ],
+    "desktop_computers": [
+      "brand",
+      "cpu_base_ghz",
+      "cpu_cores",
+      "cpu_family",
+      "cpu_model",
+      "cpu_threads",
+      "cpu_turbo_ghz",
+      "display_size_inch",
+      "gpu_model",
+      "max_ram_gb",
+      "os",
+      "price_vnd",
+      "ram_gb",
+      "ram_type",
+      "storage_gb",
+      "storage_type",
+      "weight_kg"
+    ],
+    "gaming_devices": [
+      "battery_type",
+      "brand",
+      "connection_type",
+      "connectivity_detail",
+      "has_led",
+      "material",
+      "mouse_dpi",
+      "polling_rate_hz",
+      "price_vnd",
+      "weight_kg"
+    ],
+    "laptop": [
+      "battery_wh",
+      "brand",
+      "display_size_inch",
+      "price_vnd",
+      "ram_gb",
+      "storage_gb",
+      "weight_kg"
+    ],
+    "office_equipment": [
+      "brand",
+      "duplex",
+      "functions",
+      "has_adf",
+      "noise_db",
+      "paper_size",
+      "price_vnd",
+      "print_pages_min",
+      "printer_type"
+    ],
+    "wifi": [
+      "brand",
+      "coverage_m2",
+      "lan_ports",
+      "mesh_support",
+      "price_vnd",
+      "speed_mbps",
+      "wifi_generation"
+    ]
+  },
+  "notes": [
+    "Tầng B (data-driven filter allowlist): filters.py DERIVES its allowlists from this file; opening a new category or adding a filterable attribute = edit this JSON only, no Python change.",
+    "Type semantics: numeric -> min_/max_/equals_ bounds; text -> equality only; boolean -> equality only. price_vnd keeps its special positive-int rule in code.",
+    "fail-closed: a category not listed here accepts only \"generic\" fields; a field not declared under \"fields\" is rejected at load time (fail-fast on typos).",
+    "cpu_cores/cpu_threads/cpu_base_ghz/ram_bus_mhz were in the v2 category allowlists but missing their numeric type declaration (filters were silently no-ops) — declared here, making them actually filterable (intentional v2 commit 6375f3b fix, see docs/SPEC_REGISTRY_DRAFT_V2.md §3)."
+  ]
+}

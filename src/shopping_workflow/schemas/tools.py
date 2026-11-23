@@ -1,11 +1,11 @@
 """JSON Schema declarations for future model tool binding; runtime validates too."""
-from ..retrieval.filters import NUMERIC_FIELDS, supported_categories
+from ..retrieval.filters import all_filter_fields
 
 _STRING_LIST = {'type': 'array', 'items': {'type': 'string', 'minLength': 1, 'maxLength': 2000}, 'maxItems': 20}
-# Union of every per-category filter field; the model may propose any, but the
+# Union of every known filter field; the model may propose any, but the
 # backend only accepts fields inside the requested category's allowlist
 # (fail-closed, mirrors retrieval.filters.parse_request).
-_CONSTRAINT_FIELDS = sorted(NUMERIC_FIELDS | {'brand', 'mesh_support'})
+_CONSTRAINT_FIELDS = sorted(all_filter_fields())
 _CONSTRAINTS = {}
 for _f in _CONSTRAINT_FIELDS:
     _schema = ({'type': 'integer', 'minimum': 1} if _f == 'price_vnd'
@@ -27,8 +27,11 @@ TOOL_SCHEMAS = [
         'parameters': {
             'type': 'object', 'additionalProperties': False, 'required': ['category'],
             'properties': {
-                'category': {'type': 'string', 'enum': supported_categories(),
-                             'description': 'Product category code; only codes in this enum are supported'},
+                'category': {'type': 'string', 'minLength': 1,
+                             'description': ('Product category code present in the serving store; '
+                                             'the system prompt lists categories with data. '
+                                             'Discovery for a category without data returns an '
+                                             'empty pool, never an error.')},
                 'hard_constraints': {'type': 'object', 'additionalProperties': False, 'properties': _CONSTRAINTS},
                 'soft_intents': _STRING_LIST,
                 'limit': {'type': 'integer', 'minimum': 1, 'maximum': 20, 'default': 10},

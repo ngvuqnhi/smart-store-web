@@ -10,7 +10,7 @@ from ..schemas.tools import TOOL_SCHEMAS
 from ..schemas.validation import validate
 from ..schemas.requirements import UPDATE_REQUIREMENTS, apply_patch, discovery_arguments
 from .presentation import product_cards
-from .prompts import SYSTEM_PROMPT
+from .prompts import SYSTEM_PROMPT, categories_line
 
 
 class AgentState(TypedDict):
@@ -40,7 +40,14 @@ def build_graph(advisor):
         if len(json.dumps(state['messages'], ensure_ascii=False)) > advisor.max_history_chars:
             return fail('context_limit')
         try:
-            context = SYSTEM_PROMPT + '\nBackend active requirements (data):\n' + json.dumps(state['requirements'], ensure_ascii=False)
+            known = getattr(advisor.tools.repository, 'known_categories', []) or []
+            mock_note = ('\nData source is_mock=true: mọi sản phẩm/giá/review là dữ liệu '
+                         'mẫu hư cấu, phải nói rõ trong câu trả lời.'
+                         if advisor.tools.repository.is_mock else '')
+            context = (SYSTEM_PROMPT.replace(categories_line(), categories_line(known))
+                       + mock_note
+                       + '\nBackend active requirements (data):\n'
+                       + json.dumps(state['requirements'], ensure_ascii=False))
             content = advisor.model.generate(deepcopy(state['messages']), TOOL_SCHEMAS + [UPDATE_REQUIREMENTS, FINISH_TOOL], context)
             if not isinstance(content, dict) or content.get('role') != 'model':
                 raise ValueError('Invalid model content')

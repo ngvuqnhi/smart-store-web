@@ -80,6 +80,22 @@ class GoldPgRepository:
         # answer until Gold ships fact_document/fact_chunk.
         return []
 
+    @property
+    def known_categories(self) -> list:
+        """Distinct category_code values present in the serving store
+        (1 query, cached; [] when the table is empty or the query fails)."""
+        cached = getattr(self, '_known_categories_cache', None)
+        if cached is not None:
+            return list(cached)
+        try:
+            cur = self._conn.cursor()
+            cur.execute('SELECT DISTINCT category_code FROM catalog_product '
+                        'ORDER BY category_code')
+            self._known_categories_cache = [r[0] for r in cur.fetchall()]
+        except Exception:
+            return []
+        return list(self._known_categories_cache)
+
     # -- internals ----------------------------------------------------------
     def _products_by_keys(self, cur, pkeys: list[str]) -> list[dict]:
         if not pkeys:

@@ -10,10 +10,27 @@ NUMERIC_FIELDS = {
     "price_vnd", "ram_gb", "storage_gb", "weight_kg", "battery_wh",
     "display_size_inch", "wifi_generation", "speed_mbps", "lan_ports", "coverage_m2",
 }
+# Filter fields known to work for ANY category: price comes from offers and
+# brand from dim_product in every Gold export, so they never need a registry.
+GENERIC_FIELDS = {"price_vnd", "brand"}
+# Per-category attribute allowlists (registry-backed); a category with no
+# entry still accepts GENERIC_FIELDS and nothing else (fail-closed).
 CATEGORY_FIELDS = {
     "laptop": {"price_vnd", "ram_gb", "storage_gb", "weight_kg", "battery_wh", "display_size_inch", "brand"},
     "wifi": {"price_vnd", "wifi_generation", "speed_mbps", "lan_ports", "coverage_m2", "mesh_support", "brand"},
 }
+
+
+def filter_fields_for(category: str) -> set:
+    """Fail-closed filter fields: allowlisted category -> its field set,
+    any other (data-driven) category -> generic fields only."""
+    return CATEGORY_FIELDS.get(category) or set(GENERIC_FIELDS)
+
+
+def all_filter_fields() -> set:
+    """Union of every known filter field; tool schemas may propose any of
+    these, parse_request still enforces the per-category allowlist."""
+    return set(GENERIC_FIELDS) | {f for fields in CATEGORY_FIELDS.values() for f in fields}
 
 
 @dataclass(frozen=True)
@@ -29,11 +46,12 @@ def supported_categories() -> list[str]:
 
 
 def parse_request(state: Mapping[str, object]) -> tuple[str, list[Predicate]]:
+    """Categories are data-driven: any nonblank string is accepted, but filter
+    fields are fail-closed per category (see filter_fields_for)."""
     category = state.get("category")
-    if not isinstance(category, str) or category not in CATEGORY_FIELDS:
-        supported = ", ".join(sorted(CATEGORY_FIELDS))
-        raise ValueError(
-            f"Unknown category '{category}'. Currently supported: {supported}.")
+    if not isinstance(category, str) or not category.strip():
+        raise ValueError("category must be a nonblank string")
+    allowed = filter_fields_for(category)
     constraints = state.get("hard_constraints", {})
     if not isinstance(constraints, Mapping):
         raise ValueError("hard_constraints must be an object")
@@ -47,8 +65,11 @@ def parse_request(state: Mapping[str, object]) -> tuple[str, list[Predicate]]:
             if key.startswith(prefix):
                 field, operator = key[len(prefix):], op
                 break
-        if field not in CATEGORY_FIELDS[category]:
-            raise ValueError(f"Unsupported filter for {category}: {key}")
+        if field not in allowed:
+            hint = ("" if category in CATEGORY_FIELDS
+                    else " (no filter allowlist for this category; only "
+                         + "/".join(sorted(GENERIC_FIELDS)) + " are supported)")
+            raise ValueError(f"Unsupported filter for {category}: {key}{hint}")
         if field in NUMERIC_FIELDS:
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value) or value < 0:
                 raise ValueError(f"{key} must be a finite nonnegative number")

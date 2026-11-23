@@ -40,7 +40,7 @@ class FakeCursor:
         self._offers = offers
         self._rows_ok = rows_ok
 
-    def execute(self, sql, params):
+    def execute(self, sql, params=None):
         sqlc = ' '.join(sql.split())
         if 'catalog_attribute' in sqlc:
             keys = params or []
@@ -51,6 +51,8 @@ class FakeCursor:
             keys = params or []
             self._rows = [o for o in self._offers
                           if o[0] in keys and self._rows_ok.get('offer', True)]
+        elif 'DISTINCT category_code' in sqlc:  # known_categories
+            self._rows = [[c] for c in sorted({r[1] for r in self._products})]
         elif 'category_code =' in sqlc:  # list_products: params is (category,)
             cat = params[0] if params else None
             self._rows = [p for p in self._products
@@ -117,6 +119,21 @@ class GoldPgRepositoryTest(unittest.TestCase):
 
     def test_is_mock_false(self):
         self.assertFalse(GoldPgRepository(FakeConn()).is_mock)
+
+    def test_known_categories_caches_one_query(self):
+        conn = FakeConn()
+        repo = GoldPgRepository(conn)
+        self.assertEqual(repo.known_categories, ['laptop'])
+        cache = repo._known_categories_cache
+        self.assertEqual(repo.known_categories, cache)
+
+    def test_tools_accept_unlisted_category_with_generic_filters(self):
+        from shopping_workflow.tools import ProductTools
+        tools = ProductTools(GoldPgRepository(FakeConn()))
+        self.assertEqual(tools.discover_products('monitor')['status'], 'empty')
+        self.assertEqual(tools.discover_products('monitor', {'max_price_vnd': 1})['status'], 'empty')
+        self.assertEqual(tools.discover_products('monitor', {'min_ram_gb': 8})['status'],
+                         'invalid_input')
 
     def test_product_without_offers_kept_with_empty_list(self):
         # A product with no current offer still appears, with offers=[]; the

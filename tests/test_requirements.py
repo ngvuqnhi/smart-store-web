@@ -160,9 +160,14 @@ class CategoryAllowlistTest(unittest.TestCase):
         state = apply_patch(state, {'hard_constraints': {'min_speed_mbps': 100}})
         self.assertEqual({'min_speed_mbps': 100}, state['hard_constraints'])
 
-    def test_unsupported_category_rejected(self):
+    def test_unlisted_category_accepted_generic_fields_only(self):
+        # Categories are data-driven; 'phone' is a valid category code, but
+        # without a registry allowlist only generic filters are accepted.
+        state = apply_patch(empty_requirements(), {'category': 'phone'})
+        state = apply_patch(state, {'hard_constraints': {'max_price_vnd': 5_000_000}})
+        self.assertEqual({'max_price_vnd': 5_000_000}, state['hard_constraints'])
         with self.assertRaises(ValueError):
-            apply_patch(empty_requirements(), {'category': 'phone'})
+            apply_patch(state, {'hard_constraints': {'min_ram_gb': 8}})
 
     def test_cross_category_constraint_rejected(self):
         state = apply_patch(empty_requirements(), {'category': 'wifi'})

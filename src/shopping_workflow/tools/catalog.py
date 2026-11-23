@@ -6,7 +6,7 @@ from pathlib import Path
 from math import isfinite
 from typing import Protocol
 
-from ..retrieval.filters import matches, parse_request, supported_categories
+from ..retrieval.filters import matches, parse_request
 from ..retrieval.discovery import POLICY_VERSION, rank_candidates
 from ..evidence.search import LocalEvidenceSearch, validate_document
 
@@ -21,6 +21,9 @@ class CatalogRepository(Protocol):
     """
     name: str
     is_mock: bool
+    # Category codes that actually have data on the backend (drives the
+    # prompt and validation hints); [] when unknown.
+    known_categories: list
 
     def list_products(self, category: str) -> list[dict]: ...
     def get_products(self, product_ids: list[str]) -> list[dict]: ...
@@ -36,6 +39,8 @@ class FixtureCatalogRepository:
         self._data = json.loads(path.read_text())
         if self._data['contract_version'] != '1.0' or self._data['is_mock'] is not True:
             raise ValueError('Expected fictional fixture contract 1.0')
+        self.known_categories = sorted({p['category'] for p in self._data['products']
+                                         if p.get('category')})
 
     def list_products(self, category):
         return deepcopy([p for p in self._data['products'] if p['category'] == category])
@@ -118,10 +123,8 @@ class ProductTools:
         """Return eligible products with retrieval relevance; never relax filters."""
         try:
             _limit(limit)
-            if not isinstance(category, str) or category not in supported_categories():
-                supported = ', '.join(supported_categories())
-                raise ValueError(
-                    f"Unknown category '{category}'. Currently supported: {supported}.")
+            if not isinstance(category, str) or not category.strip():
+                raise ValueError('category must be a nonblank string')
             _, predicates = parse_request(dict(category=category, hard_constraints={} if hard_constraints is None else hard_constraints))
             intents = _strings([] if soft_intents is None else soft_intents, 'soft_intents', 20)
         except (ValueError, TypeError, OverflowError) as error:

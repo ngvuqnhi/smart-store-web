@@ -78,6 +78,10 @@ class DocumentFileRepository:
     def get_products(self, product_ids):
         return self.catalog.get_products(product_ids)
 
+    @property
+    def known_categories(self):
+        return getattr(self.catalog, 'known_categories', [])
+
     def get_documents(self, product_ids):
         # Validate all passages so mislabelled or orphan documents are not silently hidden.
         documents = read_documents(self.path)

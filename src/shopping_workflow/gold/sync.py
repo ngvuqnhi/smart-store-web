@@ -10,6 +10,7 @@ Gold's COMMITTED_AND_RECONCILED). Gold stays the source of truth; this only
 writes a read-model.
 """
 from __future__ import annotations
+import io
 import json
 from pathlib import Path
 
@@ -95,7 +96,7 @@ def build_load(sample: dict, registry_path: str | Path | None = None) -> dict:
             'product_key': dp['product_key'],
             'listing_key': lkey,
             'source': _source_of(lkey),
-            'category_code': dp.get('category_code', 'laptop'),
+            'category_code': dp.get('category_code') or 'unknown',  # fail-loud: never guess
             'brand': dp.get('brand'),
             'name': dp.get('product_name') or dp.get('product_key'),
             'description': dp.get('description'),
@@ -190,38 +191,107 @@ def build_load(sample: dict, registry_path: str | Path | None = None) -> dict:
             'row_counts': row_counts, 'registry_version': registry_version}
 
 
+_COPY_COLUMNS = {
+    'catalog_product': ['product_key', 'listing_key', 'source', 'category_code', 'brand',
+                       'name', 'description', 'image_url', 'product_url', 'is_active',
+                       'gold_snapshot_id', 'source_snapshot_id', 'observed_at', 'registry_version'],
+    'catalog_offer': ['offer_id', 'product_key', 'listing_key', 'retailer', 'currency',
+                      'price_vnd', 'price_status', 'stock_quantity', 'stock_status',
+                      'condition', 'availability_status', 'eligible', 'observed_at'],
+    'catalog_attribute': ['product_key', 'source', 'attribute', 'value_num', 'value_str',
+                          'value_status', 'raw_value', 'spec_names', 'registry_version'],
+}
+
+
+def _pg_array(values) -> str:
+    """PostgreSQL array literal for text[] (COPY CSV carries array literals)."""
+    if not values:
+        return '{}'
+    parts = []
+    for v in values:
+        v = str(v)
+        if any(c in v for c in ',"\\{}'):
+            v = '"' + v.replace('\\', '\\\\').replace('"', '""') + '"'
+        parts.append(v)
+    return '{' + ','.join(parts) + '}'
+
+
+def _copy_cell(value, column: str) -> str:
+    """One CSV cell: empty string = NULL (COPY CSV semantics), bools lower-case,
+    text[] as a PG array literal. csv.writer handles the quoting/escaping."""
+    if value is None:
+        return ''
+    if isinstance(value, bool):
+        return 'true' if value else 'false'
+    if column == 'spec_names':
+        return _pg_array(value)
+    return str(value)
+
+
+def _rows_for_copy(rows: list[dict], table: str) -> str:
+    import csv
+    import io
+    cols = _COPY_COLUMNS[table]
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator='\n')
+    for row in rows:
+        writer.writerow(_copy_cell(row[c], c) for c in cols)
+    return buf.getvalue()
+
+
+def _can_copy(conn) -> bool:
+    """psycopg >=3 connections expose Connection.copy(); keep row-by-row INSERT
+    for generic DB-API connections (offline fakes)."""
+    return hasattr(conn, 'copy') and callable(getattr(conn, 'copy'))
+
+
 def write_to_pg(conn, load: dict, apply_schema: bool = True) -> dict:
-    """Insert a full rebuild into the provided psycopg connection (one txn)."""
+    """Full rebuild into the provided connection (one txn).
+
+    Uses ``COPY`` (psycopg fast path, ~450k rows) when the connection
+    supports it, otherwise falls back to row-by-row INSERT (keeps the
+    offline fake-cursor tests). ``sync_run`` is a single INSERT with
+    ``RETURNING run_id`` in both paths; the caller's connection stays open.
+    """
     cur = conn.cursor()
     with conn.transaction():
         if apply_schema:
             cur.execute(_schema_sql())
         for table in ('catalog_attribute', 'catalog_offer', 'catalog_product'):
             cur.execute(f'DELETE FROM {table}')
-        for p in load['products']:
-            cur.execute(
-                """INSERT INTO catalog_product (product_key, listing_key, source, category_code,
-                     brand, name, description, image_url, product_url, is_active,
-                     gold_snapshot_id, source_snapshot_id, observed_at, registry_version)
-                   VALUES (%(product_key)s,%(listing_key)s,%(source)s,%(category_code)s,
-                     %(brand)s,%(name)s,%(description)s,%(image_url)s,%(product_url)s,
-                     %(is_active)s,%(gold_snapshot_id)s,%(source_snapshot_id)s,
-                     %(observed_at)s::timestamptz,%(registry_version)s)""", p)
-        for o in load['offers']:
-            cur.execute(
-                """INSERT INTO catalog_offer (offer_id, product_key, listing_key, retailer,
-                     currency, price_vnd, price_status, stock_quantity, stock_status,
-                     condition, availability_status, eligible, observed_at)
-                   VALUES (%(offer_id)s,%(product_key)s,%(listing_key)s,%(retailer)s,
-                     %(currency)s,%(price_vnd)s,%(price_status)s,%(stock_quantity)s,
-                     %(stock_status)s,%(condition)s,%(availability_status)s,%(eligible)s,%(observed_at)s::timestamptz)""", o)
-        for a in load['attributes']:
-            cur.execute(
-                """INSERT INTO catalog_attribute (product_key, source, attribute, value_num,
-                     value_str, value_status, raw_value, spec_names, registry_version)
-                   VALUES (%(product_key)s,%(source)s,%(attribute)s,%(value_num)s,
-                     %(value_str)s,%(value_status)s,%(raw_value)s,%(spec_names)s,
-                     %(registry_version)s)""", a)
+        if _can_copy(conn):
+            for table, rows in (('catalog_product', load['products']),
+                                 ('catalog_offer', load['offers']),
+                                 ('catalog_attribute', load['attributes'])):
+                if not rows:
+                    continue
+                stmt = f"COPY {table} ({','.join(_COPY_COLUMNS[table])}) FROM STDIN WITH (FORMAT csv)"
+                conn.copy(stmt, io.BytesIO(_rows_for_copy(rows, table).encode('utf-8')))
+        else:
+            for p in load['products']:
+                cur.execute(
+                    """INSERT INTO catalog_product (product_key, listing_key, source, category_code,
+                         brand, name, description, image_url, product_url, is_active,
+                         gold_snapshot_id, source_snapshot_id, observed_at, registry_version)
+                       VALUES (%(product_key)s,%(listing_key)s,%(source)s,%(category_code)s,
+                         %(brand)s,%(name)s,%(description)s,%(image_url)s,%(product_url)s,
+                         %(is_active)s,%(gold_snapshot_id)s,%(source_snapshot_id)s,
+                         %(observed_at)s::timestamptz,%(registry_version)s)""", p)
+            for o in load['offers']:
+                cur.execute(
+                    """INSERT INTO catalog_offer (offer_id, product_key, listing_key, retailer,
+                         currency, price_vnd, price_status, stock_quantity, stock_status,
+                         condition, availability_status, eligible, observed_at)
+                       VALUES (%(offer_id)s,%(product_key)s,%(listing_key)s,%(retailer)s,
+                         %(currency)s,%(price_vnd)s,%(price_status)s,%(stock_quantity)s,
+                         %(stock_status)s,%(condition)s,%(availability_status)s,%(eligible)s,%(observed_at)s::timestamptz)""", o)
+            for a in load['attributes']:
+                cur.execute(
+                    """INSERT INTO catalog_attribute (product_key, source, attribute, value_num,
+                         value_str, value_status, raw_value, spec_names, registry_version)
+                       VALUES (%(product_key)s,%(source)s,%(attribute)s,%(value_num)s,
+                         %(value_str)s,%(value_status)s,%(raw_value)s,%(spec_names)s,
+                         %(registry_version)s)""", a)
         cur.execute(
             """INSERT INTO sync_run (source_path, gold_snapshot_id, source_snapshot_id,
                  registry_version, row_counts, parse_report, finished_at)

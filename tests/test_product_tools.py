@@ -53,10 +53,22 @@ class ProductToolsTest(unittest.TestCase):
             self.assertEqual('invalid_input', result['status'])
             self.assertIn('Unsupported filter for laptop', result['metadata']['message'])
 
-    def test_unknown_category_is_rejected_with_supported_list(self):
+    def test_unlisted_category_is_accepted_with_empty_pool(self):
+        # Data-driven: a category the filter allowlist does not know is still
+        # a valid category code (the serving store decides what has data);
+        # discovery returns an empty pool, never invalid_input.
         result = self.tools.discover_products('phone')
+        self.assertEqual('empty', result['status'])
+        self.assertEqual(0, result['metadata']['eligible_count'])
+
+    def test_generic_filters_allowed_for_unlisted_category(self):
+        # price_vnd / brand work for every category; registry fields do not.
+        self.assertEqual('empty', self.tools.discover_products('phone',
+                       {'max_price_vnd': 30_000_000})['status'])
+        result = self.tools.discover_products('phone', {'min_ram_gb': 16})
         self.assertEqual('invalid_input', result['status'])
-        self.assertIn('Currently supported', result['metadata']['message'])
+        self.assertIn('no filter allowlist for this category',
+                      result['metadata']['message'])
 
     def test_inspection_provenance_missing_and_unknown(self):
         result = self.tools.inspect_products(['fixture-laptop-code', 'unknown'], ['pin', 'zzzzzz'])

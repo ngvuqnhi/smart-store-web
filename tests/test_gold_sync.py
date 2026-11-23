@@ -193,3 +193,79 @@ class RealSampleTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class FakeCopyConn:
+    """Fake psycopg-3-shaped connection exposing .copy() -> takes the COPY path."""
+
+    def __init__(self):
+        self.copies = []  # (sql, bytes)
+        self.run_id = 21
+        self.closed = False
+
+    def cursor(self):
+        return FakeCopyCursor(self)
+
+    def transaction(self):
+        return FakeTransaction()
+
+    def copy(self, sql, file):
+        self.copies.append((sql, file.read().decode('utf-8')))
+
+
+class FakeCopyCursor:
+    def __init__(self, conn):
+        self.conn = conn
+
+    def execute(self, sql, params=None):
+        if 'INSERT INTO sync_run' in sql:
+            self.run_id_set = True
+
+    def fetchone(self):
+        return (self.conn.run_id,)
+
+
+class CopyFastPathTest(unittest.TestCase):
+    """write_to_pg takes the psycopg-3 COPY fast path when available."""
+
+    def test_copy_used_and_cells_round_trip(self):
+        import csv as _csv
+        import io as _io
+        from shopping_workflow.gold.sync import _copy_cell, _pg_array
+
+        load = build_load(sample_dict(SMALL))
+        load['attributes'].append({
+            'product_key': 'p9', 'source': 'phucanh', 'attribute': 'x',
+            'value_num': None, 'value_str': 'a,"b",c', 'value_status': 'ok',
+            'raw_value': None, 'spec_names': ['A, B', 'C"D'], 'registry_version': 't'})
+        conn = FakeCopyConn()
+        result = write_to_pg(conn, load, apply_schema=False)
+
+        tables = [sql.split()[1] for sql, _ in conn.copies]
+        self.assertEqual(tables, ['catalog_product', 'catalog_offer', 'catalog_attribute'])
+        self.assertEqual(result['run_id'], 21)
+        self.assertFalse(conn.closed)
+        attr_sql, attr_csv = conn.copies[2]
+        self.assertTrue(attr_sql.startswith(
+            'COPY catalog_attribute (product_key,source,attribute,value_num,'))
+        rows = [r for r in attr_csv.split('\n') if r]
+        self.assertEqual(len(rows), len(load['attributes']))
+        # tricky row: csv-quoted cells parse back to the exact expected values
+        tricky = [r for r in rows if r.startswith('p9,')][0]
+        back = next(_csv.reader(_io.StringIO(tricky)))
+        self.assertEqual(back[4], 'a,"b",c')        # value_str round-trip
+        self.assertEqual(back[7], _pg_array(['A, B', 'C"D']))  # spec_names
+        # helper-level invariants
+        self.assertEqual(_pg_array([]), '{}')
+        self.assertEqual(_pg_array(['x']), '{x}')
+        self.assertEqual(_pg_array(['C"D']), '{\"C""D\"}'.replace('\\', ''))
+        self.assertEqual(_copy_cell(None, 'brand'), '')
+        self.assertEqual(_copy_cell(True, 'is_active'), 'true')
+        self.assertEqual(_copy_cell(5.5, 'value_num'), '5.5')
+
+    def test_insert_fallback_when_copy_unavailable(self):
+        load = build_load(sample_dict(SMALL))
+        conn = FakePgConnection()  # no .copy() attribute -> INSERT path
+        result = write_to_pg(conn, load, apply_schema=False)
+        self.assertEqual(result['run_id'], 17)
+        self.assertFalse(conn.closed)

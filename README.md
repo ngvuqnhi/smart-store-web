@@ -4,9 +4,12 @@ AI tư vấn sản phẩm CNTT theo hướng một agent sử dụng tools, retr
 Agent LangGraph gọi Gemini qua REST; CLI/API mặc định dùng fixtures, có thể chọn PostgreSQL
 Gold serving store bằng `--repository gold`. Gold path đã smoke-test end-to-end trên sample
 100 laptop và PostgreSQL local; đây chưa phải tích hợp trực tiếp Lakehouse/production.
-Category do allowlist `retrieval/filters.py` (hiện `laptop` + `wifi`) quyết định; mở
-category mới = thêm field-set vào allowlist + registry spec + dữ liệu, agent/tools không
-hardcode laptop.
+Category **data-driven**: AI chấp nhận mọi category code; pool lấy từ dữ liệu
+(`known_categories` của repository), filter thì fail-closed theo allowlist
+từng category trong `retrieval/filters.py` (laptop/wifi đã map; category khác
+chạy với `price_vnd`/`brand`), registry mở rộng khi DE map spec_name mới —
+agent/tools không hardcode category. Job sync có `COPY` fast path (psycopg, dữ
+liệu full) + INSERT fallback cho tests offline.
 Gemini đã chạy thử với fixtures và Gold sample; tests tự động không gọi Gemini.
 
 Gold integration hiện dùng file sample JSON + PostgreSQL local làm serving read-model.

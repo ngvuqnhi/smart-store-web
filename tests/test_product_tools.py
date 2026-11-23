@@ -34,6 +34,30 @@ class ProductToolsTest(unittest.TestCase):
     def test_no_automatic_relaxation(self):
         self.assertEqual('empty', self.tools.discover_products('laptop', {'max_price_vnd': 1})['status'])
 
+    def test_supported_category_is_accepted(self):
+        # 'wifi' is in the filter allowlist even though the fixture catalog has
+        # no wifi products: discovery must succeed with an empty pool (not
+        # invalid_input), and category-specific fields must be honoured.
+        result = self.tools.discover_products('wifi')
+        self.assertEqual('empty', result['status'])
+        self.assertEqual(0, result['metadata']['eligible_count'])
+        result = self.tools.discover_products('wifi', {'equals_mesh_support': True,
+                                                       'min_speed_mbps': 100})
+        self.assertEqual('empty', result['status'])
+        self.assertNotIn('INVALID_ARGUMENTS', result['metadata'].get('error_code', ''))
+
+    def test_cross_category_fields_are_rejected(self):
+        # Fail-closed: a wifi filter key must not be applied to laptops.
+        for constraints in ({'min_speed_mbps': 100}, {'equals_wifi_generation': 2}):
+            result = self.tools.discover_products('laptop', constraints)
+            self.assertEqual('invalid_input', result['status'])
+            self.assertIn('Unsupported filter for laptop', result['metadata']['message'])
+
+    def test_unknown_category_is_rejected_with_supported_list(self):
+        result = self.tools.discover_products('phone')
+        self.assertEqual('invalid_input', result['status'])
+        self.assertIn('Currently supported', result['metadata']['message'])
+
     def test_inspection_provenance_missing_and_unknown(self):
         result = self.tools.inspect_products(['fixture-laptop-code', 'unknown'], ['pin', 'zzzzzz'])
         self.assertEqual('partial', result['status'])

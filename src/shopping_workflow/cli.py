@@ -12,7 +12,7 @@ from .tools import FixtureCatalogRepository, ProductTools
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Chat with Gemini using fictional laptop fixtures')
+    parser = argparse.ArgumentParser(description='Chat with Gemini using the product catalog (fixtures or Gold serving store)')
     parser.add_argument('--query', help='Run one turn instead of interactive chat')
     parser.add_argument('--json', action='store_true', help='Print full structured response')
     parser.add_argument('--evidence-file', help='Validated local JSON/JSONL passages matching the fixture catalog')
@@ -57,7 +57,7 @@ def main():
             run(args.query)
             return
         repo_label = 'dữ liệu thật (Gold serving store)' if args.repository == 'gold' else 'dữ liệu mẫu'
-        print(f'Tư vấn laptop với {repo_label}. /new: phiên mới; /quit: thoát.')
+        print(f'Tư vấn sản phẩm ({repo_label}). /new: phiên mới; /quit: thoát.')
         while True:
             try:
                 query = input('Bạn: ').strip()

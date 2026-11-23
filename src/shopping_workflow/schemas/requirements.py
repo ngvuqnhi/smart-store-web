@@ -3,7 +3,7 @@ from copy import deepcopy
 
 from .tools import _CONSTRAINTS, _STRING_LIST
 from .validation import validate
-from ..retrieval.filters import parse_request
+from ..retrieval.filters import parse_request, supported_categories
 
 UPDATE_REQUIREMENTS = {
     'name': 'update_requirements',
@@ -17,7 +17,7 @@ UPDATE_REQUIREMENTS = {
     'parameters': {
         'type': 'object', 'additionalProperties': False,
         'properties': {
-            'category': {'type': 'string', 'enum': ['laptop']},
+            'category': {'type': 'string', 'enum': supported_categories()},
             'hard_constraints': {'type': 'object', 'additionalProperties': False, 'properties': _CONSTRAINTS},
             'remove_hard_constraints': {'type': 'array', 'maxItems': len(_CONSTRAINTS),
                                         'items': {'type': 'string', 'enum': list(_CONSTRAINTS)}},

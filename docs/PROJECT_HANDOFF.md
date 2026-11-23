@@ -26,7 +26,7 @@ Dự án xây AI tư vấn mua sản phẩm CNTT trong bối cảnh hệ thống
 | Chat API FastAPI | Có; lưu phiên SQLite, token, idempotency, version/lease |
 | Kiểm thử | 120 tests; full suite + CLI Gold xác nhận lại 22/11/2026 (không còn ResourceWarning); Gold PG integration 3/3 pass, không gọi Gemini |
 | Gold serving adapter | `GoldPgRepository` + sync JSON→PostgreSQL; sample 100 laptop chạy end-to-end local, không đọc Ozone/Iceberg trực tiếp |
-| Frontend/Java integration | Chưa có trong working tree hiện tại |
+| Frontend/Java integration | WebUI hiện có (repo riêng, không nằm trong working tree này — 22/11); chưa tích hợp với API/AI |
 | Gold production integration | Chưa có: export full/trigger chưa nối; registry chờ DE duyệt; `gold_snapshot_id` thiếu trong sample; C1/C2 sign-off pending |
 | Personalization/CF | Chưa có |
 | Build PC/bundle solver | Chưa có |
@@ -49,6 +49,7 @@ Các giai đoạn dưới là diễn biến triển khai, không phải roadmap 
 9. **API chat và persistence.** FastAPI + SQLite, tạo/đọc/xóa phiên, gửi tin, token, lịch sử phân trang, idempotency, version và lease. Chưa có frontend, account auth hoặc checkpoint giữa node.
 10. **Bàn giao (31/10/2026).** Rà source, tài liệu, Git và các chat liên quan; chỉnh mô tả lỗi thời, tổng hợp bối cảnh và chạy lại 77 tests. Không gọi Gemini, không triển khai server public.
 11. **Gold serving layer trên sample (20/11/2026).** Nhận câu trả lời DE + bộ mẫu 100 laptop; chốt hướng PostgreSQL làm serving store ngay từ demo (DATA_CONTRACT §4b). Xây module `src/shopping_workflow/gold/`: registry draft + parser EAV fail-closed + DDL 4 bảng + sync job JSON→PG + adapter `GoldPgRepository` + CLI/API flag `--repository gold`. Chạy thật trên PostgreSQL local: sync 100/100/1.685, 59 eligible; 3 integration tests pass; CLI trả cards từ PG. Registry và export vẫn chờ DE sign-off.
+12. **Mở khóa multi-category (22/11/2026).** Loại bỏ 5 điểm hardcode laptop (catalog validation, tool/requirements enum, prompt, CLI, sync default); single source of truth = `CATEGORY_FIELDS` (laptop + wifi) trong `retrieval/filters.py`; cross-category filter key bị reject fail-closed; +6 tests (120 → 126, chạy full trên máy local). Registry laptop-only vẫn là ràng buộc dữ liệu (điểm 6, do DE khi mở spec khác). Pre-filter pushdown SQL + benchmark chờ DE đổ Gold full.
 
 ## 4. Kiến trúc hiện tại và phân công model/code
 
@@ -253,7 +254,8 @@ Embeddings dùng SQLite cache `.cache/shopping/embeddings.sqlite3`; API dùng `.
 2. **Đóng 2 mục DE còn mở trong form phê duyệt:** A2 (quản trị sentinel theo source/spec) và A6 (quy tắc nhiều dòng cùng spec) chưa được tick; các trường ops §1 (cadence, đường dẫn export, retention, người duyệt/ngày) để trống; `gold_snapshot_id` vẫn thiếu trong export. Registry v20112026 đã được approve (A1/A3/A4/A5/C1/C2), nhưng khi A2/A6 chưa chốt thì hai quy tắc đó chỉ là *quy tắc tạm* của adapter, không phải chuẩn nghiệp vụ đã hiệu lực.
 3. **Nối publish → serving:** DE cung cấp Gold full JSON export/schema version và trigger sau publish; AI sync cần staging/reconcile/atomic promote/rollback trước production.
 4. **Chất lượng tư vấn:** tạo scenario độc lập cho patch correctness, hard constraints, candidate recall, groundedness/citation, nguồn thiếu/trái chiều, clarification, latency/cost. Smoke Gold hiện phát hiện free-text answer có thể nói nhầm dữ liệu là mock và tạo claims ngoài catalog.
-5. Chọn tiếp frontend + API hoặc cải thiện evidence theo mục tiêu; xác nhận vai trò Java/BFF trước khi viết trùng backend. Chỉ thêm pgvector khi có document/chunk và benchmark chứng minh lexical/embedding hiện tại chưa đủ.
+5. **Multi-category & giải pháp:** code đã mở khóa theo allowlist `CATEGORY_FIELDS` (laptop + wifi, giai đoạn 12). Mở category mới = DE thêm mapping registry per-category + dữ liệu thật; pre-filter pushdown SQL chờ benchmark trên Gold full. 'Tư vấn giải pháp' (bundle/đa-category) chưa có code, cần scenario demo cụ thể trước khi thiết kế, không viết sẵn.
+6. Chọn tiếp frontend + API hoặc cải thiện evidence theo mục tiêu; xác nhận vai trò Java/BFF trước khi viết trùng backend. Chỉ thêm pgvector khi có document/chunk và benchmark chứng minh lexical/embedding hiện tại chưa đủ.
 
 Không diễn giải roadmap này thành quyết định đã chốt. Khi đổi kiến trúc, ghi lý do, phần tác động và cách kiểm chứng; cập nhật tài liệu theo code thực tế.
 

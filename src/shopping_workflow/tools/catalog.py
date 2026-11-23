@@ -6,7 +6,7 @@ from pathlib import Path
 from math import isfinite
 from typing import Protocol
 
-from ..retrieval.filters import matches, parse_request
+from ..retrieval.filters import matches, parse_request, supported_categories
 from ..retrieval.discovery import POLICY_VERSION, rank_candidates
 from ..evidence.search import LocalEvidenceSearch, validate_document
 
@@ -118,8 +118,10 @@ class ProductTools:
         """Return eligible products with retrieval relevance; never relax filters."""
         try:
             _limit(limit)
-            if category != 'laptop':
-                raise ValueError('This contract currently supports category laptop only')
+            if not isinstance(category, str) or category not in supported_categories():
+                supported = ', '.join(supported_categories())
+                raise ValueError(
+                    f"Unknown category '{category}'. Currently supported: {supported}.")
             _, predicates = parse_request(dict(category=category, hard_constraints={} if hard_constraints is None else hard_constraints))
             intents = _strings([] if soft_intents is None else soft_intents, 'soft_intents', 20)
         except (ValueError, TypeError, OverflowError) as error:

@@ -122,10 +122,20 @@ class RequirementsTest(unittest.TestCase):
     def test_env_load_is_literal_and_environment_wins(self):
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {'GEMINI_MODEL': 'already-set'}, clear=True):
             path = Path(folder) / '.env'
-            path.write_text('# comment\nGEMINI_API_KEY="$(do-not-execute)"\nGEMINI_MODEL=file-model\nUNRELATED=ignored\n')
+            path.write_text(
+                '# comment\n'
+                'GEMINI_API_KEY="$(do-not-execute)"\n'
+                'GEMINI_MODEL=file-model\n'
+                'GOLD_PG_DSN=postgresql://readonly:secret@db.example:5432/store\n'
+                'UNRELATED=ignored\n'
+            )
             load_env(path)
             self.assertEqual('$(do-not-execute)', os.environ['GEMINI_API_KEY'])
             self.assertEqual('already-set', os.environ['GEMINI_MODEL'])
+            self.assertEqual(
+                'postgresql://readonly:secret@db.example:5432/store',
+                os.environ['GOLD_PG_DSN'],
+            )
             self.assertNotIn('UNRELATED', os.environ)
 
     def test_bad_env_does_not_partially_change_environment(self):
@@ -139,3 +149,22 @@ class RequirementsTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class CategoryAllowlistTest(unittest.TestCase):
+    """update_requirements category enum follows retrieval.filters.CATEGORY_FIELDS."""
+
+    def test_supported_category_accepted(self):
+        state = apply_patch(empty_requirements(), {'category': 'wifi'})
+        self.assertEqual(1, state['revision'])
+        state = apply_patch(state, {'hard_constraints': {'min_speed_mbps': 100}})
+        self.assertEqual({'min_speed_mbps': 100}, state['hard_constraints'])
+
+    def test_unsupported_category_rejected(self):
+        with self.assertRaises(ValueError):
+            apply_patch(empty_requirements(), {'category': 'phone'})
+
+    def test_cross_category_constraint_rejected(self):
+        state = apply_patch(empty_requirements(), {'category': 'wifi'})
+        with self.assertRaises(ValueError):
+            apply_patch(state, {'hard_constraints': {'min_ram_gb': 8}})

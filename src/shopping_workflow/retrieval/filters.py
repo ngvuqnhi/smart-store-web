@@ -23,10 +23,17 @@ class Predicate:
     value: str | int | float | bool
 
 
+def supported_categories() -> list[str]:
+    """Category codes the filter allowlist knows (single source of truth)."""
+    return sorted(CATEGORY_FIELDS)
+
+
 def parse_request(state: Mapping[str, object]) -> tuple[str, list[Predicate]]:
     category = state.get("category")
     if not isinstance(category, str) or category not in CATEGORY_FIELDS:
-        raise ValueError("category must be laptop or wifi")
+        supported = ", ".join(sorted(CATEGORY_FIELDS))
+        raise ValueError(
+            f"Unknown category '{category}'. Currently supported: {supported}.")
     constraints = state.get("hard_constraints", {})
     if not isinstance(constraints, Mapping):
         raise ValueError("hard_constraints must be an object")

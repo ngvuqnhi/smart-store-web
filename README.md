@@ -4,6 +4,9 @@ AI tư vấn sản phẩm CNTT theo hướng một agent sử dụng tools, retr
 Agent LangGraph gọi Gemini qua REST; CLI/API mặc định dùng fixtures, có thể chọn PostgreSQL
 Gold serving store bằng `--repository gold`. Gold path đã smoke-test end-to-end trên sample
 100 laptop và PostgreSQL local; đây chưa phải tích hợp trực tiếp Lakehouse/production.
+Category do allowlist `retrieval/filters.py` (hiện `laptop` + `wifi`) quyết định; mở
+category mới = thêm field-set vào allowlist + registry spec + dữ liệu, agent/tools không
+hardcode laptop.
 Gemini đã chạy thử với fixtures và Gold sample; tests tự động không gọi Gemini.
 
 Gold integration hiện dùng file sample JSON + PostgreSQL local làm serving read-model.
@@ -83,8 +86,9 @@ và `--input` như trên. Các tài liệu/ảnh mô tả kiến trúc cũ đã 
 ## Chạy agent hội thoại
 
 Gemini dùng REST, không cần SDK Gemini. Agent cần LangGraph theo `pyproject.toml`.
-Copy `.env.example` thành `.env`, điền `GEMINI_API_KEY` và `GEMINI_MODEL`. CLI tự
-đọc `.env` trong thư mục làm việc; biến môi trường đã export có ưu tiên cao hơn.
+Copy `.env.example` thành `.env`, điền `GEMINI_API_KEY` và `GEMINI_MODEL`; nếu
+dùng Gold, thêm `GOLD_PG_DSN` với DSN PostgreSQL hợp lệ. CLI tự đọc `.env` trong
+thư mục làm việc; biến môi trường đã export có ưu tiên cao hơn.
 Không commit key trong `.env.example`. Chọn model hỗ trợ function calling.
 Các thư viện không tự đọc file cấu hình; khi dùng Python API, gọi `load_env()`
 hoặc truyền key/model qua môi trường.

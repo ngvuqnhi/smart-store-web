@@ -1,21 +1,34 @@
 """JSON Schema declarations for future model tool binding; runtime validates too."""
+from ..retrieval.filters import NUMERIC_FIELDS, supported_categories
+
 _STRING_LIST = {'type': 'array', 'items': {'type': 'string', 'minLength': 1, 'maxLength': 2000}, 'maxItems': 20}
+# Union of every per-category filter field; the model may propose any, but the
+# backend only accepts fields inside the requested category's allowlist
+# (fail-closed, mirrors retrieval.filters.parse_request).
+_CONSTRAINT_FIELDS = sorted(NUMERIC_FIELDS | {'brand', 'mesh_support'})
 _CONSTRAINTS = {}
-for field in ('price_vnd', 'ram_gb', 'storage_gb', 'weight_kg', 'battery_wh', 'display_size_inch'):
-    for prefix in ('', 'min_', 'max_', 'equals_'):
-        _CONSTRAINTS[prefix + field] = ({'type': 'integer', 'minimum': 1} if field == 'price_vnd'
-                                        else {'type': 'number', 'minimum': 0})
-for field in ('brand', 'equals_brand'):
-    _CONSTRAINTS[field] = {'type': 'string', 'minLength': 1}
+for _f in _CONSTRAINT_FIELDS:
+    _schema = ({'type': 'integer', 'minimum': 1} if _f == 'price_vnd'
+               else {'type': 'boolean'} if _f == 'mesh_support'
+               else {'type': 'string', 'minLength': 1} if _f == 'brand'
+               else {'type': 'number', 'minimum': 0})
+    for _p in ('', 'min_', 'max_', 'equals_'):
+        _key = _p + _f
+        if _key not in _CONSTRAINTS:
+            _CONSTRAINTS[_key] = _schema
 
 TOOL_SCHEMAS = [
     {
         'name': 'discover_products',
-        'description': 'Find eligible laptops. Soft intents affect textual relevance, not mandatory filtering. Results are not final recommendations.',
+        'description': ('Find eligible products in the requested category. The backend '
+                        'rejects constraint keys the category does not support. Soft intents '
+                        'affect textual relevance, not mandatory filtering. Results are not '
+                        'final recommendations.'),
         'parameters': {
             'type': 'object', 'additionalProperties': False, 'required': ['category'],
             'properties': {
-                'category': {'type': 'string', 'enum': ['laptop']},
+                'category': {'type': 'string', 'enum': supported_categories(),
+                             'description': 'Product category code; only codes in this enum are supported'},
                 'hard_constraints': {'type': 'object', 'additionalProperties': False, 'properties': _CONSTRAINTS},
                 'soft_intents': _STRING_LIST,
                 'limit': {'type': 'integer', 'minimum': 1, 'maximum': 20, 'default': 10},

@@ -81,18 +81,42 @@ class GoldSpecParser:
         self.numeric: set[str] = set(reg.get('numeric_attributes', []))
 
     # -- public API ---------------------------------------------------------
-    def parse_product(self, source: str, spec_rows: list[dict]) -> dict:
+    def parse_product(self, source: str, spec_rows: list[dict],
+                      category: str | None = None) -> dict:
         """Return {'attributes': {..}, 'records': [..]} for one product.
 
         `attributes` holds only OK values (int for whole numbers, float for
         fractional, str for text). `records` holds one entry per attribute the
         registry produced, including missing/ambiguous, for the PG table.
+
+        Category scoping: a mapping entry may declare `categories: [...]`;
+        it only applies when the product's `category` is listed. Entries
+        without the key apply to every category (v1 legacy behavior).
+        Scoping exists because one (source, spec_name) can mean different
+        attributes per category (e.g. phucanh 'Độ phân giải' = monitor
+        resolution vs printer DPI vs GPU max resolution).
         """
         mapped = []
         for row in spec_rows:
             entry = self.mappings.get(source, {}).get(row.get('spec_name'))
             if not entry:
                 continue  # unmapped name -> no signal (fail-closed)
+            # by_category: same (source, spec_name) means different attributes
+            # per category, kept under one registry key. Sub-entry wins when
+            # the category is listed; otherwise fall through to the base entry.
+            by_cat = entry.get('by_category')
+            if by_cat is not None:
+                # a purely per-category entry has no base rule: it applies
+                # ONLY to the listed categories; no fall-through (the base
+                # dict carries no rule and must not be parsed).
+                sub = by_cat.get(category) if category else None
+                if sub is None:
+                    continue
+                entry = sub
+            else:
+                scopes = entry.get('categories')
+                if scopes is not None and (category is None or category not in scopes):
+                    continue  # entry not intended for this category
             parsed = self._parse_value(entry, row)
             mapped.append({
                 'attribute': entry['attribute'],
@@ -149,7 +173,8 @@ class GoldSpecParser:
         if rule == 'text':
             return raw_text
         if rule in ('first_gb', 'first_gb_tb', 'first_num', 'first_ghz', 'first_wh',
-                    'first_inch', 'first_hour'):
+                    'first_inch', 'first_hour', 'first_hz', 'first_ms', 'first_nits',
+                    'first_dpi', 'first_w', 'first_mbs', 'first_pages'):
             return self._num_rule(rule, raw_text)
         if rule == 'weight_kg':
             return self._weight_kg(raw_text)
@@ -192,6 +217,39 @@ class GoldSpecParser:
         if rule == 'first_hour':
             m = re.search(r'(\d+)\s*(?:giờ|gio|hour)\b', t, re.I)
             return _coerce(int(m.group(1))) if m else None
+        if rule == 'first_hz':
+            # '120Hz' / '100HZ' / '240Hz'. Range values ('48 – 240Hz',
+            # '50-75Hz', '60Hz-20KHz') are left unparseable on purpose:
+            # picking the min or the max would invent a false spec.
+            if re.search(r'\d\s*(?:–|—|~|đến|to|-)\s*\d', t, re.I):
+                return None
+            m = re.search(_NUM + r'\s*Hz\b', t, re.I)
+            return _coerce(_vn_decimal(m.group(1))) if m else None
+        if rule == 'first_ms':
+            # '1ms', '0,5ms' (VN comma decimal), '1ms (MPRT)'
+            m = re.search(_NUM + r'\s*ms\b', t, re.I)
+            return _coerce(_vn_decimal(m.group(1))) if m else None
+        if rule == 'first_nits':
+            # '250cd/m2' (no space), '300 nits', '250 nit'
+            m = re.search(_NUM + r'\s*(?:cd/m2|nits?)\b', t, re.I)
+            return _coerce(_vn_decimal(m.group(1))) if m else None
+        if rule == 'first_dpi':
+            # '4000 DPI', '203 Dpi', '600 x 600 dpi' -> first figure
+            m = re.search(_NUM + r'\s*DPI\b', t, re.I)
+            return _coerce(_vn_decimal(m.group(1))) if m else None
+        if rule == 'first_w':
+            # '65W'/'500W' power; '\b' stops before 'Wh' so battery is untouched
+            m = re.search(_NUM + r'\s*W\b', t, re.I)
+            return _coerce(_vn_decimal(m.group(1))) if m else None
+        if rule == 'first_mbs':
+            # '560MB/s', '6300MB/s'
+            m = re.search(_NUM + r'\s*MB/s\b', t, re.I)
+            return _coerce(_vn_decimal(m.group(1))) if m else None
+        if rule == 'first_pages':
+            # 'Tốc độ in 34 trang/phút' -> 34; '250 mm/giây' has no 'trang'
+            # so it stays None (mm/s and pages/min must not be conflated)
+            m = re.search(_NUM + r'\s*trang', t, re.I)
+            return _coerce(_vn_decimal(m.group(1))) if m else None
         return None
 
     def _weight_kg(self, text: str) -> float | None:
@@ -200,7 +258,12 @@ class GoldSpecParser:
         if m:
             return _coerce(_vn_decimal(m.group(1)))
         m = re.search(_NUM + r'\s*(?:kg|kgs)\b', t, re.I)
-        return _coerce(_vn_decimal(m.group(1))) if m else None
+        if m:
+            return _coerce(_vn_decimal(m.group(1)))
+        m = re.search(r'(\d+(?:[.,]\d+)?)\s*(?:±\s*\d+(?:[.,]\d+)?\s*)?(?:grams?|g)\b', t, re.I)
+        if m:  # grams: '60 gram', '55±3g' -> kg
+            return _coerce(_vn_decimal(m.group(1)) / 1000.0)
+        return None
 
 
 def _coerce(value):

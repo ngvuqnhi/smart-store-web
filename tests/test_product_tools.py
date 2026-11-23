@@ -102,3 +102,41 @@ class ProductToolsTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class MultiCategoryFiltersTest(unittest.TestCase):
+    """Draft-v2 filter allowlist: new-category fields accepted, fail-closed otherwise."""
+
+    def setUp(self):
+        self.tools = ProductTools(FixtureCatalogRepository())
+
+    def test_monitor_fields_accepted(self):
+        r = self.tools.discover_products('computer_monitors',
+                                         {'min_refresh_hz': 144, 'equals_display_panel': 'IPS'})
+        self.assertEqual('empty', r['status'])  # fixture has no monitor products, but valid
+        r = self.tools.discover_products('computer_monitors', {'min_refresh_hz': -1})
+        self.assertEqual('invalid_input', r['status'])
+
+    def test_new_category_numeric_and_text_fields(self):
+        r = self.tools.discover_products('office_equipment',
+                                         {'equals_printer_type': 'Máy in laser đen trắng',
+                                          'min_print_pages_min': 20, 'max_noise_db': 60})
+        self.assertEqual('empty', r['status'])
+        r = self.tools.discover_products('gaming_devices',
+                                         {'equals_connection_type': 'Không dây', 'min_mouse_dpi': 1600})
+        self.assertEqual('empty', r['status'])
+        r = self.tools.discover_products('computer_components',
+                                         {'min_ssd_read_mbs': 5000, 'equals_case_form_factor': 'Mid Tower'})
+        self.assertEqual('empty', r['status'])
+
+    def test_new_category_rejects_laptop_fields(self):
+        for cat, field in [('computer_monitors', 'min_ram_gb'),
+                           ('office_equipment', 'min_battery_wh'),
+                           ('gaming_devices', 'min_wifi_generation')]:
+            r = self.tools.discover_products(cat, {field: 1})
+            self.assertEqual('invalid_input', r['status'], cat)
+            self.assertIn('Unsupported filter', r['metadata']['message'])
+
+    def test_new_category_text_field_rejects_range(self):
+        r = self.tools.discover_products('computer_monitors', {'min_display_panel': 'IPS'})
+        self.assertEqual('invalid_input', r['status'])  # text fields are equality-only

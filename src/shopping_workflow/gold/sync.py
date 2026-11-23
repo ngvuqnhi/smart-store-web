@@ -149,6 +149,7 @@ def build_load(sample: dict, registry_path: str | Path | None = None) -> dict:
     # a product normally belongs to one retailer, but per-source parsing keeps
     # each name space correct if a dataset ever mixes them)
     product_source = {p['product_key']: p['source'] for p in products}
+    product_category = {p['product_key']: p['category_code'] for p in products}
     spec_by_product: dict = {}
     for r in ds['fact_product_specification']:
         spec_by_product.setdefault(r['product_key'], []).append(r)
@@ -163,7 +164,7 @@ def build_load(sample: dict, registry_path: str | Path | None = None) -> dict:
         for r in rows:
             by_source.setdefault(r.get('source') or product_source.get(pk), []).append(r)
         for source, srows in by_source.items():
-            out = parser.parse_product(source, srows)
+            out = parser.parse_product(source, srows, category=product_category.get(pk))
         for rec in out['records']:
             status = rec['value_status']
             parse_report[status] = parse_report.get(status, 0) + 1
@@ -305,12 +306,13 @@ def write_to_pg(conn, load: dict, apply_schema: bool = True) -> dict:
             'parse_report': load['parse_report']}
 
 
-def run(dsn: str, sample_path: str | Path, print_report: bool = True) -> dict:
+def run(dsn: str, sample_path: str | Path, print_report: bool = True,
+        registry_path: str | Path | None = None) -> dict:
     """CLI entry: connect, load sample, build, write. Requires psycopg."""
     import psycopg
     conn = psycopg.connect(dsn, autocommit=False)
     try:
-        load = build_load(load_sample(sample_path))
+        load = build_load(load_sample(sample_path), registry_path=registry_path)
         result = write_to_pg(conn, load, apply_schema=True)
     finally:
         conn.close()
@@ -330,10 +332,16 @@ def main():
     parser.add_argument('sample', help='Path to a gold_ai_recommendation_sample JSON export')
     parser.add_argument('--dsn', default=os.environ.get('GOLD_PG_DSN'),
                         help='PostgreSQL DSN (default: $GOLD_PG_DSN)')
+    parser.add_argument('--registry', default=None,
+                        help='Registry JSON to use for spec parsing (default: the registry '
+                             'shipped with the job, i.e. the DE-approved version)')
     args = parser.parse_args()
     if not args.dsn:
         parser.error('No DSN: pass --dsn or set GOLD_PG_DSN')
-    run(args.dsn, args.sample)
+    if args.registry:
+        run(args.dsn, args.sample, registry_path=args.registry)
+    else:
+        run(args.dsn, args.sample)
 
 
 if __name__ == '__main__':

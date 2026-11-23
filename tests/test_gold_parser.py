@@ -133,5 +133,76 @@ class ParserTest(unittest.TestCase):
         self.assertEqual(attrs, {'battery_hours': 24})
 
 
+class DraftRegistryV2Test(unittest.TestCase):
+    """Rules added for the 5 new categories (registry_v2_draft.json)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import pathlib
+        cls.parser = GoldSpecParser(
+            pathlib.Path(__file__).resolve().parents[1] / 'src/shopping_workflow/gold/registry_v2_draft.json')
+
+    def attributes(self, source, *rows, category=None):
+        return self.parser.parse_product(source, list(rows), category=category)['attributes']
+
+    def test_first_hz_accepts_case_and_rejects_ranges(self):
+        self.assertEqual(self.attributes('phucanh', row('phucanh', 'Tần số quét', '240Hz'),
+                         category='computer_monitors')['refresh_hz'], 240)
+        self.assertEqual(self.attributes('phucanh', row('phucanh', 'Tần số quét', '100HZ'),
+                         category='computer_monitors')['refresh_hz'], 100)
+        self.assertEqual(self.attributes('phucanh', row('phucanh', 'Tần số quét', '48 – 240Hz'),
+                         category='computer_monitors'), {})  # range -> no invented min/max
+
+    def test_first_ms_vietnamese_comma_decimal(self):
+        self.assertEqual(self.attributes('phucanh', row('phucanh', 'Thời gian đáp ứng', '0,5ms'),
+                         category='computer_monitors')['response_ms'], 0.5)
+
+    def test_first_nits_no_space_unit(self):
+        self.assertEqual(self.attributes('phucanh', row('phucanh', 'Độ sáng', '250cd/m2'),
+                         category='computer_monitors')['brightness_nits'], 250)
+        self.assertEqual(self.attributes('phucanh', row('phucanh', 'Độ sáng', '300 nits'),
+                         category='computer_monitors')['brightness_nits'], 300)
+
+    def test_printer_dpi_vs_monitor_resolution_scoped_by_category(self):
+        # same (source, spec_name) 'Độ phân giải', different attribute per category
+        office = self.attributes('phucanh', row('phucanh', 'Độ phân giải', '600 x 600 dpi'),
+                                 category='office_equipment')
+        monitor = self.attributes('phucanh', row('phucanh', 'Độ phân giải', 'Full HD (1920x1080)'),
+                                 category='computer_monitors')
+        self.assertEqual(office.get('printer_dpi'), 600)
+        self.assertEqual(monitor.get('display_resolution'), 'Full HD (1920x1080)')
+        # a name whose draft mapping is scoped away for this category -> no signal
+        self.assertEqual(
+            self.attributes('phucanh', row('phucanh', 'Độ phân giải', '600 dpi'),
+                           category='gaming_devices'),
+            {})
+
+    def test_gaming_dpi_and_weight_grams(self):
+        self.assertEqual(self.attributes('phucanh', row('phucanh', 'Độ phân giải tối đa', '4000 DPI'),
+                         category='gaming_devices')['mouse_dpi'], 4000)
+        self.assertEqual(self.attributes('phucanh', row('phucanh', 'Trọng lượng', '60 gram'),
+                         category='gaming_devices')['weight_kg'], 0.06)
+
+    def test_office_pages_per_minute_not_mm_per_second(self):
+        self.assertEqual(self.attributes('phucanh', row('phucanh', 'Tốc độ in', 'Tốc độ in 34 trang/phút'),
+                         category='office_equipment')['print_pages_min'], 34)
+        self.assertEqual(self.attributes('phucanh', row('phucanh', 'Tốc độ in', '250 mm/giây'),
+                         category='office_equipment'), {})
+
+    def test_component_ssd_mbs_and_tdp_w(self):
+        self.assertEqual(self.attributes('phucanh', row('phucanh', 'Tốc độ đọc (SSD)', '6300MB/s'),
+                         category='computer_components')['ssd_read_mbs'], 6300)
+        self.assertEqual(self.attributes('phucanh', row('phucanh', 'TDP', '350W'),
+                         category='computer_components')['cpu_tdp_w'], 350)
+        # battery '45Wh' must NOT be parsed as watts
+        self.assertEqual(self.attributes('phucanh', row('phucanh', 'Thông số pin', '45Wh'),
+                         category='laptop').get('cpu_tdp_w'), None)
+
+    def test_key_layout_is_display_text_not_number(self):
+        # Layout kept as display-only text (first_key rule intentionally dropped)
+        self.assertEqual(self.attributes('phucanh', row('phucanh', 'Layout', '87 phím'),
+                         category='gaming_devices')['key_layout'], '87 phím')
+
+
 if __name__ == '__main__':
     unittest.main()

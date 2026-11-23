@@ -1,0 +1,816 @@
+{
+  "registry_version": "20112026-v2draft-pending-de",
+  "status": "DRAFT - CHUA DUOC DE DUYET. Chi dung khi preview; production van dung registry.json v20112026 (da duyet).",
+  "based_on": "20112026",
+  "evidence_source": "dump ai_recommendation_v2.json (600 sp x 6 danh muc, DE cung cap 23/11); bang chung tu docs/SPEC_REGISTRY_DRAFT_V2.md",
+  "notes": [
+    "Entry v1 gi nguyen (khong khoa categories => ap dung moi danh muc, bao gom laptop - hanh vi laptop KHONG DOI).",
+    "Mapping moi mang khoa 'categories' hoac 'by_category'; ten trung nghia (Do phan giai) dung by_category.",
+    "Rule moi (first_hz/first_ms/first_nits/first_dpi/first_w/first_mbs/first_pages; weight grams) co bang chung tu dump; gia tri loai -> None (fail-closed).",
+    "first_hz bo gia tri khoang ('48-240Hz') vi chon min/max se bida.",
+    "Sentinel MOI (Chọn them, Khong ho tro, Option, NoOS, None Operating System, Chua cap nhat) CHUA duoc ap dung - DE quyet dinh tu A2v2. Ap dung toan bo source se anh huong laptop 10 dòng ram_slots; khi DE duyet, cau hinh theo categories (parser se ho tro 'sentinel_categories' neu can)."
+  ],
+  "sentinels": {
+    "phucanh": [
+      "Đang cập nhật",
+      "Hãng không công bố"
+    ],
+    "cellphones": [
+      "-",
+      "no_selection"
+    ],
+    "hoanghamobile": [
+      "Đang cập nhật",
+      "Chưa cập nhật"
+    ],
+    "thuancomputer": [
+      "Đang cập nhật",
+      "Chưa cập nhật"
+    ]
+  },
+  "numeric_attributes": [
+    "ram_gb",
+    "max_ram_gb",
+    "storage_gb",
+    "weight_kg",
+    "display_size_inch",
+    "cpu_cores",
+    "cpu_threads",
+    "ram_bus_mhz",
+    "cpu_base_ghz",
+    "battery_wh",
+    "battery_hours",
+    "refresh_hz",
+    "response_ms",
+    "brightness_nits",
+    "print_pages_min",
+    "noise_db",
+    "printer_dpi",
+    "mouse_dpi",
+    "polling_rate_hz",
+    "ssd_read_mbs",
+    "ssd_write_mbs",
+    "cpu_turbo_ghz",
+    "cpu_cache_mb",
+    "process_node_nm",
+    "power_requirement_w",
+    "cpu_tdp_w"
+  ],
+  "mappings": {
+    "phucanh": {
+      "Dung lượng RAM": {
+        "attribute": "ram_gb",
+        "rule": "first_gb"
+      },
+      "Bộ nhớ RAM": {
+        "attribute": "ram_gb",
+        "rule": "first_gb",
+        "note": "2 ten cung ve ram_gb: gia tri khac nhau -> ambiguous (khong nua duoc)"
+      },
+      "Hỗ trợ RAM tối đa": {
+        "attribute": "max_ram_gb",
+        "rule": "first_gb"
+      },
+      "Tốc độ Bus RAM": {
+        "attribute": "ram_bus_mhz",
+        "rule": "first_num"
+      },
+      "Loại RAM": {
+        "attribute": "ram_type",
+        "rule": "text"
+      },
+      "Khe cắm RAM": {
+        "attribute": "ram_slots",
+        "rule": "text"
+      },
+      "Bộ VXL": {
+        "attribute": "cpu_model",
+        "rule": "text",
+        "note": "Model+clock (vd 'Ultra 7 255H 2.0GHz'); khac 'Dong CPU' (dòng) va 'Ma CPU' (ma)"
+      },
+      "Mã CPU": {
+        "attribute": "cpu_code",
+        "rule": "text"
+      },
+      "Dòng CPU": {
+        "attribute": "cpu_family",
+        "rule": "text",
+        "note": "Doa CPU 'Ultra 5' / 'Core i7'; khong trung khoa voi cpu_model/cpu_code nua"
+      },
+      "Tốc độ CPU": {
+        "attribute": "cpu_base_ghz",
+        "rule": "first_ghz"
+      },
+      "Số lõi CPU": {
+        "attribute": "cpu_cores",
+        "rule": "cores"
+      },
+      "Số luồng": {
+        "attribute": "cpu_threads",
+        "rule": "threads"
+      },
+      "Card đồ họa": {
+        "attribute": "gpu_model",
+        "rule": "text"
+      },
+      "Card tích hợp": {
+        "attribute": "gpu_class",
+        "rule": "text"
+      },
+      "Card màn hình": {
+        "attribute": "gpu_vendor",
+        "rule": "text"
+      },
+      "Dung lượng ổ cứng": {
+        "attribute": "storage_gb",
+        "rule": "first_gb_tb"
+      },
+      "Loại ổ cứng": {
+        "attribute": "storage_type",
+        "rule": "text"
+      },
+      "Chuẩn giao tiếp ổ cứng": {
+        "attribute": "storage_interface",
+        "rule": "text"
+      },
+      "Kích thước màn hình": {
+        "attribute": "display_size_inch",
+        "rule": "first_inch",
+        "note": "'Kich thuoc' (ten tren) la KICH THUOC TONG THE, khong phai man hinh - khong map"
+      },
+      "Thông số pin": {
+        "attribute": "battery_wh",
+        "rule": "first_wh"
+      },
+      "Trọng lượng": {
+        "attribute": "weight_kg",
+        "rule": "weight_kg"
+      },
+      "Bảo hành": {
+        "attribute": "warranty_text",
+        "rule": "text"
+      },
+      "Màn hình cảm ứng": {
+        "attribute": "touch",
+        "rule": "text"
+      },
+      "Công nghệ màn hình": {
+        "attribute": "display_panel",
+        "rule": "text"
+      },
+      "Tấm nền": {
+        "attribute": "display_panel",
+        "rule": "text",
+        "categories": [
+          "computer_monitors"
+        ]
+      },
+      "Tần số quét": {
+        "attribute": "refresh_hz",
+        "rule": "first_hz",
+        "categories": [
+          "computer_monitors"
+        ]
+      },
+      "Thời gian đáp ứng": {
+        "attribute": "response_ms",
+        "rule": "first_ms",
+        "categories": [
+          "computer_monitors"
+        ]
+      },
+      "Độ sáng": {
+        "attribute": "brightness_nits",
+        "rule": "first_nits",
+        "categories": [
+          "computer_monitors"
+        ],
+        "note": "'250cd/m2' (khong khoang) va '300 nits' deu parse duoc"
+      },
+      "Nhu cầu": {
+        "attribute": "display_use_case",
+        "rule": "text",
+        "categories": [
+          "computer_monitors"
+        ]
+      },
+      "Tỷ lệ khung hình": {
+        "attribute": "aspect_ratio",
+        "rule": "text",
+        "categories": [
+          "computer_monitors"
+        ]
+      },
+      "Loa tích hợp": {
+        "attribute": "has_speakers",
+        "rule": "text",
+        "categories": [
+          "computer_monitors"
+        ]
+      },
+      "Hỗ trợ HDR": {
+        "attribute": "hdr_support",
+        "rule": "text",
+        "categories": [
+          "computer_monitors"
+        ]
+      },
+      "Độ phân giải": {
+        "by_category": {
+          "computer_monitors": {
+            "attribute": "display_resolution",
+            "rule": "text",
+            "note": "'Full HD (1920x1080)'/'2K (2560x1440)' - filter theo dung chuoi"
+          },
+          "office_equipment": {
+            "attribute": "printer_dpi",
+            "rule": "first_dpi",
+            "note": "'203 Dpi'->203, '600 x 600 dpi'->600 (chu in, khong phai man hinh)"
+          }
+        },
+        "note": "Trung ten 2 nghia - phan boi by_category; danh muc khac -> khong co signal"
+      },
+      "Loại máy in": {
+        "attribute": "printer_type",
+        "rule": "text",
+        "categories": [
+          "office_equipment"
+        ]
+      },
+      "Khổ giấy": {
+        "attribute": "paper_size",
+        "rule": "text",
+        "categories": [
+          "office_equipment"
+        ]
+      },
+      "Chức năng": {
+        "attribute": "functions",
+        "rule": "text",
+        "categories": [
+          "office_equipment"
+        ]
+      },
+      "In đảo mặt": {
+        "attribute": "duplex",
+        "rule": "text",
+        "categories": [
+          "office_equipment"
+        ]
+      },
+      "Độ ồn": {
+        "attribute": "noise_db",
+        "rule": "first_num",
+        "categories": [
+          "office_equipment"
+        ]
+      },
+      "Khay nạp bản gốc tự động (ADF)": {
+        "attribute": "has_adf",
+        "rule": "text",
+        "categories": [
+          "office_equipment"
+        ]
+      },
+      "Dùng mực": {
+        "attribute": "ink_cartridge",
+        "rule": "text",
+        "categories": [
+          "office_equipment"
+        ]
+      },
+      "Tốc độ in": {
+        "attribute": "print_pages_min",
+        "rule": "first_pages",
+        "categories": [
+          "office_equipment"
+        ],
+        "note": "'Toc do in 34 trang/phut'->34; '250 mm/giay' (cat nhiet) -> None"
+      },
+      "Chuẩn kết nối": {
+        "attribute": "connectivity_detail",
+        "rule": "text",
+        "categories": [
+          "gaming_devices"
+        ]
+      },
+      "Kết nối": {
+        "attribute": "connection_type",
+        "rule": "text",
+        "categories": [
+          "gaming_devices"
+        ]
+      },
+      "Loại Pin": {
+        "attribute": "battery_type",
+        "rule": "text",
+        "categories": [
+          "gaming_devices"
+        ]
+      },
+      "Chất liệu": {
+        "attribute": "material",
+        "rule": "text",
+        "categories": [
+          "gaming_devices"
+        ]
+      },
+      "Switch": {
+        "attribute": "switch_type",
+        "rule": "text",
+        "categories": [
+          "gaming_devices"
+        ]
+      },
+      "KEYCAP": {
+        "attribute": "keycap_material",
+        "rule": "text",
+        "categories": [
+          "gaming_devices"
+        ]
+      },
+      "Layout": {
+        "attribute": "key_layout",
+        "rule": "text",
+        "categories": [
+          "gaming_devices"
+        ]
+      },
+      "Đèn Led": {
+        "attribute": "has_led",
+        "rule": "text",
+        "categories": [
+          "gaming_devices",
+          "computer_components"
+        ]
+      },
+      "Độ phân giải tối đa": {
+        "attribute": "mouse_dpi",
+        "rule": "first_dpi",
+        "categories": [
+          "gaming_devices"
+        ]
+      },
+      "Nhân CPU": {
+        "attribute": "cpu_cores",
+        "rule": "cores",
+        "categories": [
+          "computer_components"
+        ]
+      },
+      "Luồng CPU": {
+        "attribute": "cpu_threads",
+        "rule": "threads",
+        "categories": [
+          "computer_components"
+        ]
+      },
+      "Model CPU": {
+        "attribute": "cpu_model",
+        "rule": "text",
+        "categories": [
+          "computer_components"
+        ]
+      },
+      "Tốc độ": {
+        "attribute": "cpu_base_ghz",
+        "rule": "first_ghz",
+        "categories": [
+          "computer_components"
+        ]
+      },
+      "Tốc độ Turbo tối đa": {
+        "attribute": "cpu_turbo_ghz",
+        "rule": "first_ghz",
+        "categories": [
+          "computer_components"
+        ]
+      },
+      "VXL đồ họa": {
+        "attribute": "gpu_model",
+        "rule": "text",
+        "categories": [
+          "computer_components"
+        ]
+      },
+      "Socket": {
+        "attribute": "cpu_socket",
+        "rule": "text",
+        "categories": [
+          "computer_components"
+        ]
+      },
+      "Loại case": {
+        "attribute": "case_form_factor",
+        "rule": "text",
+        "categories": [
+          "computer_components"
+        ]
+      },
+      "Hỗ trợ Mainboard": {
+        "attribute": "motherboard_support",
+        "rule": "text",
+        "categories": [
+          "computer_components"
+        ]
+      },
+      "TDP": {
+        "attribute": "cpu_tdp_w",
+        "rule": "first_w",
+        "categories": [
+          "computer_components"
+        ]
+      },
+      "Dây chuyền công nghệ": {
+        "attribute": "process_node_nm",
+        "rule": "first_num",
+        "categories": [
+          "computer_components"
+        ]
+      },
+      "Công suất nguồn yêu cầu": {
+        "attribute": "power_requirement_w",
+        "rule": "first_w",
+        "categories": [
+          "computer_components"
+        ]
+      },
+      "Kiểu bộ nhớ": {
+        "attribute": "gpu_memory_type",
+        "rule": "text",
+        "categories": [
+          "computer_components"
+        ]
+      },
+      "Giao diện bộ nhớ": {
+        "attribute": "gpu_memory_bus",
+        "rule": "text",
+        "categories": [
+          "computer_components"
+        ]
+      },
+      "Bộ nhớ Cache": {
+        "attribute": "cpu_cache_mb",
+        "rule": "first_num",
+        "categories": [
+          "computer_components"
+        ]
+      },
+      "Kiểu đóng gói": {
+        "attribute": "packaging",
+        "rule": "text",
+        "categories": [
+          "computer_components"
+        ]
+      },
+      "Tốc độ đọc (SSD)": {
+        "attribute": "ssd_read_mbs",
+        "rule": "first_mbs",
+        "categories": [
+          "computer_components"
+        ]
+      },
+      "Tốc độ ghi (SSD)": {
+        "attribute": "ssd_write_mbs",
+        "rule": "first_mbs",
+        "categories": [
+          "computer_components"
+        ]
+      },
+      "Chuẩn giao tiếp": {
+        "attribute": "storage_interface",
+        "rule": "text",
+        "categories": [
+          "computer_components"
+        ]
+      },
+      "Dung lượng": {
+        "attribute": "storage_gb",
+        "rule": "first_gb_tb",
+        "categories": [
+          "computer_components"
+        ]
+      },
+      "Chip đồ họa": {
+        "attribute": "gpu_model",
+        "rule": "text",
+        "categories": [
+          "computer_components"
+        ],
+        "note": "2 ten -> 1 attribute (VXL do hoa + Chip do hoa); dong co ca 2 gia tri khac -> AMBIGUOUS (rule A6)"
+      },
+      "Hệ điều hành": {
+        "attribute": "os",
+        "rule": "text",
+        "categories": [
+          "desktop_computers"
+        ]
+      },
+      "Tần số turbo tối đa": {
+        "attribute": "cpu_turbo_ghz",
+        "rule": "first_ghz",
+        "categories": [
+          "desktop_computers"
+        ]
+      },
+      "Màn hình": {
+        "attribute": "display_size_inch",
+        "rule": "first_inch",
+        "categories": [
+          "desktop_computers"
+        ]
+      }
+    },
+    "cellphones": {
+      "laptop_ram": {
+        "attribute": "ram_gb",
+        "rule": "first_gb"
+      },
+      "Hỗ trợ RAM tối đa": {
+        "attribute": "max_ram_gb",
+        "rule": "first_gb"
+      },
+      "Tốc độ Bus RAM": {
+        "attribute": "ram_bus_mhz",
+        "rule": "first_num"
+      },
+      "laptop_loai_ram": {
+        "attribute": "ram_type",
+        "rule": "text"
+      },
+      "laptop_so_khe_ram": {
+        "attribute": "ram_slots",
+        "rule": "text"
+      },
+      "laptop_cpu": {
+        "attribute": "cpu_family",
+        "rule": "text"
+      },
+      "cpu": {
+        "attribute": "cpu_details",
+        "rule": "text"
+      },
+      "macbook_dong_cpu": {
+        "attribute": "cpu_model",
+        "rule": "text"
+      },
+      "macbook_so_nhan_cpu": {
+        "attribute": "cpu_cores",
+        "rule": "cores"
+      },
+      "macbook_gpu": {
+        "attribute": "gpu_model",
+        "rule": "text"
+      },
+      "macbook_thoi_luong_pin": {
+        "attribute": "battery_hours",
+        "rule": "hours"
+      },
+      "macbook_man_hinh": {
+        "attribute": "display_panel",
+        "rule": "text"
+      },
+      "vga": {
+        "attribute": "gpu_model",
+        "rule": "text"
+      },
+      "laptop_filter_gpu": {
+        "attribute": "gpu_filter",
+        "rule": "text"
+      },
+      "hdd_sdd": {
+        "attribute": "storage_gb",
+        "rule": "first_gb_tb",
+        "note": "Ten nguon bi typo (hdd_sdd) - map dung ten typo"
+      },
+      "display_size": {
+        "attribute": "display_size_inch",
+        "rule": "first_inch"
+      },
+      "display_type": {
+        "attribute": "display_panel",
+        "rule": "text",
+        "note": "Co dong dinh HTML (nits/Do phu mau) -> strip truoc khi luu"
+      },
+      "battery": {
+        "attribute": "battery_wh",
+        "rule": "first_wh"
+      },
+      "product_weight": {
+        "attribute": "weight_kg",
+        "rule": "weight_kg"
+      },
+      "warranty_information": {
+        "attribute": "warranty_text",
+        "rule": "text"
+      },
+      "o_cung_laptop": {
+        "attribute": "storage_gb",
+        "rule": "first_gb_tb",
+        "categories": [
+          "desktop_computers"
+        ]
+      },
+      "laptop_tan_so_quet": {
+        "attribute": "refresh_hz",
+        "rule": "first_hz",
+        "categories": [
+          "desktop_computers"
+        ]
+      },
+      "bluetooth": {
+        "attribute": "bluetooth_version",
+        "rule": "text",
+        "categories": [
+          "desktop_computers"
+        ]
+      },
+      "wlan": {
+        "attribute": "wifi_type",
+        "rule": "text",
+        "categories": [
+          "desktop_computers"
+        ]
+      },
+      "nhu_cau_su_dung": {
+        "attribute": "use_case",
+        "rule": "text",
+        "categories": [
+          "desktop_computers"
+        ]
+      }
+    },
+    "hoanghamobile": {
+      "Thời gian phản hồi": {
+        "attribute": "response_ms",
+        "rule": "first_ms",
+        "categories": [
+          "computer_monitors"
+        ]
+      },
+      "Độ phân giải": {
+        "attribute": "display_resolution",
+        "rule": "text",
+        "categories": [
+          "computer_monitors"
+        ]
+      },
+      "Tấm nền": {
+        "attribute": "display_panel",
+        "rule": "text",
+        "categories": [
+          "computer_monitors"
+        ]
+      },
+      "Tần số quét": {
+        "attribute": "refresh_hz",
+        "rule": "first_hz",
+        "categories": [
+          "computer_monitors"
+        ]
+      },
+      "Tần số quét (Refresh rate)": {
+        "attribute": "refresh_hz",
+        "rule": "first_hz",
+        "categories": [
+          "computer_monitors"
+        ]
+      },
+      "Độ sáng": {
+        "attribute": "brightness_nits",
+        "rule": "first_nits",
+        "categories": [
+          "computer_monitors"
+        ]
+      },
+      "Độ sáng tối đa": {
+        "attribute": "brightness_nits",
+        "rule": "first_nits",
+        "categories": [
+          "computer_monitors"
+        ]
+      },
+      "HDR": {
+        "attribute": "hdr_support",
+        "rule": "text",
+        "categories": [
+          "computer_monitors"
+        ]
+      },
+      "Khu vực hiển thị": {
+        "attribute": "display_size_inch",
+        "rule": "first_inch",
+        "categories": [
+          "computer_monitors"
+        ]
+      },
+      "Kích thước hiển thị": {
+        "attribute": "display_size_inch",
+        "rule": "first_inch",
+        "categories": [
+          "computer_monitors"
+        ]
+      }
+    },
+    "thuancomputer": {
+      "Độ phân giải": {
+        "attribute": "display_resolution",
+        "rule": "text",
+        "categories": [
+          "computer_monitors"
+        ]
+      },
+      "Tấm nền": {
+        "attribute": "display_panel",
+        "rule": "text",
+        "categories": [
+          "computer_monitors"
+        ]
+      },
+      "Tốc độ làm mới": {
+        "attribute": "refresh_hz",
+        "rule": "first_hz",
+        "categories": [
+          "computer_monitors"
+        ]
+      },
+      "Thời gian đáp ứng": {
+        "attribute": "response_ms",
+        "rule": "first_ms",
+        "categories": [
+          "computer_monitors"
+        ]
+      },
+      "Tốc độ phản hồi": {
+        "attribute": "polling_rate_hz",
+        "rule": "first_hz",
+        "categories": [
+          "gaming_devices"
+        ]
+      },
+      "Kết nối": {
+        "attribute": "connection_type",
+        "rule": "text",
+        "categories": [
+          "gaming_devices"
+        ]
+      },
+      "DPI": {
+        "attribute": "mouse_dpi",
+        "rule": "first_dpi",
+        "categories": [
+          "gaming_devices"
+        ]
+      },
+      "Keycap": {
+        "attribute": "keycap_material",
+        "rule": "text",
+        "categories": [
+          "gaming_devices"
+        ]
+      },
+      "Loại Switch": {
+        "attribute": "switch_type",
+        "rule": "text",
+        "categories": [
+          "gaming_devices"
+        ]
+      }
+    }
+  },
+  "skipped_fields": {
+    "both": [
+      "flash_sale_from",
+      "short_description_show_time",
+      "small_image",
+      "image",
+      "meta_image",
+      "url_key",
+      "product_id",
+      "status",
+      "is_imported",
+      "visibility",
+      "tax_vat",
+      "smember_sms",
+      "basic",
+      "product_state",
+      "loaisp",
+      "mobile_accessory_type"
+    ],
+    "phucanh": [
+      "Tần số quét",
+      "Tính năng đặc biệt",
+      "Thông số (Lan/Wireless)",
+      "product_condition"
+    ],
+    "cellphones": [
+      "product_condition",
+      "macbook_anh_bao_mat",
+      "macbook_anh_dong_chip",
+      "macbook_anh_intelligence",
+      "macbook_bao_mat",
+      "macbook_intelligence",
+      "bao_hanh_1_doi_1"
+    ]
+  }
+}

@@ -195,22 +195,41 @@ if __name__ == '__main__':
     unittest.main()
 
 
+class FakeCopyWriter:
+    """psycopg-3 COPY writer: the cursor's .copy(sql) is a context manager that
+    accumulates .write(data) and records (sql, csv) on exit."""
+
+    def __init__(self, copies, sql):
+        self.copies = copies
+        self.sql = sql
+        self.data = b''
+
+    def write(self, data):
+        self.data += data
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.copies.append((self.sql, self.data.decode('utf-8')))
+        return False
+
+
 class FakeCopyConn:
-    """Fake psycopg-3-shaped connection exposing .copy() -> takes the COPY path."""
+    """Fake psycopg-3-shaped connection whose *cursor* exposes .copy() -> the
+    COPY fast path."""
 
     def __init__(self):
-        self.copies = []  # (sql, bytes)
+        self.copies = []  # (sql, csv-text)
         self.run_id = 21
         self.closed = False
+        self._cursor = FakeCopyCursor(self)
 
     def cursor(self):
-        return FakeCopyCursor(self)
+        return self._cursor
 
     def transaction(self):
         return FakeTransaction()
-
-    def copy(self, sql, file):
-        self.copies.append((sql, file.read().decode('utf-8')))
 
 
 class FakeCopyCursor:
@@ -223,6 +242,9 @@ class FakeCopyCursor:
 
     def fetchone(self):
         return (self.conn.run_id,)
+
+    def copy(self, sql):
+        return FakeCopyWriter(self.conn.copies, sql)
 
 
 class CopyFastPathTest(unittest.TestCase):

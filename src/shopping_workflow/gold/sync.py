@@ -240,10 +240,11 @@ def _rows_for_copy(rows: list[dict], table: str) -> str:
     return buf.getvalue()
 
 
-def _can_copy(conn) -> bool:
-    """psycopg >=3 connections expose Connection.copy(); keep row-by-row INSERT
-    for generic DB-API connections (offline fakes)."""
-    return hasattr(conn, 'copy') and callable(getattr(conn, 'copy'))
+def _can_copy(cur) -> bool:
+    """psycopg >=3 exposes COPY on the *cursor* (``Cursor.copy``), not the
+    connection. Keep row-by-row INSERT for generic DB-API / offline fakes
+    whose cursor lacks ``copy``."""
+    return hasattr(cur, 'copy') and callable(getattr(cur, 'copy'))
 
 
 def write_to_pg(conn, load: dict, apply_schema: bool = True) -> dict:
@@ -260,14 +261,15 @@ def write_to_pg(conn, load: dict, apply_schema: bool = True) -> dict:
             cur.execute(_schema_sql())
         for table in ('catalog_attribute', 'catalog_offer', 'catalog_product'):
             cur.execute(f'DELETE FROM {table}')
-        if _can_copy(conn):
+        if _can_copy(cur):
             for table, rows in (('catalog_product', load['products']),
                                  ('catalog_offer', load['offers']),
                                  ('catalog_attribute', load['attributes'])):
                 if not rows:
                     continue
                 stmt = f"COPY {table} ({','.join(_COPY_COLUMNS[table])}) FROM STDIN WITH (FORMAT csv)"
-                conn.copy(stmt, io.BytesIO(_rows_for_copy(rows, table).encode('utf-8')))
+                with cur.copy(stmt) as cp:
+                    cp.write(_rows_for_copy(rows, table).encode('utf-8'))
         else:
             for p in load['products']:
                 cur.execute(

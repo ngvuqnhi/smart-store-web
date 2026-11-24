@@ -28,9 +28,16 @@ public class CartService {
     public Cart get(UUID userId) {
         var lines = carts.lines(userId);
         // Giá luôn lấy theo chào bán hiện tại (một truy vấn cho cả giỏ), kể cả khi chào bán đã ngừng hiển thị.
-        // Listing đã bị pipeline xóa hẳn thì không còn giá để hiển thị nên bỏ qua.
         Map<String, Offer> offers =
                 catalog.offers(lines.stream().map(CartRepository.Line::offerId).toList());
+        // Listing đã bị pipeline xóa hẳn (nạp lại với mã mới) thì không còn gì để hiển thị hay mua: bỏ khỏi giỏ, báo số
+        // món
+        // để giao diện thông báo, thay vì để món biến mất không lời giải thích và nằm mãi trong database.
+        List<String> gone = lines.stream()
+                .map(CartRepository.Line::offerId)
+                .filter(id -> !offers.containsKey(id))
+                .toList();
+        if (!gone.isEmpty()) carts.removeItems(userId, gone);
         List<CartItem> items = lines.stream()
                 .filter(line -> offers.containsKey(line.offerId()))
                 .map(line -> {
@@ -51,7 +58,8 @@ public class CartService {
                         .map(CartItem::subtotal)
                         .filter(Objects::nonNull)
                         .reduce(BigDecimal.ZERO, BigDecimal::add),
-                items.stream().allMatch(i -> i.subtotal() != null));
+                items.stream().allMatch(i -> i.subtotal() != null),
+                gone.size());
     }
 
     @Transactional

@@ -78,11 +78,10 @@
         const meta = [activityTime(request.requested_at), request.item_count + ' gợi ý'];
         if (request.needs_text) meta.push('“' + request.needs_text + '”');
         const item = api.element('div', undefined, 'history-item');
-        const toggle = historyToggle(
-            (request.category_name || 'Mọi danh mục') + ' · ' + budget,
-            meta.join(' · '),
-            'Xem kết quả',
-        );
+        // Có mã danh mục mà không còn tên: danh mục đã bị đổi/gỡ khi pipeline nạp lại, không phải "mọi danh mục".
+        const category =
+            request.category_name || (request.category_id ? 'Danh mục không còn trong catalog' : 'Mọi danh mục');
+        const toggle = historyToggle(category + ' · ' + budget, meta.join(' · '), 'Xem kết quả');
         toggle.setAttribute('aria-expanded', 'false');
         const action = toggle.querySelector('.history-action');
         let results = null;
@@ -98,17 +97,13 @@
                     results = api.element('ol', undefined, 'history-results');
                     for (const result of detail.items) {
                         const li = api.element('li');
-                        // Sản phẩm đã bị gỡ khỏi catalog thì không còn tên: ghi rõ thay vì để trống.
-                        const link = api.element('a', result.product_name || 'Sản phẩm không còn bán');
-                        link.href = '/products/' + encodeURIComponent(result.product_id);
-                        li.append(
-                            link,
-                            api.element(
-                                'span',
-                                ' · ' + result.supplier_name + ' · ' + api.money(result.price_snapshot),
-                                'muted',
-                            ),
-                        );
+                        // Listing đã bị gỡ khỏi catalog thì không còn tên/mã sản phẩm/nhà bán: ghi rõ, không tạo
+                        // link tới trang không tồn tại và không hiện chữ "null".
+                        const name = result.product_name || 'Sản phẩm không còn bán';
+                        const link = api.element(result.product_id ? 'a' : 'span', name);
+                        if (result.product_id) link.href = '/products/' + encodeURIComponent(result.product_id);
+                        const where = [result.supplier_name, api.money(result.price_snapshot)].filter(Boolean);
+                        li.append(link, api.element('span', ' · ' + where.join(' · '), 'muted'));
                         results.append(li);
                     }
                     if (!detail.items.length) results.append(api.element('li', 'Không có lựa chọn phù hợp.'));

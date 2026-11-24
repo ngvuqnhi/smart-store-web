@@ -49,6 +49,24 @@ class ArchitectureTest {
     }
 
     @Test
+    void featuresUseEachOthersServicesNotRepositories() throws IOException {
+        // Ví dụ: admin đổi quyền tài khoản qua AccountService, không gọi thẳng UserRepository của chức năng user.
+        var offenders = sources().stream()
+                .filter(f -> !f.getParent().equals(ROOT) && !SHARED.contains(layer(f)))
+                .filter(f -> {
+                    String feature = f.getParent().getParent().getFileName().toString();
+                    return read(f).lines()
+                            .filter(line -> line.startsWith("import vn.nhom05.smartstore."))
+                            .anyMatch(line -> line.contains(".repository.")
+                                    && !line.startsWith("import vn.nhom05.smartstore." + feature + ".repository."));
+                })
+                .toList();
+        assertThat(offenders)
+                .as("Chức năng khác gọi service của nhau, không dùng repository của chức năng khác")
+                .isEmpty();
+    }
+
+    @Test
     void servicesDoNotDependOnHttpRequests() throws IOException {
         var offenders = sources().stream()
                 .filter(f -> !layer(f).equals("controller"))

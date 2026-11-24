@@ -1,8 +1,16 @@
 spring:
   datasource:
-    url: ${SUPABASE_DB_URL:jdbc:postgresql://aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require}
-    username: ${SUPABASE_DB_USERNAME:postgres.fodmqvajwctnaagqzqip}
-    password: ${SUPABASE_DB_PASSWORD}
+    # Database dùng chung của nhóm (Neon). Dùng chuỗi kết nối trực tiếp, host không có "-pooler": Hikari đã tự giữ
+    # pool, còn Flyway cần advisory lock mà pooler của Neon (PgBouncer, chế độ transaction) không hỗ trợ.
+    url: ${SHARED_DB_URL}
+    username: ${SHARED_DB_USERNAME}
+    password: ${SHARED_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+      # Không giữ kết nối lúc rảnh để Neon tạm tắt compute (scale to zero) khi không ai dùng, đỡ tính tiền; truy vấn
+      # đầu tiên sau đó chậm thêm vài trăm mili giây.
+      minimum-idle: 0
+      idle-timeout: 120000
   flyway:
     default-schema: app
     schemas: app
@@ -11,5 +19,3 @@ server:
     session:
       cookie:
         secure: true
-app:
-  sample-data: false

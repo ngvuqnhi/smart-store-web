@@ -5,6 +5,7 @@
         IN_STOCK: 'Còn hàng',
         LOW_STOCK: 'Sắp hết hàng',
         OUT_OF_STOCK: 'Hết hàng',
+        PRE_ORDER: 'Đặt trước',
         UNKNOWN: 'Chưa rõ tình trạng',
     };
     // Giá đến dưới dạng chuỗi thập phân ("27870000.00"); đổi sang xu (BigInt) để trừ không sai số.

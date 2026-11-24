@@ -35,6 +35,13 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    private static final List<String> STATIC_PREFIXES = List.of("/css/", "/js/", "/images/", "/favicon");
+
+    static boolean isStaticResource(HttpServletRequest req) {
+        String path = req.getRequestURI().substring(req.getContextPath().length());
+        return STATIC_PREFIXES.stream().anyMatch(path::startsWith);
+    }
+
     static boolean isAdmin(Authentication auth) {
         return auth != null && auth.getAuthorities().stream().anyMatch(g -> "ROLE_ADMIN".equals(g.getAuthority()));
     }
@@ -63,23 +70,13 @@ public class SecurityConfig {
                         "/api/v1/categories",
                         "/api/v1/suppliers/**",
                         "/api/v1/products/**",
-                        "/api/v1/variants/**",
                         "/api/v1/offers/**")
                 .permitAll()
                 .requestMatchers("/api/**")
                 .denyAll()
-                .requestMatchers(
-                        HttpMethod.GET,
-                        "/",
-                        "/products/**",
-                        "/categories",
-                        "/suppliers/**",
-                        "/recommendations/**",
-                        "/login",
-                        "/register",
-                        "/css/**",
-                        "/js/**",
-                        "/images/**")
+                // Trang HTML và tài nguyên tĩnh xem công khai (trang riêng tư đã khai báo ở trên). Đường dẫn lạ trả
+                // trang 404 thay vì bị chuyển tới trang đăng nhập.
+                .requestMatchers(HttpMethod.GET, "/**")
                 .permitAll()
                 .requestMatchers("/error")
                 .permitAll()
@@ -138,6 +135,11 @@ public class SecurityConfig {
                     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
                             throws ServletException, IOException {
                         var auth = SecurityContextHolder.getContext().getAuthentication();
+                        // CSS/JS/ảnh ai cũng xem được: không truy vấn tài khoản (mỗi trang ~10 tệp, database ở xa).
+                        if (isStaticResource(req)) {
+                            chain.doFilter(req, res);
+                            return;
+                        }
                         if (auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken)) {
                             Account account = null;
                             try {

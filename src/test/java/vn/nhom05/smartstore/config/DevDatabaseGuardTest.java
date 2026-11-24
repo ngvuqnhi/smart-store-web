@@ -26,6 +26,7 @@ class DevDatabaseGuardTest {
             strings = {
                 "jdbc:postgresql://aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require",
                 "jdbc:postgresql://db.abcdefgh.supabase.co:5432/postgres",
+                "jdbc:postgresql://ep-cool-darkness-123456.ap-southeast-1.aws.neon.tech/neondb?sslmode=require",
                 "jdbc:postgresql://localhost:5432,db.example.org:5432/smart_store",
                 "jdbc:postgresql://localhost.example.org/smart_store",
                 "jdbc:mysql://localhost/smart_store"

@@ -36,9 +36,11 @@
     document.addEventListener(
         'error',
         event => {
-            if (event.target instanceof HTMLImageElement && event.target.classList.contains('product-photo')) {
-                event.target.hidden = true;
-            }
+            if (!(event.target instanceof HTMLImageElement)) return;
+            if (event.target.classList.contains('product-photo')) event.target.hidden = true;
+            // Ảnh nhỏ hỏng thì ẩn cả nút, để không còn ô ảnh vỡ trong bộ ảnh.
+            const thumb = event.target.closest('.gallery-thumb');
+            if (thumb) thumb.hidden = true;
         },
         true,
     );

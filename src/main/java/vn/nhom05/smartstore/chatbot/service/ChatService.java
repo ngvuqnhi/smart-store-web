@@ -57,7 +57,7 @@ public class ChatService {
         var reply = provider.reply(content);
         if (reply == null || reply.content() == null || reply.content().isBlank())
             throw new ApiException(HttpStatus.BAD_GATEWAY, "Trợ lý chưa trả lời được. Hãy thử lại.");
-        // AI có thể trả mã trùng lặp hoặc mã không có trong catalog; chỉ gắn thẻ cho sản phẩm đang bán.
+        // AI có thể trả mã trùng lặp hoặc mã không có trong catalog; chỉ gắn thẻ cho sản phẩm có trong catalog.
         List<String> productIds =
                 reply.productIds() == null ? List.of() : List.copyOf(new LinkedHashSet<>(reply.productIds()));
         transaction.executeWithoutResult(status -> append(
@@ -66,7 +66,7 @@ public class ChatService {
                 "ASSISTANT",
                 reply.content(),
                 provider.modelVersion(),
-                catalog.activeProducts(productIds)));
+                catalog.knownProducts(productIds)));
         return chats.messages(conversationId);
     }
 

@@ -67,7 +67,9 @@ test('mỗi món trong giỏ ghi tên sản phẩm, nhà bán và dẫn về tra
     try {
         await until(() => page.document.querySelector('#cart-items .cart-item a'));
         const link = page.document.querySelector('#cart-items .cart-item a');
-        assert.equal(link.textContent, 'Laptop · FPT Shop');
+        // Tên nhà bán đã có ở dòng giá ngay dưới, không lặp lại trong tên.
+        assert.equal(link.textContent, 'Laptop');
+        assert.match(link.closest('.cart-item').textContent, /FPT Shop · /);
         assert.equal(link.getAttribute('href'), '/products/p1');
     } finally {
         page.close();
@@ -115,6 +117,24 @@ test('khách chưa đăng nhập bấm thêm vào giỏ thì không gửi gì l�
         page.document.querySelector('[data-add-cart]').click();
         await settle();
         assert.equal(page.requests.filter(r => r.path.startsWith('/api/v1/cart')).length, 0);
+    } finally {
+        page.close();
+    }
+});
+
+test('món bị gỡ khỏi catalog (pipeline nạp lại) được báo cho khách thay vì biến mất không lời', async () => {
+    const page = load({
+        html: cartHtml,
+        user: customer,
+        route: r => {
+            if (r.path === '/api/v1/cart' && r.method === 'GET') return json(200, {...cartWith(1), removedItems: 2});
+            return undefined;
+        },
+        scripts: ['main.js', 'cart.js'],
+    });
+    try {
+        await until(() => !page.document.getElementById('toast').hidden);
+        assert.match(page.document.getElementById('toast').textContent, /^2 món trong giỏ không còn trên catalog/);
     } finally {
         page.close();
     }

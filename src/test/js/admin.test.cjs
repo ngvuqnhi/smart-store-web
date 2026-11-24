@@ -69,7 +69,7 @@ test('ô số liệu có nhãn, số định dạng và cảnh báo sự kiện 
             value: t.querySelector('.stat-value').textContent,
         }));
         assert.deepEqual(tiles, [
-            {label: 'Sản phẩm đang bán', value: '14'},
+            {label: 'Sản phẩm trong catalog', value: '14'},
             {label: 'Tài khoản', value: '2'},
             {label: 'Yêu cầu đề xuất', value: '2'},
             {label: 'Sự kiện hành vi', value: '1.234'},

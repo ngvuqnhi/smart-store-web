@@ -3,11 +3,12 @@ spring:
     name: smart-store-web
   profiles:
     default: dev
-  # Ưu tiên SUPABASE_DB_*; DB_* là tên dự phòng (Docker local).
+  # DB_* là PostgreSQL trên máy (Docker Compose, profile dev). Database dùng chung của nhóm đặt bằng SHARED_DB_* và
+  # chỉ profile prod đọc (application-prod.yml), nên .env giữ được cả hai mà không phải bật/tắt từng dòng.
   datasource:
-    url: ${SUPABASE_DB_URL:${DB_URL:jdbc:postgresql://localhost:5432/smart_store}}
-    username: ${SUPABASE_DB_USERNAME:${DB_USERNAME:smart_store}}
-    password: ${SUPABASE_DB_PASSWORD:${DB_PASSWORD:}}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/smart_store}
+    username: ${DB_USERNAME:smart_store}
+    password: ${DB_PASSWORD:}
   flyway:
     locations: classpath:db/migration
     clean-disabled: true
@@ -29,4 +30,7 @@ server:
   error:
     include-message: never
 app:
-  sample-data: false
+  # Tài khoản thử cố định (config/DemoAccounts). Với database dùng chung: DEMO_ACCOUNTS=true kèm hai mật khẩu riêng trong .env.
+  demo-accounts: ${DEMO_ACCOUNTS:false}
+  demo-admin-password: ${DEMO_ADMIN_PASSWORD:}
+  demo-customer-password: ${DEMO_CUSTOMER_PASSWORD:}

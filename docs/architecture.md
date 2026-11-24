@@ -1,8 +1,8 @@
 # Kiến trúc Smart Store Web
 
-Đối chiếu code và cấu hình ngày **05/11/2026**.
+Đối chiếu code và cấu hình ngày **24/11/2026**.
 
-Backend hiện chạy trên Java 21, Spring Boot 3.5, Spring MVC/Thymeleaf, Spring Security, JDBC, Flyway và PostgreSQL 14+ (Compose dùng 16.6; lượt kiểm thử local dùng 14.19). Production đọc catalog thật trên Supabase (schema `public` của pipeline); dev/test dùng bản sao cùng cấu trúc với dữ liệu mẫu. AI vẫn là tích hợp đang chờ.
+Backend hiện chạy trên Java 21, Spring Boot 3.5, Spring MVC/Thymeleaf, Spring Security, JDBC, Flyway và PostgreSQL 14+ (Compose dùng 16.6; lượt kiểm thử local dùng 14.19). Production đọc catalog thật trên database dùng chung Neon (database `web_app`, schema `public` của pipeline; chuyển từ Supabase ngày 24/11); dev/test dùng bản sao cùng cấu trúc với dữ liệu mẫu. AI vẫn là tích hợp đang chờ.
 
 ```text
 Trình duyệt ──HTML / JSON + session + CSRF──> Spring Boot
@@ -12,7 +12,7 @@ Trình duyệt ──HTML / JSON + session + CSRF──> Spring Boot
               public.* (pipeline)            app.*           Provider gợi ý/chat
                 catalog chỉ đọc        dữ liệu cá nhân ghi      bộ lọc/kịch bản
                 ↑            ↑                 │
-   Supabase (prod)   db/dev/V5 (dev/test)      └── events chờ gửi DE
+  Neon web_app (prod) db/dev/V5 (dev/test)     └── events chờ gửi DE
 ```
 
 ## Các lớp và trách nhiệm
@@ -46,17 +46,24 @@ SQL dùng tham số; Flyway là nguồn DDL duy nhất. DTO catalog được dù
 
 ### Đọc catalog nhanh với ~30 nghìn sản phẩm
 
-- **Chỉ mục trong bộ nhớ (`CatalogIndex`)**: mỗi sản phẩm vài trường (tên đã bỏ dấu, danh mục, giá thấp nhất, số nhà bán, còn hàng, danh sách nhà bán), nạp bằng một truy vấn (~200 ms trên Supabase) và làm mới định kỳ `app.catalog-refresh` (mặc định 10 phút); lỗi làm mới thì giữ bản cũ. Tìm kiếm không dấu, lọc, sắp xếp, đếm, phân trang chạy trên chỉ mục trong vài mili giây.
+- **Chỉ mục trong bộ nhớ (`CatalogIndex`)**: mỗi sản phẩm vài trường (tên đã bỏ dấu, danh mục, giá thấp nhất, số nhà bán, còn hàng, danh sách nhà bán, thông số RAM/ổ cứng để lọc đề xuất). Nạp sẵn ngay khi ứng dụng khởi động (~1,4 giây trên Neon khi khởi động ngày 24/11; trước đó 3–9 giây trên Supabase gói Nano khi dữ liệu chưa có sẵn trong bộ nhớ) và làm mới nền định kỳ `app.catalog-refresh` (mặc định 10 phút); lỗi làm mới thì giữ bản cũ. Tìm kiếm không dấu, lọc, sắp xếp, đếm, phân trang và kiểm tra mã sản phẩm của sự kiện chạy trên chỉ mục trong vài mili giây.
+- **Đề xuất**: lọc ứng viên trên chỉ mục (còn hàng, danh mục, giá thấp nhất, thương hiệu, RAM/ổ cứng qua `SpecMatch`), rồi database kiểm tra chính xác giá và tình trạng từng chào bán theo lô 50 sản phẩm rẻ nhất, dừng khi lô sau không thể rẻ hơn. Trên Supabase gói Nano (trước 24/11), thiếu RAM và bảng thông số bị phình làm truy vấn quét cả danh mục mất 5–11 giây; cách này còn 0,1–0,6 giây.
 - **Database chỉ cho phần hiển thị**: mỗi trang danh sách một truy vấn lấy chào bán tốt nhất của đúng 24 sản phẩm; trang chi tiết bốn truy vấn theo khóa (sản phẩm, chào bán, ảnh, thông số); trang nhà bán một truy vấn cho các sản phẩm của trang.
 - **Luôn so sánh trực tiếp trên cột bigint** của pipeline để dùng index (ép kiểu cột, ví dụ `listing_key::text = ?`, làm truy vấn chậm hơn ~700 lần). Bảng `app` lưu mã dạng chữ nên khi ghép bảng thì đổi kiểu phía `app` (`CASE WHEN x ~ '^[0-9]+$' THEN x::bigint END`).
 - **Quy đổi dữ liệu pipeline** gom ở `CatalogRepository.PRICE`/`AVAILABILITY` (giá 0 là chưa có giá; `REPORTED` + số lượng là còn/hết hàng). Nội dung crawl được làm sạch ở `ProductContent`: mô tả HTML qua danh sách thẻ an toàn (jsoup), tách ô nhiều URL ảnh, chỉ hiện thông số đã chuẩn hóa hoặc thông số thô có tên đọc được.
-- **Dev/test cùng cấu trúc production**: `db/dev/V5__public_catalog_mirror.sql` dựng các bảng `public` (khóa bigint, `product_catalog_current`, cùng index) từ dữ liệu mẫu, gồm cả các trường hợp khó của dữ liệu thật, để test chạy đúng câu SQL của production.
+- **Dev/test cùng cấu trúc production**: `db/dev/V5__public_catalog_mirror.sql` dựng các bảng `public` (khóa bigint, `product_catalog_current`, cùng index) từ dữ liệu mẫu, gồm cả các trường hợp khó của dữ liệu thật, để test chạy đúng câu SQL của production. `V5_1` cập nhật theo dữ liệu ngày 21/11: trạng thái danh mục `CONFIGURED_UNVERIFIED`/`UNKNOWN` và danh mục gốc không có cha nhưng có sản phẩm.
+- **So sánh giá theo model (`product_group_key`)**: pipeline tạo một sản phẩm cho mỗi trang nhà bán (một listing) và gom cùng model vào `product_groups`, nên theo hướng dẫn của nhóm dữ liệu, web coi các sản phẩm cùng `product_group_key` là một model. Danh sách, tìm kiếm, trang chủ và "Có thể bạn quan tâm" hiện **mỗi model một thẻ** (ghi số nơi bán và giá tốt nhất); số sản phẩm của danh mục cũng đếm theo model để khớp danh sách. Trang chi tiết hiện giá của chính nhà bán đang xem ở khung đầu trang và chào bán của cả model (mỗi listing giữ nhà bán, URL riêng, giá tăng dần, thời điểm ghi nhận `observed_at` theo giờ Việt Nam); thẻ sản phẩm lấy số nhà bán và giá tốt nhất của cả model; trang so sánh mỗi model một dòng. Nhóm có một nhà bán xuất hiện hai lần là gom nhầm nhiều model/cấu hình (ngày 21/11 có 9/146 nhóm, ví dụ "HP EliteBook 6 G1i" gom 35 sản phẩm): web tách theo mã máy đầy đủ trong tên (`ModelCodes`, ví dụ BQ9M6PT, 21QX00LJVN), chỉ ghép hai nhà bán khác nhau có cùng mã và mã đó không lặp ở hai sản phẩm của cùng một nhà bán; phần không tách được hiển thị riêng. Tin của **cùng một nhà bán trùng tên tuyệt đối** (Phong Vũ đăng mỗi máy trưng bày/demo thành một SKU: 1.107 sản phẩm trong 298 nhóm tên, ví dụ 25 tin "Màn hình LCD ASUS VY249HGR") được coi là một sản phẩm: cùng thẻ, và bảng giá giữ **mỗi nhà bán một dòng** (tin đang xem, nếu không thì tin mua được rẻ nhất); tin trùng tên chưa có nhóm cũng gộp thành một thẻ. Dữ liệu mẫu có nhiều listing trên một sản phẩm vẫn chạy như cũ.
+- **Không dùng `is_active`/`is_current` làm trạng thái bán** (nhóm dữ liệu xác nhận 22/11): đó là cờ chất lượng của bản Gold (quan sát valid, VERIFIED, không xung đột, phân loại được). Một nguồn crawl lỗi làm cả nguồn thành false (FPT Shop, Phong Vũ) trong khi sản phẩm vẫn bán trên sàn, và cờ đổi theo từng lần chạy Gold. Web hiện mọi sản phẩm/listing; giá và tình trạng lấy từ quan sát hiện hành nếu có, không thì quan sát mới nhất (`CatalogRepository.LATEST_SNAPSHOT`), luôn kèm thời điểm ghi nhận; tình trạng bán lấy từ `is_pre_order`, `stock_status`, `stock_quantity`. Chỉ ẩn chào bán khi nhà bán bị tắt (`retailers.is_active`).
+- **Thông số và mô tả**: mỗi nhà bán có dữ liệu khác nhau (Phúc Anh/Thuận/Hoàng Hà/FPT: bảng thông số tên tiếng Việt; CellphoneS: thông số tên dạng mã như `laptop_ram`, mô tả trống; Phong Vũ: chỉ có mô tả, pipeline chưa lấy bảng thông số). Web dịch mã của CellphoneS theo danh sách cho phép (`SpecLabels`, mã khác như `url_path`, `flash_sale_price` bị bỏ), lấy "điểm nổi bật" (`key_selling_points`) làm mô tả khi trống, và mượn bảng thông số của tin đăng cùng model khi sản phẩm không có (ghi rõ nguồn). Trường `description` không đồng đều nên trang chi tiết gọi là **"Thông tin thêm"** và ghi nhà bán đã đăng; `ProductContent` bỏ từng câu quảng cáo: banner khuyến mãi hết hạn (CellphoneS: 2.267/2.455 mô tả và `short_description`), giá lúc crawl, giao hàng, câu SEO "Mua … giá rẻ … free ship" (Hoàng Hà, FPT Shop), AppleCare+, "Test", dòng "TẠI ĐÂY"; dòng gạch đầu dòng thành danh sách; còn dưới 20 ký tự hoặc chỉ lặp tên thì ẩn mục.
+- **Ảnh**: ảnh dùng chung cho từ 20 sản phẩm khác tên trở lên là logo/banner của trang mà crawler lấy nhầm (FPT Shop: cả 195 tin là logo hoặc banner đầu trang) nên bị bỏ (`CatalogIndex.siteImages`); tin không còn ảnh mượn ảnh của tin cùng model, không có thì hiện khung trống. Thẻ sản phẩm dùng bản thu nhỏ của CDN CellphoneS (`/358x/`, ~20 KB thay vì PNG gốc tới 735 KB; trang danh sách trước đó tải ~5,8 MB ảnh). "Có thể bạn quan tâm" ưu tiên còn hàng rồi giá gần sản phẩm đang xem.
+- **Danh mục trùng tên được gộp**: pipeline có hai bộ danh mục (cấu hình và gốc nhà bán), nhiều mục cùng tên tiếng Việt (`computer_components`/`components`/`pc_components` đều là "Linh kiện máy tính"). Web gộp mục cùng tên thành một, mã đại diện là khóa nhỏ nhất; lọc theo mục gộp gồm mọi danh mục cùng tên và danh mục con, mã cũ vẫn dùng được.
+- **Danh mục**: không lọc theo giá trị "đang dùng" của `category_status` (pipeline đã đổi từ `active` sang `CONFIGURED_UNVERIFIED`/`UNKNOWN`), chỉ bỏ danh mục ngừng dùng. Link trên giao diện lấy từ dữ liệu, không ghi cứng khóa danh mục vì pipeline có thể cấp lại khóa khi nạp lại.
 
 ## Phiên và quyền
 
-Session JSESSIONID ở bộ nhớ ứng dụng; cookie HttpOnly, SameSite=Lax, Secure ở prod. Tất cả thao tác ghi, kể cả login và register, cần CSRF. Trang HTML riêng tư chuyển tới `/login`; API trả 401. Account ID lấy từ phiên, không nhận userId/role từ body đăng ký hoặc API cá nhân. Khóa hoặc hạ quyền được áp dụng cho phiên đang dùng. Phiên mất khi restart; dữ liệu nghiệp vụ vẫn lưu DB.
+Session JSESSIONID ở bộ nhớ ứng dụng; cookie HttpOnly, SameSite=Lax, Secure ở prod. Trang HTML công khai theo GET, trừ `/cart`, `/profile`, `/admin`; đường dẫn lạ trả trang 404, tham số sai trả trang 4xx (`templates/error`). Vai trò/trạng thái tài khoản được đọc lại mỗi request, trừ CSS/JS/ảnh (mỗi trang ~10 tệp, database ở xa). Tất cả thao tác ghi, kể cả login và register, cần CSRF. Trang HTML riêng tư chuyển tới `/login`; API trả 401. Account ID lấy từ phiên, không nhận userId/role từ body đăng ký hoặc API cá nhân. Khóa hoặc hạ quyền được áp dụng cho phiên đang dùng. Phiên mất khi restart; dữ liệu nghiệp vụ vẫn lưu DB.
 
-Quy tắc đọc/ghi hiện được thực hiện trong code, chưa cưỡng chế bằng credential riêng: catalog `public` chỉ được runtime đọc; seed dev/test mô phỏng dữ liệu đầu ra pipeline. Schema `serving` trong V1 là thiết kế cũ, web không còn đọc. Ở local, cùng một tài khoản DB chạy Flyway và ứng dụng. Khi triển khai thật phải tách credential migration/pipeline/runtime và cấp SELECT cho runtime trên catalog `public`. Chưa cấu hình RLS/Data API Supabase; không đưa password database vào frontend.
+Quy tắc đọc/ghi hiện được thực hiện trong code, chưa cưỡng chế bằng credential riêng: catalog `public` chỉ được runtime đọc, dù role `webui_app` là chủ mọi bảng trong `web_app`; seed dev/test mô phỏng dữ liệu đầu ra pipeline. Schema `serving` trong V1 là thiết kế cũ, web không còn đọc. Ở local và trên Neon, cùng một tài khoản DB chạy Flyway và ứng dụng. Khi triển khai thật phải tách credential migration/pipeline/runtime và cấp SELECT cho runtime trên catalog `public`. Các bảng `public` chép từ Supabase còn bật RLS không policy (chủ bảng không bị chặn); không đưa password database vào frontend.
 
 ## Trình duyệt
 
@@ -64,10 +71,10 @@ Quy tắc đọc/ghi hiện được thực hiện trong code, chưa cưỡng ch
 
 ## Giới hạn triển khai hiện tại
 
-- UI danh mục/sản phẩm vẫn dùng SVG nội bộ; cột icon_url/image_url đã có nhưng chưa thay hình minh họa trên các thẻ.
-- Catalog chưa có bộ lọc cấu hình/ngân sách riêng; API đề xuất hỗ trợ brand/ram/storage, form chỉ có RAM. Tìm kiếm xét mọi biến thể nhưng giá/lọc còn hàng trong danh sách dùng biến thể mặc định.
+- Ảnh sản phẩm lấy thẳng từ CDN của nhà bán; ảnh hỏng hoặc bị chặn thì hiện icon danh mục (ảnh nhỏ hỏng thì ẩn).
+- Catalog chưa có bộ lọc cấu hình/ngân sách riêng; API đề xuất hỗ trợ brand/ram/storage, form chỉ có RAM. Bảng so sánh giá chỉ gồm các model pipeline đã gom được ở từ hai nhà bán (22/11: 374 model khi tính cả listing ngoài bản Gold hiện hành).
 - Profile hiện 50 events, 100 request và 100 hội thoại gần nhất; UI chưa tải thêm. Tin nhắn hội thoại chưa phân trang.
-- Dashboard là 5 số đếm; độ mới nguồn dùng MAX timestamp, chưa có cảnh báo stale hoặc kiểm tra chất lượng dữ liệu.
+- Dashboard là 5 số đếm; trang độ mới nguồn đếm mọi listing và dùng MAX timestamp (thấy được nguồn crawl chậm như FPT Shop dừng ở 20/10), chưa có kiểm tra chất lượng dữ liệu.
 - Provider mẫu chưa thực hiện cá nhân hóa, hiểu nhu cầu tự do hay ngữ cảnh hội thoại. Service đề xuất ghi FALLBACK; schema dành sẵn SUCCESS/FAILED cho bước sau.
 
 ## Ranh giới tích hợp đang chờ

@@ -6,7 +6,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -27,10 +29,12 @@ import vn.nhom05.smartstore.product.dto.PageResult;
 import vn.nhom05.smartstore.product.dto.PricePoint;
 import vn.nhom05.smartstore.product.dto.Product;
 import vn.nhom05.smartstore.product.dto.ProductCard;
+import vn.nhom05.smartstore.product.dto.Spec;
 import vn.nhom05.smartstore.product.dto.Supplier;
 import vn.nhom05.smartstore.product.dto.SupplierOffer;
 import vn.nhom05.smartstore.product.repository.CatalogRepository;
-import vn.nhom05.smartstore.product.repository.CatalogRepository.SpecFilter;
+import vn.nhom05.smartstore.product.repository.CatalogRepository.ProductRow;
+import vn.nhom05.smartstore.product.repository.CatalogRepository.SpecRow;
 import vn.nhom05.smartstore.product.service.CatalogIndex.Entry;
 import vn.nhom05.smartstore.product.service.CatalogIndex.Snapshot;
 
@@ -43,6 +47,9 @@ public class CatalogService {
     private static final Set<String> SORTS = Set.of("featured", "price-asc", "price-desc");
     private static final int MAX_PAGE_SIZE = 100;
 
+    /** Số sản phẩm ứng viên mỗi lần hỏi database khi đề xuất. */
+    private static final int RECOMMEND_BATCH = 50;
+
     /** Nổi bật: nhiều nhà bán (so sánh được) trước, rồi còn hàng, có ảnh, mới cập nhật. */
     private static final Comparator<Entry> FEATURED = Comparator.comparingInt(Entry::retailerCount)
             .reversed()
@@ -50,11 +57,6 @@ public class CatalogService {
             .thenComparing(e -> e.imageUrl() != null, Comparator.reverseOrder())
             .thenComparing(Entry::observedAt, Comparator.nullsLast(Comparator.reverseOrder()))
             .thenComparingLong(Entry::key);
-
-    /** Tên thông số mà pipeline dùng cho RAM/ổ cứng (thông số thô), dùng khi lọc đề xuất theo cấu hình. */
-    private static final Map<String, List<String>> SPEC_NAMES = Map.of(
-            "ram", List.of("Dung lượng RAM", "Bộ nhớ RAM", "RAM"),
-            "storage", List.of("Ổ cứng", "Dung lượng ổ cứng", "Bộ nhớ trong", "Dung lượng lưu trữ", "Loại ổ cứng"));
 
     private final CatalogRepository catalog;
     private final CatalogIndex index;
@@ -66,17 +68,33 @@ public class CatalogService {
 
     // ---- Danh mục và nhà bán ----
 
-    /** Danh mục con đang có sản phẩm (nhiều sản phẩm trước) và mục "Chưa phân loại" nếu có. */
+    /**
+     * Danh mục để lọc (nhiều sản phẩm trước): danh mục con có sản phẩm, danh mục không có cha nhưng có sản phẩm gắn
+     * thẳng vào (danh mục gốc của nhà bán như laptop, computer_monitors), và mục "Chưa phân loại" nếu có. Nhóm lớn chỉ
+     * gom danh mục con (Máy tính) thì không hiện.
+     */
     public List<Category> categories() {
         Snapshot s = index.get();
+        // Mã các mục (đã gộp theo tên) có sản phẩm gắn thẳng vào, không chỉ qua danh mục con.
+        Set<String> withProducts = s.entries().stream()
+                .map(Entry::categoryKey)
+                .filter(Objects::nonNull)
+                .map(s.categoryByKey()::get)
+                .filter(Objects::nonNull)
+                .map(Category::id)
+                .collect(Collectors.toSet());
+        // Nhiều khóa trỏ tới cùng một mục gộp nên lấy mỗi mục một lần.
         List<Category> list = new ArrayList<>(s.categoryByKey().values().stream()
-                .filter(c -> c.parentId() != null && c.productCount() > 0)
+                .distinct()
+                .filter(c -> c.productCount() > 0 && (c.parentId() != null || withProducts.contains(c.id())))
                 .sorted(Comparator.comparingLong(Category::productCount)
                         .reversed()
                         .thenComparing(Category::name))
                 .toList());
-        long uncategorized =
-                s.entries().stream().filter(e -> e.categoryKey() == null).count();
+        long uncategorized = onePerModel(s.entries().stream()
+                        .filter(e -> e.categoryKey() == null)
+                        .toList())
+                .size();
         if (uncategorized > 0)
             list.add(new Category(
                     CatalogLabels.UNCATEGORIZED_ID,
@@ -135,9 +153,11 @@ public class CatalogService {
         return new PageResult<>(rows, page, size, matches.size());
     }
 
-    private static String firstImage(Entry e) {
-        return ProductContent.images(e.imageUrl(), List.of()).stream()
+    /** Ảnh nhỏ cho thẻ: ảnh của sản phẩm, hoặc của tin cùng model khi nó không có ảnh. */
+    private String firstImage(Entry e) {
+        return ProductContent.images(index.get().imageOfModel(e.key()), List.of()).stream()
                 .findFirst()
+                .map(ProductContent::thumbnail)
                 .orElse(null);
     }
 
@@ -148,42 +168,79 @@ public class CatalogService {
         checkPage(page, size);
         if (query.length() > 200) throw ApiException.invalid("Từ khóa tối đa 200 ký tự.");
         if (!SORTS.contains(sort)) throw ApiException.invalid("Kiểu sắp xếp không hợp lệ.");
-        List<Entry> matches = matching(query, category, e -> !inStock || e.inStock()).stream()
+        List<Entry> matches = onePerModel(matching(query, category, e -> !inStock || e.inStock()).stream()
                 .sorted(order(sort))
-                .toList();
+                .toList());
         return new PageResult<>(cards(slice(matches, page, size)), page, size, matches.size());
     }
 
     public List<ProductCard> featured(int limit) {
-        return cards(
-                index.get().entries().stream().sorted(FEATURED).limit(limit).toList());
-    }
-
-    /** Sản phẩm cùng danh mục, trừ chính nó. */
-    public List<ProductCard> related(Product product, int limit) {
-        Long category = CatalogRepository.key(product.categoryId());
-        if (category == null) return List.of();
-        return cards(index.get().entries().stream()
-                .filter(e -> Objects.equals(e.categoryKey(), category) && !e.id().equals(product.id()))
-                .sorted(FEATURED)
+        return cards(onePerModel(index.get().entries().stream().sorted(FEATURED).toList()).stream()
                 .limit(limit)
                 .toList());
     }
 
-    /** Sản phẩm bán ở từ hai nhà bán trở lên, kèm chào bán của từng nhà. */
+    /**
+     * Mỗi model một thẻ, giữ thứ tự: các sản phẩm cùng product_group_key là cùng một model ở các nhà bán, thẻ đã ghi số
+     * nơi bán và giá tốt nhất của cả model; trang chi tiết có bảng giá đủ các nhà bán.
+     */
+    private static List<Entry> onePerModel(List<Entry> sorted) {
+        Set<Long> seen = new HashSet<>();
+        return sorted.stream()
+                .filter(e -> e.groupKey() == null || seen.add(e.groupKey()))
+                .toList();
+    }
+
+    /**
+     * Sản phẩm cùng danh mục (mục đã gộp theo tên: monitors và monitor đều là "Màn hình"), trừ chính nó và các sản phẩm
+     * cùng model (đã có trong bảng so sánh giá): còn hàng trước, rồi giá gần với sản phẩm đang xem (laptop 50 triệu không
+     * gợi ý laptop 15 triệu, máy chơi game 25 triệu không gợi ý chuột 125 nghìn).
+     */
+    public List<ProductCard> related(Product product, int limit) {
+        if (CatalogRepository.key(product.categoryId()) == null) return List.of();
+        Snapshot s = index.get();
+        Set<Long> sameModel = new HashSet<>(s.sameModel(Long.parseLong(product.id())));
+        Offer own = product.ownOffer();
+        double price = own == null || own.price() == null ? 0 : own.price().doubleValue();
+        Comparator<Entry> order = Comparator.comparing(Entry::inStock, Comparator.reverseOrder())
+                .thenComparingDouble(
+                        e -> price <= 0 || e.minPrice() == null || e.minPrice().signum() <= 0
+                                ? Double.MAX_VALUE
+                                : Math.abs(Math.log(e.minPrice().doubleValue() / price)))
+                .thenComparing(FEATURED);
+        return cards(onePerModel(s.entries().stream()
+                        .filter(e -> e.categoryKey() != null && !sameModel.contains(e.key()))
+                        .filter(e -> {
+                            Category category = s.categoryByKey().get(e.categoryKey());
+                            return category != null && category.id().equals(product.categoryId());
+                        })
+                        .sorted(order)
+                        .toList())
+                .stream()
+                .limit(limit)
+                .toList());
+    }
+
+    /**
+     * Mỗi model bán ở từ hai nhà bán trở lên một dòng, kèm chào bán của từng nhà, rẻ trước. Model là nhóm
+     * product_group_key (pipeline tạo một sản phẩm cho mỗi trang nhà bán rồi gom cùng model vào một nhóm), hoặc một
+     * sản phẩm chưa có nhóm nhưng có nhiều listing.
+     */
     public PageResult<ComparisonRow> comparison(String category, int page, int size) {
         checkPage(page, size);
-        List<Entry> matches = matching("", category, e -> e.retailerCount() >= 2).stream()
+        Snapshot s = index.get();
+        List<Entry> matches = onePerModel(matching("", category, e -> e.retailerCount() >= 2).stream()
                 .sorted(FEATURED)
-                .toList();
+                .toList());
         List<Entry> shown = slice(matches, page, size);
-        Map<String, List<Offer>> offers = catalog
-                .offersOfProducts(shown.stream().map(Entry::key).toList())
-                .stream()
+        Map<Long, Long> rowOf = new HashMap<>();
+        for (Entry e : shown) for (Long member : s.sameModel(e.key())) rowOf.put(member, e.key());
+        Map<Long, List<Offer>> offers = catalog.offersOfProducts(rowOf.keySet()).stream()
                 .filter(Offer::active)
-                .collect(Collectors.groupingBy(Offer::productId));
+                .collect(Collectors.groupingBy(o -> rowOf.get(Long.valueOf(o.productId()))));
         List<ComparisonRow> rows = cards(shown).stream()
-                .map(card -> new ComparisonRow(card, offers.getOrDefault(card.id(), List.of())))
+                .map(card -> new ComparisonRow(
+                        card, onePerRetailer(offers.getOrDefault(Long.valueOf(card.id()), List.of()), null)))
                 .toList();
         return new PageResult<>(rows, page, size, matches.size());
     }
@@ -207,8 +264,7 @@ public class CatalogService {
         if (category.equals(CatalogLabels.UNCATEGORIZED_ID)) return e -> e.categoryKey() == null;
         Long key = CatalogRepository.key(category);
         if (key == null) return e -> false;
-        Set<Long> keys = new HashSet<>(s.childrenByKey().getOrDefault(key, List.of()));
-        keys.add(key);
+        Set<Long> keys = s.coveredKeys(key);
         return e -> e.categoryKey() != null && keys.contains(e.categoryKey());
     }
 
@@ -232,13 +288,15 @@ public class CatalogService {
             throw ApiException.invalid("Phân trang không hợp lệ.");
     }
 
-    /** Thẻ sản phẩm theo đúng thứ tự đầu vào; một truy vấn lấy chào bán tốt nhất cho cả trang. */
+    /**
+     * Thẻ sản phẩm theo đúng thứ tự đầu vào, với chào bán tốt nhất của cả nhóm cùng model; một truy vấn cho cả trang.
+     */
     private List<ProductCard> cards(List<Entry> entries) {
         if (entries.isEmpty()) return List.of();
         Snapshot s = index.get();
-        Map<String, Offer> best = catalog
-                .bestOffers(entries.stream().map(Entry::key).toList())
-                .stream()
+        Set<Long> keys = new HashSet<>();
+        for (Entry e : entries) keys.addAll(s.sameModel(e.key()));
+        Map<String, Offer> bestOfProduct = catalog.bestOffers(keys).stream()
                 .collect(Collectors.toMap(Offer::productId, Function.identity(), (a, b) -> a));
         return entries.stream()
                 .map(e -> {
@@ -253,7 +311,11 @@ public class CatalogService {
                             category == null ? "store" : category.icon(),
                             firstImage(e),
                             e.retailerCount(),
-                            best.getOrDefault(e.id(), Offer.none(e.id())));
+                            s.sameModel(e.key()).stream()
+                                    .map(member -> bestOfProduct.get(Long.toString(member)))
+                                    .filter(Objects::nonNull)
+                                    .min(Offer.BEST)
+                                    .orElse(Offer.none(e.id())));
                 })
                 .toList();
     }
@@ -267,6 +329,30 @@ public class CatalogService {
             Category category = row.categoryKey() == null
                     ? null
                     : index.get().categoryByKey().get(row.categoryKey());
+            // Chào bán của mọi sản phẩm cùng model (cùng product_group_key), mỗi nhà bán một dòng, giá tăng dần.
+            String viewed = Long.toString(row.key());
+            List<Offer> offers = onePerRetailer(
+                    catalog.offersOfProducts(index.get().sameModel(row.key())).stream()
+                            .filter(Offer::active)
+                            .toList(),
+                    viewed);
+            List<SpecRow> specRows = catalog.specs(row.key());
+            List<Spec> specs = ProductContent.specs(specRows);
+            String specsFrom = null;
+            // Nhà bán không có bảng thông số (Phong Vũ: pipeline chưa lấy) thì mượn của tin đăng cùng model ở nhà bán
+            // khác (mỗi nhà bán thử một tin: các tin trùng tên của cùng nhà bán có cùng bảng thông số).
+            for (Offer other : offers) {
+                if (!specs.isEmpty() || other.productId().equals(viewed)) continue;
+                Long otherKey = CatalogRepository.key(other.productId());
+                List<Spec> borrowed = otherKey == null ? List.of() : ProductContent.specs(catalog.specs(otherKey));
+                if (borrowed.isEmpty()) continue;
+                specs = borrowed;
+                specsFrom = other.supplierName();
+            }
+            // CellphoneS để trống mô tả nhưng có "điểm nổi bật" dạng HTML trong thông số.
+            String description = ProductContent.descriptionHtml(row.description(), row.name());
+            if (description == null)
+                description = ProductContent.descriptionHtml(ProductContent.descriptionFromSpecs(specRows), row.name());
             return new Product(
                     Long.toString(row.key()),
                     row.name(),
@@ -274,17 +360,40 @@ public class CatalogService {
                     category == null ? CatalogLabels.UNCATEGORIZED_ID : category.id(),
                     category == null ? CatalogLabels.UNCATEGORIZED_NAME : category.name(),
                     category == null ? "store" : category.icon(),
-                    ProductContent.descriptionHtml(row.description(), row.name()),
-                    ProductContent.images(row.imageUrl(), catalog.listingImages(row.key())),
-                    ProductContent.specs(catalog.specs(row.key())),
-                    catalog.offersOfProduct(row.key()).stream()
-                            .filter(Offer::active)
-                            .toList());
+                    description,
+                    images(row),
+                    specs,
+                    specsFrom,
+                    offers);
         });
     }
 
     public Product product(String id) {
         return find(id).orElseThrow(ApiException::missing);
+    }
+
+    /** Ảnh của tin đăng, bỏ logo/banner của trang; không còn ảnh nào thì mượn ảnh của tin cùng model. */
+    private List<String> images(ProductRow row) {
+        Snapshot s = index.get();
+        List<String> own = ProductContent.images(row.imageUrl(), catalog.listingImages(row.key())).stream()
+                .filter(url -> !s.siteImages().contains(url))
+                .toList();
+        return own.isEmpty() ? ProductContent.images(s.imageOfModel(row.key()), List.of()) : own;
+    }
+
+    /**
+     * Một dòng cho mỗi nhà bán, rẻ trước. Nhà bán đăng một sản phẩm nhiều lần (máy trưng bày, giá khác nhau) thì giữ tin
+     * đang xem, nếu không thì tin tốt nhất (mua được, rẻ).
+     */
+    private static List<Offer> onePerRetailer(List<Offer> offers, String ownProductId) {
+        Map<String, Offer> chosen = new LinkedHashMap<>();
+        for (Offer offer : offers)
+            chosen.merge(Objects.toString(offer.supplierId(), offer.supplierName()), offer, (a, b) -> {
+                if (a.productId().equals(ownProductId)) return a;
+                if (b.productId().equals(ownProductId)) return b;
+                return Offer.BEST.compare(a, b) <= 0 ? a : b;
+            });
+        return chosen.values().stream().sorted(Offer.CHEAPEST).toList();
     }
 
     /** Tên sản phẩm từ chỉ mục (không truy vấn database); null nếu sản phẩm không còn bán. */
@@ -294,19 +403,23 @@ public class CatalogService {
         return entry == null ? null : entry.name();
     }
 
+    /**
+     * Sản phẩm đang bán theo chỉ mục trong bộ nhớ (không truy vấn database): đối chiếu sự kiện, mỗi lô tới 50 sự kiện,
+     * nên mỗi sự kiện một truy vấn tới database là quá chậm. Chỉ mục trễ tối đa một chu kỳ làm mới.
+     */
     public boolean productExists(String id) {
         Long key = CatalogRepository.key(id);
-        return key != null && !catalog.activeProducts(List.of(key)).isEmpty();
+        return key != null && index.get().byKey().containsKey(key);
     }
 
-    /** Giữ các mã là sản phẩm đang bán, theo thứ tự ban đầu (lọc mã do AI trả về). */
-    public List<String> activeProducts(List<String> ids) {
+    /** Giữ các mã là sản phẩm có trong catalog, theo thứ tự ban đầu (lọc mã do AI trả về). */
+    public List<String> knownProducts(List<String> ids) {
         Map<String, Long> keys = ids.stream()
                 .filter(id -> CatalogRepository.key(id) != null)
                 .collect(Collectors.toMap(id -> id, CatalogRepository::key, (a, b) -> a));
-        Set<Long> active = catalog.activeProducts(new LinkedHashSet<>(keys.values()));
+        Set<Long> known = catalog.knownProducts(new LinkedHashSet<>(keys.values()));
         return ids.stream()
-                .filter(id -> keys.containsKey(id) && active.contains(keys.get(id)))
+                .filter(id -> keys.containsKey(id) && known.contains(keys.get(id)))
                 .distinct()
                 .toList();
     }
@@ -324,7 +437,8 @@ public class CatalogService {
                 .map(CatalogRepository::key)
                 .filter(Objects::nonNull)
                 .toList();
-        return catalog.offers(keys).stream().collect(Collectors.toMap(Offer::id, Function.identity()));
+        // Pipeline lỡ để hai snapshot is_current cho một listing thì giữ dòng đầu, không làm hỏng cả giỏ hàng.
+        return catalog.offers(keys).stream().collect(Collectors.toMap(Offer::id, Function.identity(), (a, b) -> a));
     }
 
     public List<PricePoint> history(String offerId) {
@@ -334,31 +448,67 @@ public class CatalogService {
 
     /** Link trang nhà bán; chỉ chấp nhận https để không chuyển người dùng tới link lạ. */
     public URI sourceUrl(String offerId) {
-        URI url = URI.create(offer(offerId, false).sourceUrl());
+        URI url;
+        try {
+            url = URI.create(offer(offerId, false).sourceUrl());
+        } catch (IllegalArgumentException | NullPointerException e) {
+            // URL crawl sai định dạng (dấu cách, ký tự lạ) hoặc trống: báo 400 thay vì lỗi 500.
+            throw ApiException.invalid("Link nguồn không hợp lệ.");
+        }
         if (!"https".equalsIgnoreCase(url.getScheme()) || url.getHost() == null || url.getUserInfo() != null)
             throw ApiException.invalid("Link nguồn không hợp lệ.");
         return url;
     }
 
     /**
-     * Chào bán rẻ nhất còn hàng theo điều kiện đề xuất. preferences: brand, ram, storage.
+     * Chào bán rẻ nhất còn hàng theo điều kiện đề xuất. preferences: brand, ram, storage (ram/storage dạng 16GB, 1TB).
      * Danh mục là nhóm lớn thì gồm cả danh mục con; danh mục không tồn tại báo 400.
      */
     public List<Offer> recommendable(
             String categoryId, BigDecimal maxBudget, Map<String, String> preferences, int limit) {
+        Snapshot s = index.get();
         Set<Long> categories = null;
         if (categoryId != null) {
             Long key = CatalogRepository.key(categoryId);
-            Snapshot s = index.get();
             if (key == null || !s.categoryByKey().containsKey(key))
                 throw ApiException.invalid("Danh mục không tồn tại.");
-            categories = new HashSet<>(s.childrenByKey().getOrDefault(key, List.of()));
-            categories.add(key);
+            categories = s.coveredKeys(key);
         }
-        List<SpecFilter> specs = preferences.entrySet().stream()
-                .filter(e -> SPEC_NAMES.containsKey(e.getKey()))
-                .map(e -> new SpecFilter(SPEC_NAMES.get(e.getKey()), e.getValue()))
+        List<SpecMatch> specs = new ArrayList<>();
+        for (var preference : preferences.entrySet()) {
+            if (!SpecMatch.SPEC_NAMES.containsKey(preference.getKey())) continue;
+            SpecMatch match = SpecMatch.of(preference.getKey(), preference.getValue());
+            if (match == null) throw ApiException.invalid("RAM và ổ cứng ghi theo dạng 16GB hoặc 1TB.");
+            specs.add(match);
+        }
+        String brand = preferences.get("brand");
+        Set<Long> inCategory = categories;
+        // Lọc trên chỉ mục trong bộ nhớ (còn hàng, danh mục, giá thấp nhất, thương hiệu, cấu hình), rẻ trước. Database
+        // gói nhỏ đọc chậm khi dữ liệu chưa có sẵn trong bộ nhớ, nên database chỉ kiểm tra lại vài chục sản phẩm.
+        List<Entry> candidates = s.entries().stream()
+                .filter(e -> e.inStock() && e.minPrice() != null)
+                .filter(e -> inCategory == null || (e.categoryKey() != null && inCategory.contains(e.categoryKey())))
+                .filter(e -> maxBudget == null || e.minPrice().compareTo(maxBudget) <= 0)
+                .filter(e -> brand == null || brand.equalsIgnoreCase(e.brand()))
+                .filter(e -> specs.stream().allMatch(m -> m.matches(e.compactName(), e.filterSpecs())))
+                .sorted(Comparator.comparing(Entry::minPrice).thenComparingLong(Entry::key))
                 .toList();
-        return catalog.recommendable(categories, maxBudget, preferences.get("brand"), specs, limit);
+        // Giá thấp nhất trong chỉ mục có thể thuộc nhà bán đã hết hàng, nên database kiểm tra chính xác từng chào bán,
+        // theo lô rẻ trước; dừng khi sản phẩm kế tiếp không thể rẻ hơn kết quả thứ `limit` đã có.
+        List<Offer> found = new ArrayList<>();
+        for (int from = 0; from < candidates.size(); from += RECOMMEND_BATCH) {
+            List<Entry> batch = candidates.subList(from, Math.min(from + RECOMMEND_BATCH, candidates.size()));
+            found.addAll(catalog.buyableOffers(batch.stream().map(Entry::key).toList(), maxBudget));
+            found.sort(Offer.CHEAPEST);
+            int next = from + RECOMMEND_BATCH;
+            if (found.size() >= limit
+                    && (next >= candidates.size()
+                            || candidates
+                                            .get(next)
+                                            .minPrice()
+                                            .compareTo(found.get(limit - 1).price())
+                                    > 0)) break;
+        }
+        return List.copyOf(found.subList(0, Math.min(limit, found.size())));
     }
 }

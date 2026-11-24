@@ -39,3 +39,12 @@ test('ảnh lớn đã lỗi vẫn hiện lại khi chọn ảnh khác', () => {
     page.document.querySelectorAll('.gallery-thumb')[1].click();
     assert.equal(main.hidden, false);
 });
+
+test('ảnh nhỏ không tải được thì ẩn cả nút, không để ô ảnh vỡ', () => {
+    const page = load({
+        html: `<div class="gallery-thumbs"><button type="button" class="gallery-thumb" data-gallery-src="https://cdn.example.com/x.png"><img src="https://cdn.example.com/x.png" alt=""></button></div>`,
+    });
+    const thumb = page.document.querySelector('.gallery-thumb');
+    thumb.querySelector('img').dispatchEvent(new page.window.Event('error'));
+    assert.equal(thumb.hidden, true);
+});

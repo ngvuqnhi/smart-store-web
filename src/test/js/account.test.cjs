@@ -225,6 +225,34 @@ test('lịch sử đề xuất tóm tắt bằng tên danh mục, ngân sách v�
     }
 });
 
+test('lịch sử đề xuất sau khi pipeline nạp lại: danh mục/sản phẩm đã gỡ được ghi rõ, không hiện null', async () => {
+    const page = historyPage({
+        requests: [
+            {id: 'r1', category_id: '18', category_name: null, max_budget: null, item_count: 1, requested_at: at(0)},
+            {id: 'r2', category_id: null, category_name: null, max_budget: null, item_count: 0, requested_at: at(0)},
+        ],
+        detail: {
+            items: [{product_id: null, product_name: null, supplier_name: null, price_snapshot: '1500000.00'}],
+        },
+    });
+    try {
+        await until(() => page.document.querySelectorAll('#recommendation-history .history-toggle').length === 2);
+        const [gone, all] = page.document.querySelectorAll('#recommendation-history .history-toggle');
+        assert.equal(
+            gone.querySelector('.history-title').textContent,
+            'Danh mục không còn trong catalog · mọi mức giá',
+        );
+        assert.equal(all.querySelector('.history-title').textContent, 'Mọi danh mục · mọi mức giá');
+        gone.click();
+        await until(() => page.document.querySelector('.history-results li'));
+        const li = page.document.querySelector('.history-results li');
+        assert.equal(li.textContent, 'Sản phẩm không còn bán · 1.500.000 ₫');
+        assert.equal(li.querySelector('a'), null);
+    } finally {
+        page.close();
+    }
+});
+
 test('hội thoại đã lưu hiện tiêu đề, thời gian và mở đúng hội thoại trong trợ lý', async () => {
     const page = historyPage({conversations: [{id: 'c7', title: 'So sánh nhà cung cấp giúp tôi', updated_at: at(0)}]});
     try {

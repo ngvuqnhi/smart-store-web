@@ -42,7 +42,7 @@
 
     function renderStats(host, dashboard) {
         const tiles = [
-            {label: 'Sản phẩm đang bán', value: dashboard.products, hint: 'Trong catalog phục vụ web'},
+            {label: 'Sản phẩm trong catalog', value: dashboard.products, hint: 'Mọi tin đăng của các nhà bán'},
             {label: 'Tài khoản', value: dashboard.users, hint: 'Khách hàng và quản trị viên'},
             {label: 'Yêu cầu đề xuất', value: dashboard.requests, hint: 'Đã lưu kèm kết quả'},
             {label: 'Sự kiện hành vi', value: dashboard.events, hint: 'Ghi nhận từ trình duyệt'},

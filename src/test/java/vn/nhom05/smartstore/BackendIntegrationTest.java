@@ -15,6 +15,8 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -37,6 +39,10 @@ class BackendIntegrationTest {
 
     @Autowired
     JdbcTemplate db;
+
+    @Autowired
+    @Qualifier("seedAccounts")
+    ApplicationRunner seedAccounts;
 
     @Autowired
     CatalogService catalog;
@@ -175,15 +181,29 @@ class BackendIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"quantity\":1}"))
                 .andExpect(status().isConflict());
-        // Pipeline ẩn listing: món vẫn nằm trong giỏ nhưng được đánh dấu ngừng hiển thị.
+        // is_active=false của listing là cờ chất lượng bản Gold, không phải ngừng bán: món vẫn hiển thị và mua được.
         db.update("UPDATE public.product_listings SET is_active=false WHERE listing_key=?", Long.valueOf(offer));
         try {
             mvc.perform(get("/api/v1/cart").session(a.session()))
-                    .andExpect(jsonPath("$.items[0].offer.active").value(false))
+                    .andExpect(jsonPath("$.items[0].offer.active").value(true))
                     .andExpect(jsonPath("$.items[0].productName")
                             .value(catalog.product(laptopId()).name()));
         } finally {
             db.update("UPDATE public.product_listings SET is_active=true WHERE listing_key=?", Long.valueOf(offer));
+        }
+        // Nhà bán bị tắt hẳn (retailers.is_active=false): món vẫn nằm trong giỏ nhưng đánh dấu ngừng hiển thị.
+        db.update(
+                "UPDATE public.retailers SET is_active=false WHERE retailer_key="
+                        + "(SELECT retailer_key FROM public.product_listings WHERE listing_key=?)",
+                Long.valueOf(offer));
+        try {
+            mvc.perform(get("/api/v1/cart").session(a.session()))
+                    .andExpect(jsonPath("$.items[0].offer.active").value(false));
+        } finally {
+            db.update(
+                    "UPDATE public.retailers SET is_active=true WHERE retailer_key="
+                            + "(SELECT retailer_key FROM public.product_listings WHERE listing_key=?)",
+                    Long.valueOf(offer));
         }
         mvc.perform(put("/api/v1/cart/items/not-a-key")
                         .session(a.session())
@@ -393,6 +413,58 @@ class BackendIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"maxBudget\":\"1.001\"}"))
                 .andExpect(status().isBadRequest());
+        // RAM/ổ cứng chỉ nhận dạng 16GB, 1TB (không có ký tự đại diện như % để "khớp mọi thứ").
+        for (String ram : new String[] {"%", "16", "DDR4"})
+            mvc.perform(post("/api/v1/recommendations")
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"preferences\":{\"ram\":\"" + ram + "\"}}"))
+                    .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void cartDropsListingsThePipelineRemovedAndSaysSo() throws Exception {
+        Login a = user();
+        mvc.perform(put("/api/v1/cart/items/" + available())
+                        .session(a.session())
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantity\":1}"))
+                .andExpect(status().isOk());
+        // Pipeline nạp lại với mã mới: listing 999999999 không còn trong catalog.
+        db.update(
+                "INSERT INTO app.cart_items(cart_id,listing_key,quantity) SELECT id,'999999999',3 FROM app.carts WHERE user_id=?",
+                UUID.fromString(a.id()));
+        mvc.perform(get("/api/v1/cart").session(a.session()))
+                .andExpect(jsonPath("$.removedItems").value(1))
+                .andExpect(jsonPath("$.quantity").value(1))
+                .andExpect(jsonPath("$.items", hasSize(1)));
+        assertThat(db.queryForObject(
+                        "SELECT count(*) FROM app.cart_items WHERE listing_key='999999999'", Integer.class))
+                .isZero();
+        mvc.perform(get("/api/v1/cart").session(a.session()))
+                .andExpect(jsonPath("$.removedItems").value(0));
+    }
+
+    @Test
+    void adminCatalogStatusCountsEveryListingOfASupplier() throws Exception {
+        // is_active=false là cờ chất lượng của bản Gold (nguồn crawl lỗi làm cả nguồn thành false), không phải ngừng
+        // bán:
+        // số chào bán ở trang quản trị vẫn khớp trang nhà bán và không giảm.
+        long fptShop = catalog.suppliers().stream()
+                .filter(s -> s.id().equals("5"))
+                .findFirst()
+                .orElseThrow()
+                .listingCount();
+        db.update("UPDATE public.product_listings SET is_active=false WHERE retailer_key=5");
+        try {
+            mvc.perform(get("/api/v1/admin/catalog-status").session(login("admin@example.test", "DemoAdmin123!")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.id=='5')].offers").value(contains((int) fptShop)))
+                    .andExpect(jsonPath("$[?(@.id=='5')].last_crawled_at").value(contains(notNullValue())));
+        } finally {
+            db.update("UPDATE public.product_listings SET is_active=true WHERE retailer_key=5");
+        }
     }
 
     @Test
@@ -456,6 +528,29 @@ class BackendIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"role\":\"CUSTOMER\",\"status\":\"LOCKED\"}"))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void demoAccountsAreRestoredOnStartup() throws Exception {
+        // Lỡ khóa, đổi quyền hay đổi mật khẩu tài khoản thử khi test: khởi động lại là về như cũ.
+        db.update(
+                "UPDATE app.users SET role='ADMIN', status='LOCKED', password_hash='x' WHERE email=?",
+                "customer@example.test");
+        seedAccounts.run(null);
+        assertThat(db.queryForMap("SELECT role, status FROM app.users WHERE email=?", "customer@example.test"))
+                .containsEntry("role", "CUSTOMER")
+                .containsEntry("status", "ACTIVE");
+        mvc.perform(get("/api/v1/me").session(login("customer@example.test", "DemoCustomer123!")))
+                .andExpect(jsonPath("$.role").value("CUSTOMER"));
+        mvc.perform(get("/api/v1/admin/dashboard").session(login("admin@example.test", "DemoAdmin123!")))
+                .andExpect(status().isOk());
+        // Không ghi gì khi tài khoản đã đúng (mật khẩu không bị băm lại mỗi lần khởi động).
+        String hash = db.queryForObject(
+                "SELECT password_hash FROM app.users WHERE email=?", String.class, "customer@example.test");
+        seedAccounts.run(null);
+        assertThat(db.queryForObject(
+                        "SELECT password_hash FROM app.users WHERE email=?", String.class, "customer@example.test"))
+                .isEqualTo(hash);
     }
 
     @Test
@@ -544,18 +639,19 @@ class BackendIntegrationTest {
         mvc.perform(get("/api/v1/products").param("page", "99999").param("size", "100"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items", hasSize(0)))
-                .andExpect(jsonPath("$.total").value(20));
+                .andExpect(jsonPath("$.total")
+                        .value(23)); // 20 mẫu + 1 model ở 2 nhà bán (V5_2) + 2 sản phẩm có tin trùng (V5_4)
         mvc.perform(get("/api/v1/products").param("page", "2147483647")).andExpect(status().isBadRequest());
     }
 
     @Test
-    void migrationsCreateAppTablesAndDevCatalogMirrorsSupabase() {
+    void migrationsCreateAppTablesAndDevCatalogMirrorsProduction() {
         // Flyway tạo 9 bảng của web trong app; serving cũ vẫn còn nhưng web không đọc nữa.
         assertThat(db.queryForObject(
                         "SELECT count(*) FROM information_schema.tables WHERE table_schema='app' AND table_type='BASE TABLE'",
                         Long.class))
                 .isEqualTo(9);
-        // Dev/test dựng catalog cùng cấu trúc Supabase public: khóa bigint và product_catalog_current.
+        // Dev/test dựng catalog cùng cấu trúc public của database dùng chung: khóa bigint và product_catalog_current.
         assertThat(db.queryForList(
                         "SELECT table_name FROM information_schema.columns WHERE table_schema='public'"
                                 + " AND column_name IN ('product_key','listing_key') AND data_type='bigint'",

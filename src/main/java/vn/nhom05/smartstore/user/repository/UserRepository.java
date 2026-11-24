@@ -73,7 +73,7 @@ public class UserRepository {
                 passwordHash);
     }
 
-    /** Tạo tài khoản nếu email chưa có (dùng cho tài khoản dùng thử ở môi trường dev/test). */
+    /** Tạo tài khoản nếu email chưa có (dùng cho tài khoản thử cố định). */
     public void insertIfAbsent(String email, String fullName, String passwordHash, String role) {
         db.update(
                 "INSERT INTO app.users(email,full_name,password_hash,role) VALUES (?,?,?,?) ON CONFLICT DO NOTHING",
@@ -81,6 +81,10 @@ public class UserRepository {
                 fullName,
                 passwordHash,
                 role);
+    }
+
+    public void updatePasswordHash(UUID id, String passwordHash) {
+        db.update("UPDATE app.users SET password_hash=? WHERE id=?", passwordHash, id);
     }
 
     public void updateProfile(UUID id, String fullName, boolean trackingOptOut) {

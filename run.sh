@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Nạp biến từ .env rồi chạy web (macOS/Linux); tương đương run-supabase.ps1 trên Windows.
-# Dùng: ./run-supabase.sh            (mặc định: spring-boot:run)
-#       ./run-supabase.sh verify     (truyền tham số khác cho Maven)
+# Nạp biến từ .env rồi chạy web (macOS/Linux); tương đương run.ps1 trên Windows.
+# Dùng: ./run.sh            (mặc định: spring-boot:run)
+#       ./run.sh verify     (truyền tham số khác cho Maven)
 set -euo pipefail
 cd "$(dirname "$0")"
 

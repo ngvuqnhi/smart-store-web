@@ -23,10 +23,11 @@ public class SampleChatProvider implements ChatProvider {
 
     @Override
     public Reply reply(String message) {
-        String text = Formats.normalize(message);
-        // Khớp tên danh mục tiếng Việt đã bỏ dấu ("man hinh", "laptop", "chuot"...), danh mục nhiều sản phẩm trước.
+        String text = " " + words(message) + " ";
+        // Khớp nguyên từ tên danh mục tiếng Việt đã bỏ dấu ("man hinh", "laptop", "chuot"...), danh mục nhiều sản phẩm
+        // trước. Nguyên từ để "LG gram" không bị hiểu là danh mục RAM.
         String category = catalog.categories().stream()
-                .filter(c -> c.code() != null && text.contains(Formats.normalize(c.name())))
+                .filter(c -> c.code() != null && text.contains(" " + words(c.name()) + " "))
                 .map(Category::id)
                 .findFirst()
                 .orElse("");
@@ -38,5 +39,10 @@ public class SampleChatProvider implements ChatProvider {
         return new Reply(
                 "Trả lời mẫu, chưa kết nối AI. Bạn có thể xem bảng so sánh giá giữa các nhà bán, hoặc dùng trang Đề xuất để lọc theo ngân sách. Các thẻ dưới đây chỉ minh họa theo danh mục nhận diện được.",
                 ids);
+    }
+
+    /** Bỏ dấu, viết thường, chỉ giữ chữ/số cách nhau một khoảng trắng. */
+    private static String words(String text) {
+        return Formats.normalize(text).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
     }
 }

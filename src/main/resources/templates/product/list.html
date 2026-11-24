@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments/head :: head(${pageTitle})}"></head><body><header th:replace="~{fragments/header :: header}"></header>
 <main id="main-content" class="container page-content">
-<div class="page-heading"><p class="eyebrow">Product catalog</p><h1 th:text="${categoryName != null ? categoryName : 'Khám phá sản phẩm'}">Khám phá sản phẩm</h1><p>Công nghệ cho công việc. Lựa chọn phù hợp với bạn.</p></div>
+<div class="page-heading"><p class="eyebrow">Sản phẩm</p><h1 th:text="${categoryName != null ? categoryName : 'Khám phá sản phẩm'}">Khám phá sản phẩm</h1><p>Công nghệ cho công việc. Lựa chọn phù hợp với bạn.</p></div>
 <form class="filter-bar panel" th:action="@{/products}" method="get">
   <label class="search-field">Tìm kiếm<input type="search" name="q" th:value="${q}" maxlength="200" placeholder="Tên sản phẩm, thương hiệu... (gõ không dấu cũng được)"></label>
   <label>Danh mục<select name="category"><option value="">Tất cả danh mục</option><option th:if="${categoryName != null and !#lists.contains(categories.![id], category)}" th:value="${category}" th:text="${categoryName}" selected></option><option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name + ' (' + #numbers.formatInteger(c.productCount, 1, 'POINT') + ')'}" th:selected="${category == c.id}"></option></select></label>

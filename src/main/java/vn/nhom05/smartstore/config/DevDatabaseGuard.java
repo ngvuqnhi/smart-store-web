@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Profile;
 
 /**
  * Profile dev nạp catalog mẫu (db/dev) và tạo tài khoản demo có mật khẩu công khai. Chặn chạy dev với database không
- * nằm trên máy này (ví dụ Supabase) trước khi Flyway chạy, để dữ liệu mẫu không lẫn vào database dùng chung.
+ * nằm trên máy này (ví dụ Neon) trước khi Flyway chạy, để dữ liệu mẫu không lẫn vào database dùng chung.
  */
 @Configuration
 @Profile("dev")
@@ -28,8 +28,8 @@ public class DevDatabaseGuard {
             throw new IllegalStateException(
                     "Profile dev nạp dữ liệu mẫu và tài khoản demo nên chỉ chạy với database trên"
                             + " máy này, nhưng database đang trỏ tới " + hosts(url)
-                            + ". Khi nối Supabase hoặc database dùng"
-                            + " chung, chạy với SPRING_PROFILES_ACTIVE=prod.");
+                            + ". Database dùng chung đặt bằng SHARED_DB_* và chạy với"
+                            + " SPRING_PROFILES_ACTIVE=prod.");
     }
 
     /** jdbc:postgresql://host[:port][,host2[:port]]/db?... — mọi host phải là máy này; không ghi host là localhost. */

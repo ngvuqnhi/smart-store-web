@@ -1,6 +1,10 @@
 package vn.nhom05.smartstore.product.dto;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
 import java.util.Set;
 import vn.nhom05.smartstore.common.Formats;
 
@@ -21,6 +25,19 @@ public record Offer(
         boolean active) {
     private static final Set<String> BUYABLE = Set.of("IN_STOCK", "LOW_STOCK");
 
+    /** Rẻ trước (chưa có giá xếp cuối); cùng giá thì theo mã tin đăng để thứ tự luôn ổn định. */
+    public static final Comparator<Offer> CHEAPEST = Comparator.comparing(
+                    Offer::price, Comparator.nullsLast(Comparator.<BigDecimal>naturalOrder()))
+            .thenComparingLong(Offer::listingOrder);
+
+    /** Chào bán tốt nhất, dùng chung cho thẻ, trang chi tiết, bảng so sánh: mua được trước, rồi rẻ trước. */
+    public static final Comparator<Offer> BEST =
+            Comparator.comparing(Offer::available).reversed().thenComparing(CHEAPEST);
+
+    private static long listingOrder(Offer offer) {
+        return offer.id() != null && offer.id().matches("\\d{1,18}") ? Long.parseLong(offer.id()) : Long.MAX_VALUE;
+    }
+
     /** Chỉ mua được khi có giá và nguồn xác nhận còn hàng; UNKNOWN không tính là còn. */
     public boolean available() {
         return active && price != null && BUYABLE.contains(availability);
@@ -30,6 +47,14 @@ public record Offer(
         return Formats.money(price);
     }
 
+    private static final DateTimeFormatter CRAWLED =
+            DateTimeFormatter.ofPattern("HH:mm · dd/MM/yyyy").withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
+
+    /** Thời điểm giá được ghi nhận (observed_at), giờ Việt Nam, ví dụ "22:30 · 01/11/2026"; null nếu chưa có. */
+    public String crawledLabel() {
+        return crawledAt == null ? null : CRAWLED.format(Instant.parse(crawledAt));
+    }
+
     public String stockLabel() {
         return !active
                 ? "Ngừng hiển thị"
@@ -37,6 +62,7 @@ public record Offer(
                     case "IN_STOCK" -> "Còn hàng";
                     case "LOW_STOCK" -> "Sắp hết hàng";
                     case "OUT_OF_STOCK" -> "Hết hàng";
+                    case "PRE_ORDER" -> "Đặt trước";
                     default -> "Chưa rõ tình trạng";
                 };
     }

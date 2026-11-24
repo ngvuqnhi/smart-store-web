@@ -6,6 +6,6 @@ spring:
   flyway:
     locations: classpath:db/migration,classpath:db/dev
 app:
-  sample-data: true
+  demo-accounts: true
   demo-admin-password: DemoAdmin123!
   demo-customer-password: DemoCustomer123!

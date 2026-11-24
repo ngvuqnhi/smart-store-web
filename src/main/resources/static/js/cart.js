@@ -7,6 +7,12 @@
         let cart = {items: []};
         const itemHost = document.getElementById('cart-items');
         function render() {
+            if (cart.removedItems > 0) {
+                window.storeToast?.(
+                    cart.removedItems +
+                        ' món trong giỏ không còn trên catalog (nhà bán vừa cập nhật) nên đã được bỏ khỏi giỏ.',
+                );
+            }
             const quantity = cart.quantity || 0;
             document.querySelectorAll('[data-cart-count]').forEach(node => {
                 node.textContent = quantity;
@@ -16,7 +22,7 @@
             itemHost.replaceChildren();
             for (const item of cart.items) {
                 const row = api.element('article', undefined, 'panel cart-item');
-                const link = api.element('a', [item.productName, item.offer.supplierName].filter(Boolean).join(' · '));
+                const link = api.element('a', item.productName || 'Sản phẩm');
                 link.href = '/products/' + encodeURIComponent(item.productId);
                 const available =
                     item.offer.active &&

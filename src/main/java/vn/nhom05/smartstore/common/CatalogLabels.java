@@ -66,7 +66,31 @@ public final class CatalogLabels {
             Map.entry("smart_home", new Label("Nhà thông minh", "store")),
             Map.entry("gaming_devices", new Label("Thiết bị chơi game", "store")),
             Map.entry("home_appliances", new Label("Gia dụng", "store")),
-            Map.entry("software", new Label("Phần mềm", "store")));
+            Map.entry("software", new Label("Phần mềm", "store")),
+            // Danh mục gốc của nhà bán (category_status UNKNOWN, không có danh mục cha) mà pipeline gắn thẳng sản phẩm.
+            // Cùng
+            // nghĩa thì đặt cùng tên với danh mục cấu hình để web gộp thành một mục (CatalogIndex).
+            Map.entry("accessories", new Label("Phụ kiện", "store")),
+            Map.entry("apple", new Label("Sản phẩm Apple", "store")),
+            Map.entry("audio_devices", new Label("Thiết bị âm thanh", "store")),
+            Map.entry("camera", new Label("Camera", "store")),
+            Map.entry("clearance_items", new Label("Hàng thanh lý", "store")),
+            Map.entry("components", new Label("Linh kiện máy tính", "cpu")),
+            Map.entry("computer_monitors", new Label("Màn hình", "monitor")),
+            Map.entry("desktop_computers", new Label("Máy tính để bàn", "pc")),
+            Map.entry("gaming_computers", new Label("Máy tính gaming", "pc")),
+            Map.entry("laptop", new Label("Laptop", "laptop")),
+            Map.entry("mobile_devices", new Label("Điện thoại", "store")),
+            Map.entry("mobile_devices_and_tablets", new Label("Điện thoại & máy tính bảng", "store")),
+            Map.entry("monitor", new Label("Màn hình", "monitor")),
+            Map.entry("networking_devices", new Label("Thiết bị mạng", "network")),
+            Map.entry("pc", new Label("Máy tính để bàn", "pc")),
+            Map.entry("pc_components", new Label("Linh kiện máy tính", "cpu")),
+            Map.entry("ram", new Label("RAM", "ram")),
+            Map.entry("recording_microphone", new Label("Micro", "store")),
+            Map.entry("storage_devices", new Label("Thiết bị lưu trữ", "ssd")),
+            Map.entry("tablet", new Label("Máy tính bảng", "store")),
+            Map.entry("tech_toys", new Label("Đồ chơi công nghệ", "store")));
 
     private static final Map<String, String> RETAILERS = Map.of(
             "cellphones", "CellphoneS",

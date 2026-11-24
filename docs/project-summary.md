@@ -1,143 +1,136 @@
 # Tổng kết công việc và chức năng Smart Store Web
 
-Cập nhật ngày **05/11/2026** theo code, cấu hình, SQL và tài liệu hiện có trong repository.
+Cập nhật ngày **24/11/2026** theo code, cấu hình, SQL, tài liệu trong repository và dữ liệu thật trên database dùng chung (Neon, database `web_app`; trước 24/11 là Supabase).
 
-Smart Store Web là website hỗ trợ tìm kiếm sản phẩm công nghệ, chọn cấu hình, so sánh chào bán giữa các nhà cung cấp, nhận đề xuất và chuyển sang trang nhà cung cấp để mua. Project hiện đã có backend và giao diện nối PostgreSQL bằng dữ liệu mẫu. Tích hợp dữ liệu Gold, AI thật và cá nhân hóa chưa hoàn thành.
+Smart Store Web là website hỗ trợ tìm kiếm sản phẩm công nghệ, so sánh giá cùng model giữa các nhà cung cấp, nhận đề xuất và chuyển sang trang nhà cung cấp để mua. Web đã chạy trên **catalog thật do pipeline của nhóm dữ liệu ghi** (26.299 sản phẩm từ 6 nhà bán; ghi vào Supabase, chép nguyên sang Neon ngày 24/11). Tích hợp AI thật, cá nhân hóa và gửi sự kiện cho nhóm dữ liệu chưa hoàn thành.
 
-Tài liệu này gồm hai phần: **những công việc đã thực hiện**, sau đó là **chức năng và trạng thái của project**. Đây là tổng kết trạng thái hiện tại, không phải nhật ký commit hoặc xác nhận hệ thống đã sẵn sàng triển khai công khai.
+Tài liệu gồm hai phần: **những công việc đã thực hiện**, sau đó là **chức năng và trạng thái của project**. Đây là tổng kết trạng thái hiện tại, không phải nhật ký commit hoặc xác nhận hệ thống đã sẵn sàng triển khai công khai.
 
 ## 1. Những công việc đã thực hiện
 
 ### 1.1. Thống nhất phạm vi và quy tắc nghiệp vụ
 
-- Xác định website dừng ở tìm kiếm, so sánh, đề xuất và chuyển người dùng sang nhà cung cấp; không xử lý đơn hàng, thanh toán, vận chuyển.
-- Loại bỏ phương án tài khoản nhà bán, nhà bán tự sửa giá và Admin duyệt thay đổi giá. Nhà cung cấp là dữ liệu nguồn, không phải vai trò đăng nhập.
-- Thống nhất tài khoản trong hệ thống chỉ có CUSTOMER và ADMIN. Khách chưa đăng nhập vẫn được sử dụng các chức năng công khai; dữ liệu cá nhân cần phiên đăng nhập.
-- Tách mẫu sản phẩm, biến thể cấu hình và chào bán. Chỉ so sánh giá giữa các nhà cung cấp khi cùng biến thể; phạm vi sản phẩm là hàng mới.
-- Thống nhất giỏ nhu cầu, hoạt động, lịch sử đề xuất và hội thoại lưu trong database. Đăng xuất không xóa các dữ liệu này.
-- Thống nhất giá dùng `NUMERIC(19,2)` ở PostgreSQL, `BigDecimal` ở Java, đơn vị VND; giá chưa biết là NULL.
-- Dùng trạng thái IN_STOCK, LOW_STOCK, OUT_OF_STOCK, UNKNOWN; không giả định có số lượng tồn kho. Số lượng trong giỏ là nhu cầu của người dùng, không giữ hàng.
+- Website dừng ở tìm kiếm, so sánh, đề xuất và chuyển người dùng sang nhà cung cấp; không xử lý đơn hàng, thanh toán, vận chuyển.
+- Không có tài khoản nhà bán, nhà bán tự sửa giá hay Admin duyệt giá. Nhà cung cấp là dữ liệu nguồn, không phải vai trò đăng nhập.
+- Tài khoản chỉ có CUSTOMER và ADMIN. Khách chưa đăng nhập dùng được các chức năng công khai; dữ liệu cá nhân cần phiên đăng nhập.
+- Catalog do pipeline ghi, web chỉ đọc. Theo cách pipeline tạo dữ liệu, mỗi trang nhà bán là một sản phẩm; web so sánh giá các sản phẩm cùng model (`product_group_key`).
+- Giỏ nhu cầu, hoạt động, lịch sử đề xuất và hội thoại lưu trong database. Đăng xuất không xóa các dữ liệu này.
+- Tiền dùng `NUMERIC`/`BigDecimal`, đơn vị VND; giá 0 hoặc NULL là chưa có giá. Tình trạng hàng suy ra từ dữ liệu crawl (còn hàng, hết hàng, đặt trước, chưa rõ); số lượng trong giỏ là nhu cầu, không giữ hàng.
 
-### 1.2. Rà soát và hoàn thiện bộ sơ đồ
+### 1.2. Bộ sơ đồ
 
-Đã chỉnh lại tên chức năng, vai trò, quan hệ và bố cục các sơ đồ theo phạm vi đã thống nhất. Mỗi loại hiện giữ một file chính; sheet đầu là tổng quan đầy đủ, các sheet sau trình bày từng nhóm.
+Mỗi loại giữ một file chính; sheet đầu là tổng quan đầy đủ, các sheet sau trình bày từng nhóm. Ngày 23/11, ERD và schema được vẽ lại theo catalog thật của pipeline.
 
 | Sơ đồ | Nội dung hiện có | File |
 | --- | --- | --- |
-| Use case UML | 25 use case, 5 actor, 40 association trực tiếp và 4 extend trên sheet tổng quan; tổng cộng 5 sheet | [use-case-final.drawio](diagrams/use-case-final.drawio) |
-| ERD Chen | 12 thực thể, 16 quan hệ, thuộc tính và lực lượng tham gia; tổng cộng 5 sheet | [erd-chen-final.drawio](diagrams/erd-chen-final.drawio) |
-| Schema quan hệ | 15 bảng, 13 khóa ngoại, cột/kiểu dữ liệu/ràng buộc; tổng cộng 6 sheet | [schema-decimal.drawio](diagrams/schema-decimal.drawio) |
+| Use case UML | 25 use case, 5 actor, 40 association trực tiếp và 4 extend trên sheet tổng quan; 5 sheet | [use-case-final.drawio](diagrams/use-case-final.drawio) |
+| ERD Chen | 12 thực thể, 17 quan hệ (catalog: danh mục, sản phẩm, nhóm model, tin đăng, nhà bán, quan sát giá); 5 sheet | [erd-chen-final.drawio](diagrams/erd-chen-final.drawio) |
+| Schema quan hệ | 16 bảng (7 catalog `public` web đọc, 9 `app` web ghi), 15 khóa ngoại; 6 sheet | [schema-decimal.drawio](diagrams/schema-decimal.drawio) |
 
-Đã bỏ quan hệ extend không phù hợp giữa đăng ký, đăng nhập và đăng xuất; actor nối trực tiếp tới chức năng họ sử dụng. Chức năng dùng chung không bị nhân đôi trong tổng quan. Sơ đồ vẫn bao gồm AI và DE theo phạm vi hoàn thiện của đồ án, dù hai tích hợp này chưa chạy trong backend.
+`scripts/check-schema.py` đối chiếu sơ đồ schema với migration V1 và bản sao catalog dùng cho dev/test; chạy trong CI. Thay đổi so với thiết kế 04/11 và lý do được ghi trong [diagram-review.md](diagram-review.md).
 
-Đã đổi ký hiệu cột tùy chọn từ `?` sang `NULL`, đổi `categories.icon` thành `icon_url TEXT`, thống nhất năm cột tiền/ngân sách và giữ timestamp đúng kiểu dữ liệu. Ba quan hệ nhiều–nhiều có thuộc tính được ánh xạ thành `cart_items`, `recommendation_results`, `chat_message_products`.
-
-### 1.3. Triển khai database và dữ liệu mẫu
-
-Đã bật Flyway và đồng bộ [V1__init_schema.sql](../src/main/resources/db/migration/V1__init_schema.sql) với schema hiện hành. Database chia thành hai schema:
+### 1.3. Database và dữ liệu
 
 | Schema | Các bảng | Trách nhiệm |
 | --- | --- | --- |
-| `serving` | categories, products, product_variants, suppliers, offers, price_history | Catalog và giá; hiện được nạp bằng seed, sau này nhận dữ liệu từ pipeline Gold; code web chỉ đọc |
-| `app` | users, carts, cart_items, events, recommendation_requests, recommendation_results, chat_conversations, chat_messages, chat_message_products | Dữ liệu phát sinh từ hoạt động của website |
+| `public` | categories, product_groups, products, product_specifications, product_listings, product_listing_snapshots, retailers | Catalog thật do pipeline ghi; web chỉ đọc |
+| `app` | users, carts, cart_items, events, recommendation_requests, recommendation_results, chat_conversations, chat_messages, chat_message_products | Dữ liệu phát sinh từ website, tạo bằng Flyway (V1) |
 
-Đã thêm khóa chính/khóa ngoại, ràng buộc duy nhất, kiểm tra giá, số lượng giỏ, role/status, kiểu JSON object và các chỉ mục phục vụ truy vấn. Mỗi tài khoản có tối đa một giỏ; email duy nhất không phân biệt hoa thường. Không cascade xóa catalog vào dữ liệu đang tham chiếu.
+Bảng `app` có khóa chính/khóa ngoại, ràng buộc duy nhất, kiểm tra giá, số lượng giỏ, role/status, kiểu JSON object và các chỉ mục phục vụ truy vấn. Mã catalog trong `app` (`listing_key`, `product_key`, `category_key`) là mã logic dạng chữ, không có khóa ngoại, vì pipeline cấp lại khóa sau mỗi lần nạp. Schema `serving` của thiết kế cũ vẫn do V1 tạo nhưng trống và không dùng.
 
-[V2__sample_catalog.sql](../src/main/resources/db/dev/V2__sample_catalog.sql) cung cấp bộ mẫu:
+Dữ liệu thật ngày 24/11: 26.299 sản phẩm = 26.299 tin đăng, 6 nhà bán, 73 danh mục sau khi gộp; giá mới nhất ghi nhận 01/11 (FPT Shop 20/10). Database `web_app` trên Neon khoảng 231 MB (trên Supabase khoảng 476 MB, gồm cả schema hệ thống của Supabase), schema `app` khoảng 1,1 MB.
 
-| Thành phần | Số lượng |
-| --- | --- |
-| Danh mục | 8 |
-| Sản phẩm | 14 |
-| Biến thể | 19 |
-| Nhà cung cấp | 6 |
-| Chào bán | 114 |
-| Mốc lịch sử giá | 228 |
+**Chuyển database sang Neon (24/11).** Cả nhóm chuyển từ Supabase sang Neon (project "IT Advisor", nhánh `develop`), mỗi nhóm một database: web dùng `web_app` với role `webui_app`, nhóm AI dùng `serving-db` (pipeline Gold đồng bộ bảng `catalog_*`). `scripts/copy-database.sh` chép `public`, `app` và `serving` từ Supabase (chỉ đọc nguồn) rồi đối chiếu: 29 bảng, số dòng, index, ràng buộc và giá trị sequence khớp; lịch sử Flyway đi cùng nên web không chạy lại V1. Pipeline Gold hiện ghi vào `serving-db`, chưa ghi vào `web_app`, nên catalog của web đứng ở bản chép ngày 24/11 cho tới khi nhóm chốt cách cập nhật.
 
-Bộ mẫu có nhiều cấu hình laptop, giá chưa biết và các trạng thái còn/hết/chưa rõ hàng để kiểm tra nghiệp vụ. Sáu tên nguồn hiện dùng là FPT Shop, CellphoneS, PhongVũ, Thuận Computer, Hoàng Hà Mobile và Phúc Anh. **Đã xác nhận NVT là Thuận Computer; giữ mã nguồn `nvt`, hiển thị Thuận Computer.** Giá và tình trạng là giả lập; URL mua dùng example.com, không phải link bán hàng thật.
+Dev/test dùng PostgreSQL trên máy với catalog mẫu (`db/dev`): bản sao các bảng `public` cùng cấu trúc catalog thật và dữ liệu mô phỏng các đặc điểm thật (trạng thái danh mục, nhóm cùng model, thông số dạng mã, tin trùng tên). Profile dev tự dừng nếu trỏ tới database không nằm trên máy, để dữ liệu mẫu không lọt vào database dùng chung.
 
-Seed và tài khoản mẫu chỉ được cấu hình cho dev/test. Đã tách cấu hình prod; V3 cập nhật tên nguồn nvt thành Thuận Computer ở dev/test; V1/V2/V3 đã áp dụng không được sửa lại, thay đổi tiếp theo cần migration mới với số chưa trùng, từ V4.
+### 1.4. Backend
 
-### 1.4. Xây dựng backend
-
-Backend sử dụng Java 21, Spring Boot 3.5, Spring MVC, Spring Security, JDBC, Flyway và PostgreSQL. Các nhóm chức năng đã có code và API:
+Java 21, Spring Boot 3.5, Spring MVC, Spring Security, JDBC, Flyway, PostgreSQL (Neon; trước 24/11 là Supabase). Mỗi chức năng chia `controller → service → repository` (`dto`, `provider` cho nguồn AI); `ArchitectureTest` kiểm tra tự động: chỉ repository viết SQL, controller không gọi repository, service không đọc HTTP request, các chức năng gọi service của nhau chứ không dùng repository của chức năng khác.
 
 | Nhóm code | Công việc đã thực hiện |
 | --- | --- |
-| `user` | Đăng ký, lấy/cập nhật hồ sơ, tài khoản đang đăng nhập; lưu trữ bảng tài khoản |
-| `config` | Bảo mật phiên, đăng nhập/đăng xuất, CSRF, BCrypt, JSON decimal và tài khoản mẫu |
-| `product` | Đọc danh mục/nhà cung cấp/sản phẩm/biến thể/chào bán, tìm kiếm, lịch sử giá, chuyển trang nguồn |
-| `cart` | Đọc giỏ, đặt số lượng, xóa món; kiểm tra người sở hữu và offer khả dụng; lưu transaction |
+| `product` | Chỉ mục catalog trong bộ nhớ (nạp khi khởi động, làm mới 10 phút): tìm kiếm không dấu, lọc, sắp xếp, phân trang, đếm theo model. Đọc database chỉ cho trang đang xem. Gom model, tách nhóm gom nhầm theo mã máy (`ModelCodes`), làm sạch thông số/mô tả/ảnh (`ProductContent`, `SpecLabels`), lịch sử giá, chuyển trang nguồn |
+| `cart` | Đọc giỏ, đặt số lượng, xóa món; kiểm tra người sở hữu và chào bán khả dụng; bỏ tin đăng đã rời catalog và báo cho người dùng |
+| `recommendation` | Lọc ứng viên trên chỉ mục (còn hàng, danh mục, ngân sách, hãng, RAM/ổ cứng), kiểm tra lại giá trên database theo lô 50; lưu đầu vào, kết quả, giá lúc đề xuất |
+| `chatbot` | Lưu hội thoại/tin nhắn/thẻ sản phẩm, kiểm tra chủ sở hữu, giữ thứ tự; gọi trợ lý ngoài transaction |
 | `tracking` | Nhận batch sự kiện, kiểm tra dữ liệu, gắn user/session phía server, chống trùng UUID, đọc lịch sử |
-| `recommendation` | Lọc chào bán, lưu đầu vào/kết quả/giá lúc đề xuất; đọc lịch sử theo chủ sở hữu |
-| `chatbot` | Lưu hội thoại/tin nhắn/thẻ sản phẩm, kiểm tra chủ sở hữu, giữ thứ tự tin nhắn; gọi trợ lý ngoài transaction |
-| `admin` | Thống kê cơ bản, quản lý role/status tài khoản và kiểm tra timestamp catalog theo nguồn |
-| `common` | Lỗi API dùng chung và xử lý JSON; `ApiErrors` ánh xạ lỗi validation/nghiệp vụ/ràng buộc DB thành phản hồi phù hợp |
-| `home/controller` | Render các trang Thymeleaf từ dữ liệu database |
+| `user` | Đăng ký, hồ sơ, tài khoản đang đăng nhập, đổi quyền tài khoản (luôn còn ít nhất một admin) |
+| `admin` | Thống kê cơ bản, quản lý role/status qua chức năng user, độ mới dữ liệu theo nhà bán |
+| `config` | Bảo mật phiên, CSRF, BCrypt, tài khoản thử cố định, chặn profile dev với database dùng chung |
+| `common` | Lỗi API dùng chung, định dạng, tên hiển thị tiếng Việt cho mã danh mục/nhà bán |
+| `home` | Render các trang Thymeleaf |
 
-Đã tách `RecommendationProvider` và `ChatProvider` để thay dịch vụ mẫu khi có hợp đồng tích hợp thật. Provider đề xuất hiện lọc theo dữ liệu có cấu trúc; provider chat hiện trả lời theo kịch bản, không gọi mô hình AI.
+`RecommendationProvider` và `ChatProvider` là điểm thay dịch vụ mẫu bằng AI thật khi có hợp đồng tích hợp.
 
 ### 1.5. Xác thực, phân quyền và kiểm tra dữ liệu
 
-- Mật khẩu được băm BCrypt; tự đăng ký luôn tạo CUSTOMER, không nhận role do client tự khai.
-- Đăng nhập dùng session; các thao tác ghi cần CSRF, kể cả đăng ký và đăng nhập.
-- Kiểm tra quyền sở hữu đối với giỏ, lịch sử đề xuất và hội thoại; user ID lấy từ phiên xác thực.
-- Đọc lại trạng thái/quyền tài khoản trên mỗi request để khóa hoặc hạ quyền có hiệu lực với phiên đang mở.
-- Không cho Admin tự khóa/hạ quyền tài khoản đang thao tác; bảo đảm còn ít nhất một Admin hoạt động qua API quản lý quyền.
-- Kiểm tra kích thước/kiểu dữ liệu đầu vào, loại sự kiện, giới hạn batch, số lượng giỏ và tham chiếu sản phẩm–chào bán.
-- Trả tiền qua JSON dưới dạng chuỗi decimal để tránh mất chính xác ở trình duyệt.
+- Mật khẩu băm BCrypt; tự đăng ký luôn tạo CUSTOMER. Đăng nhập dùng session; thao tác ghi cần CSRF.
+- Kiểm tra quyền sở hữu với giỏ, lịch sử đề xuất và hội thoại; user ID lấy từ phiên xác thực. Trạng thái/quyền tài khoản đọc lại mỗi request để khóa có hiệu lực ngay.
+- Không cho Admin tự khóa/hạ quyền mình; luôn còn ít nhất một Admin hoạt động.
+- Kiểm tra kích thước/kiểu đầu vào, loại sự kiện, giới hạn batch, số lượng giỏ; giá trị RAM/ổ cứng sai định dạng trả 400.
+- Hai tài khoản thử cố định (`admin@example.test`, `customer@example.test`); với database dùng chung phải đặt mật khẩu riêng trong `.env`, web từ chối mật khẩu mẫu công khai.
+- Đường dẫn không tồn tại trả trang 404 tiếng Việt; tài nguyên tĩnh không truy vấn database.
+- Pool kết nối tối đa 5/máy và không giữ kết nối rảnh (`minimum-idle: 0`), để Neon tự tắt máy chủ khi không dùng (trên Supabase giới hạn 3/máy vì gói Nano chỉ cho 15 kết nối cho cả nhóm).
 
-Session hiện ở bộ nhớ ứng dụng, timeout 30 phút; restart cần đăng nhập lại nhưng dữ liệu nghiệp vụ trong DB vẫn giữ. Chưa triển khai session dùng chung cho nhiều instance hoặc cơ chế giới hạn tốc độ đăng nhập.
+### 1.6. Giao diện
 
-### 1.6. Nối giao diện với backend
+Các trang catalog, chi tiết, so sánh, nhà cung cấp, tài khoản, giỏ, đề xuất, hội thoại và Admin đã nối database/API. JavaScript chính: `api.js`, `account.js`, `cart.js`, `tracking.js`, `recommendation.js`, `chatbot.js`, `admin.js`, `main.js`.
 
-Đã nối các trang catalog, chi tiết, so sánh, tài khoản, giỏ, đề xuất, hội thoại và Admin với database/API. Các JavaScript chính gồm `api.js`, `account.js`, `cart.js`, `tracking.js`, `recommendation.js`, `chatbot.js`.
+- Mỗi model một thẻ, ghi số nơi bán và giá tốt nhất; ảnh thẻ của CellphoneS dùng bản thu nhỏ của CDN (khoảng 20 KB thay vì ảnh gốc tới 735 KB).
+- Trang chi tiết: khung giá của chính nhà bán đang xem kèm gợi ý “Rẻ hơn tại …”, bảng giá mỗi nhà bán một dòng (giá, tình trạng, thời điểm ghi nhận, thêm giỏ, trang nhà bán, lịch sử giá), thông số, mục “Thông tin thêm”, sản phẩm liên quan ưu tiên còn hàng và giá gần.
+- Bố cục điện thoại: bảng giá cuộn ngang, không tràn trang; ảnh hỏng được ẩn.
+- CSS đã dọn các style của giao diện cũ không còn dùng.
 
-Giỏ không còn lưu chính trong localStorage. Giao diện đọc lại giỏ từ server, cập nhật số lượng và giữ dữ liệu sau khi đăng nhập lại. Đã sửa lỗi bỏ lỡ thao tác thêm vào giỏ lúc đang tải dữ liệu, đồng thời sửa bố cục và loại bỏ CSS giỏ cũ không dùng.
+### 1.7. Kết nối dữ liệu thật và xử lý chất lượng dữ liệu
 
-Đã bỏ điểm AI/rating gán sẵn và số lượng tồn kho giả khỏi luồng catalog. Gợi ý và chat có thông báo rõ đang là bản mẫu. Giao diện hiện còn dùng SVG nội bộ cho hình minh họa, chưa sử dụng các URL ảnh catalog để thay toàn bộ hình.
+Khi chuyển sang catalog thật, web xử lý các đặc điểm của dữ liệu pipeline ngay khi hiển thị, đồng thời báo lại cho nhóm dữ liệu ([gold-data-requirements.md](gold-data-requirements.md)):
 
-### 1.7. Ghi nhận hành vi và lưu lịch sử
+| Đặc điểm dữ liệu | Cách web xử lý |
+| --- | --- |
+| Hai bộ danh mục cùng tồn tại, nhiều mục trùng tên tiếng Việt | Gộp mục cùng tên; đếm theo model |
+| `is_active`/`is_current` là cờ chất lượng, không phải trạng thái bán | Không lọc theo cờ; lấy snapshot hiện hành, nếu không có thì snapshot mới nhất |
+| Nhóm model gom nhầm nhiều cấu hình | Tách theo mã máy đầy đủ trong tên |
+| Phong Vũ đăng một máy thành nhiều tin trùng tên (máy trưng bày) | Gộp thành một sản phẩm; bảng giá mỗi nhà bán một dòng (bớt 872 thẻ trùng) |
+| CellphoneS ghi thông số bằng mã, Phong Vũ thiếu thông số | Dịch mã theo danh sách cho phép; mượn thông số của tin cùng model, ghi rõ nguồn |
+| Mô tả là banner khuyến mãi hết hạn, câu SEO, giá cũ | Mục “Thông tin thêm” bỏ từng câu quảng cáo, ghi nhà bán đã đăng |
+| Ảnh FPT Shop là logo/banner của trang | Bỏ ảnh dùng chung cho từ 20 sản phẩm khác tên; mượn ảnh tin cùng model |
+| Khóa đổi sau mỗi lần nạp lại | Không viết cứng khóa; giỏ bỏ tin đã rời catalog |
 
-Đã triển khai bảy loại sự kiện: `page_view`, `product_view`, `search`, `add_to_cart`, `recommendation_view`, `chatbot_open`, `outbound_click`.
+Đo trên dữ liệu thật: nạp chỉ mục khoảng 12 giây khi khởi động; thời gian phản hồi trung vị 144 ms trên 695 lượt gọi trang/API.
 
-Browser gửi batch tới `EventController`; backend lưu trong `app.events`, lấy user/session từ phía server và chống trùng theo UUID khi gửi lại. `sessionStorage` chỉ giữ hàng đợi tạm, không thay thế database. Đã có tùy chọn tạm dừng ghi nhận hành vi; giỏ, chat và yêu cầu đề xuất vẫn được lưu để phục vụ chức năng.
+### 1.8. Ghi nhận hành vi và lưu lịch sử
 
-Worker gửi sự kiện sang DE chưa triển khai; `synced_at` vẫn NULL. Hàng đợi browser có giới hạn và không bảo đảm giao nhận khi đóng tab. Các chi tiết về retry, opt-out và nhận diện phiên được ghi trong [tracking-events.md](tracking-events.md).
+Bảy loại sự kiện: `page_view`, `product_view`, `search`, `add_to_cart`, `recommendation_view`, `chatbot_open`, `outbound_click`. Browser gửi batch; backend lưu `app.events`, lấy user/session phía server và chống trùng theo UUID khi gửi lại. Có tùy chọn tạm dừng ghi nhận hành vi; giỏ, chat và yêu cầu đề xuất vẫn được lưu để phục vụ chức năng.
 
-### 1.8. Dọn project và đồng bộ tài liệu
+Worker gửi sự kiện cho nhóm dữ liệu chưa triển khai; `synced_at` vẫn NULL. Chi tiết trong [tracking-events.md](tracking-events.md).
 
-Đã loại bỏ các thành phần được thay thế: `DemoCatalog` lưu dữ liệu trong bộ nhớ, template kết quả đề xuất cũ, test giỏ dựa trên localStorage và các phiên bản sơ đồ cũ. Giữ ba bản vẽ hiện hành cùng ảnh xem trước và tài liệu còn phục vụ đồ án.
+### 1.9. Dọn project và tài liệu
 
-Đã đối chiếu và cập nhật README cùng bảy tài liệu chuyên đề:
+Đã bỏ các phần được thay thế: catalog trong bộ nhớ cũ, đọc schema `serving`, API biến thể, CSS và hàm không còn dùng; gom quy tắc chọn “giá tốt nhất” về một chỗ dùng chung cho thẻ, trang chi tiết, bảng so sánh và đề xuất.
 
 | Tài liệu | Nội dung |
 | --- | --- |
-| [README](../README.md) | Tổng quan, chạy local, cấu hình và kiểm thử |
-| [architecture.md](architecture.md) | Kiến trúc, trách nhiệm module, ranh giới và giới hạn triển khai |
-| [database.md](database.md) | Bảng, khóa, kiểu dữ liệu, quy tắc và migration |
-| [api-contracts.md](api-contracts.md) | Endpoint, quyền, request/response và giới hạn thực tế |
+| [README](../README.md) | Tổng quan, chạy local/database dùng chung (Neon), chép dữ liệu, cấu hình và kiểm thử |
+| [architecture.md](architecture.md) | Kiến trúc, trách nhiệm module, cách đọc catalog thật |
+| [database.md](database.md) | Phạm vi ghi, catalog `public`, bảng `app`, quy ước và migration |
+| [api-contracts.md](api-contracts.md) | Endpoint, quyền, request/response và giới hạn |
 | [tracking-events.md](tracking-events.md) | Loại sự kiện, ingest, retry, opt-out và lưu lịch sử |
-| [gold-data-requirements.md](gold-data-requirements.md) | Yêu cầu dữ liệu web và những điểm chưa chốt với DE/AI |
-| [diagram-data-mapping.md](diagram-data-mapping.md) | Đối chiếu đủ 25 use case với dữ liệu và trạng thái code |
-| [diagram-review.md](diagram-review.md) | Quyết định thiết kế, ký pháp và kết quả rà soát sơ đồ |
+| [gold-data-requirements.md](gold-data-requirements.md) | Yêu cầu dữ liệu và các điểm còn mở với nhóm dữ liệu/AI |
+| [diagram-data-mapping.md](diagram-data-mapping.md) | Đối chiếu 25 use case với dữ liệu và trạng thái code |
+| [diagram-review.md](diagram-review.md) | Quyết định thiết kế, ký pháp, thay đổi sơ đồ |
 
-Đã tách rõ nội dung đã chạy, đang dùng mẫu và còn chờ tích hợp. Các phản hồi Gold chỉ được ghi theo trao đổi đã cung cấp; mã chung sản phẩm và giao thức đồng bộ còn cần chốt. Riêng NVT đã được người dùng xác nhận là Thuận Computer. Không sửa tài liệu Gold do phía DE thiết kế.
+### 1.10. Kiểm thử và kiểm tra
 
-### 1.9. Kiểm thử và kiểm tra đã thực hiện
-
-Kết quả lượt kiểm thử backend ngày **05/11/2026**, trước khi soạn tài liệu tổng kết này:
-
-| Kiểm tra | Kết quả đã ghi nhận |
+| Kiểm tra | Kết quả |
 | --- | --- |
-| Build Maven | Thành công |
-| Java, gồm StorefrontTest và BackendIntegrationTest | 24 lượt kiểm thử đạt trên PostgreSQL |
-| JavaScript | 2 kiểm thử đạt về định dạng tiền và request/CSRF |
-| SQL so với schema draw.io | 15 bảng, kiểu/nullability các cột và 13 FK khớp |
-| Trình duyệt | Đăng ký/đăng nhập; giỏ giữ sau đăng nhập lại; đề xuất; mở lại chat/lịch sử; dashboard Admin hoạt động trong lượt thử |
-| Tài liệu và sơ đồ | Liên kết nội bộ, cấu trúc bảng Markdown, XML và tham chiếu đối tượng sơ đồ hợp lệ |
+| Java (PostgreSQL thật, không H2) | 91 kiểm thử đạt (24/11): giao diện, API, bảo mật, giỏ, tracking, đề xuất, chat, Admin, dữ liệu mô phỏng catalog thật, chặn profile dev trỏ database ngoài máy, luật kiến trúc |
+| JavaScript | 57 kiểm thử đạt; ESLint và Prettier sạch |
+| Schema draw.io | Khớp V1 và bản sao catalog; 15 khóa ngoại |
+| Chuyển sang Neon (24/11) | 29 bảng khớp Supabase (số dòng, index, ràng buộc, sequence); trên `web_app`: Flyway không chạy lại V1, các trang catalog, đăng nhập khách/admin, thêm/xóa giỏ, thống kê, độ mới nguồn chạy đúng |
+| Dữ liệu thật (23/11, Supabase) | 695 lượt gọi trang/API không lỗi; đi 31 bước như khách hàng và admin trên Chrome không có lỗi JavaScript, ảnh hỏng hay tràn ngang; so ảnh chụp trước/sau khi dọn CSS |
 
-Đã có [check-schema.py](../scripts/check-schema.py) và [test-backend.sh](../scripts/test-backend.sh) để hỗ trợ kiểm tra lại. Các kết quả trên xác nhận phạm vi đã thử với dữ liệu mẫu; chưa phải kiểm thử tải, tích hợp Gold/AI hoặc vận hành production. Lượt soạn tài liệu này không chạy lại bộ kiểm thử runtime.
+`scripts/test-backend.sh` chạy đủ các bước trên máy với PostgreSQL tạm; GitHub Actions chạy cùng bộ kiểm thử mỗi lần push. Chưa có kiểm thử tải, tích hợp AI hoặc vận hành production.
 
 ## 2. Chức năng của project
 
@@ -146,67 +139,65 @@ Kết quả lượt kiểm thử backend ngày **05/11/2026**, trước khi so�
 | Đối tượng | Quyền hoặc vai trò |
 | --- | --- |
 | Khách chưa đăng nhập | Xem và tìm sản phẩm, lọc/sắp xếp, so sánh, xem lịch sử giá/nhà cung cấp, nhận đề xuất chung, mở link nguồn, đăng ký/đăng nhập |
-| Người dùng có tài khoản và đã đăng nhập | Dùng chức năng công khai; thêm giỏ, lưu/xem lịch sử của mình, cập nhật hồ sơ, dùng chat và tiếp tục hội thoại |
-| Admin | Quản lý quyền/trạng thái tài khoản, xem thống kê và thông tin dữ liệu nguồn; không sửa giá hoặc catalog trực tiếp |
-| AI / dịch vụ đề xuất | Thành phần ngoài trong thiết kế đích; hiện được thay bằng provider mẫu |
-| DE / Pipeline Gold | Thành phần ngoài dự kiến cung cấp catalog/giá và nhận events; chưa tích hợp |
-
-Người đã có tài khoản nhưng chưa đăng nhập chỉ sử dụng quyền công khai. Nhà cung cấp không có tài khoản thao tác trên Smart Store Web.
+| Người dùng đã đăng nhập | Dùng chức năng công khai; thêm giỏ, xem lịch sử của mình, cập nhật hồ sơ, dùng chat và tiếp tục hội thoại |
+| Admin | Quản lý quyền/trạng thái tài khoản, xem thống kê và độ mới dữ liệu theo nhà bán; không sửa giá hoặc catalog |
+| AI / dịch vụ đề xuất | Thành phần ngoài; hiện thay bằng provider mẫu |
+| DE / Pipeline Gold | Ghi catalog/giá vào database dùng chung (đã chạy trên Supabase; trên Neon hiện ghi vào `serving-db` của AI); nhận sự kiện hành vi (chưa tích hợp) |
 
 ### 2.2. Danh sách đầy đủ 25 use case và trạng thái
 
-“Đã có” dưới đây nghĩa là chức năng đã được triển khai với database và dữ liệu mẫu. Không đồng nghĩa đã có dữ liệu crawl thật hoặc AI thật.
+“Đã có” nghĩa là chức năng chạy trên catalog thật. Chi tiết dữ liệu từng chức năng ở [diagram-data-mapping.md](diagram-data-mapping.md).
 
 | STT | Chức năng | Hành vi và trạng thái hiện tại |
 | --- | --- | --- |
-| 1 | Xem danh sách sản phẩm | Đã có catalog từ DB; HTML chưa phân trang, API có phân trang sau khi tải dữ liệu |
-| 2 | Tìm kiếm sản phẩm | Đã có tìm kiếm không dấu, xét tên/hãng/danh mục và các biến thể |
-| 3 | Lọc sản phẩm | Catalog lọc danh mục/còn hàng; ngân sách và cấu hình được lọc trong chức năng đề xuất |
-| 4 | Sắp xếp sản phẩm | Có giá tăng/giảm; featured hiện sắp theo ID, chưa có thuật toán xếp hạng nổi bật |
-| 5 | Xem chi tiết sản phẩm | Có thông tin sản phẩm, danh sách biến thể và chào bán của cấu hình được chọn |
-| 6 | So sánh giá cùng biến thể | Có so sánh giữa nguồn; bảng tổng hợp dùng cấu hình mặc định, chi tiết cho đổi cấu hình |
-| 7 | Xem lịch sử giá | Có danh sách mốc giá/tình trạng theo offer; chưa có biểu đồ |
-| 8 | Xem thông tin nhà cung cấp | Có thông tin sáu nguồn mẫu và các chào bán liên quan |
-| 9 | Nhận đề xuất sản phẩm và nhà cung cấp | Có bộ lọc FALLBACK theo danh mục/ngân sách/brand/ram/storage; tối đa 10 offer, có thể lặp sản phẩm từ nguồn khác; chưa diễn giải nhu cầu tự nhập |
-| 10 | Mở trang sản phẩm tại nhà cung cấp | Có redirect tới HTTPS URL đã lưu; URL seed hiện là example.com |
-| 11 | Đăng ký tài khoản | Tạo CUSTOMER, kiểm tra email duy nhất và băm mật khẩu; chưa tự đăng nhập sau đăng ký |
-| 12 | Đăng nhập | Xác thực tài khoản ACTIVE, tạo phiên để dùng chức năng cá nhân |
-| 13 | Đăng xuất | Hủy phiên, giữ giỏ và lịch sử trong DB |
-| 14 | Quản lý giỏ nhu cầu | Thêm/sửa số lượng 1–99/xóa; kiểm tra giá và trạng thái offer; không giữ tồn kho, không tạo đơn |
-| 15 | Xem lịch sử đã xem và đề xuất | Profile hiện 50 sự kiện mọi loại và 100 request gần nhất; chưa có màn hình riêng chỉ liệt kê sản phẩm đã xem hoặc nút tải thêm |
-| 16 | Xem lại và tiếp tục hội thoại | Có lịch sử theo tài khoản và mở lại nội dung; UI chưa có nút tạo hội thoại mới khi đã có lịch sử |
-| 17 | Cập nhật hồ sơ và tùy chọn tracking | Có cập nhật họ tên và trackingOptOut; chưa có đổi email/mật khẩu |
-| 18 | Chat tư vấn sản phẩm | Có gửi/lưu tin nhắn và nhận trả lời theo kịch bản; chưa dùng AI hoặc hiểu ngữ cảnh hội thoại |
+| 1 | Xem danh sách sản phẩm | Đã có; mỗi model một thẻ, 24 thẻ/trang |
+| 2 | Tìm kiếm sản phẩm | Đã có tìm kiếm không dấu theo tên/hãng/danh mục |
+| 3 | Lọc sản phẩm | Lọc danh mục (gồm danh mục con) và còn hàng; ngân sách và cấu hình ở chức năng đề xuất |
+| 4 | Sắp xếp sản phẩm | Nổi bật (nhiều nơi bán, còn hàng, có ảnh, mới cập nhật), giá tăng, giá giảm |
+| 5 | Xem chi tiết sản phẩm | Giá tại nhà bán đang xem, bảng giá cùng model, thông số, thông tin thêm, sản phẩm liên quan |
+| 6 | So sánh giá cùng model | Trang chi tiết và trang so sánh (model bán ở từ hai nhà bán), mỗi nhà bán một dòng |
+| 7 | Xem lịch sử giá | Bảng mốc giá/tình trạng theo tin đăng; chưa có biểu đồ |
+| 8 | Xem thông tin nhà cung cấp | 6 nhà bán, số tin đăng, danh sách chào bán có phân trang |
+| 9 | Nhận đề xuất sản phẩm và nhà cung cấp | Provider mẫu lọc theo danh mục/ngân sách/hãng/RAM/ổ cứng, tối đa 10 kết quả; chưa diễn giải nhu cầu tự nhập |
+| 10 | Mở trang sản phẩm tại nhà cung cấp | Redirect tới URL thật của nhà bán |
+| 11 | Đăng ký tài khoản | Tạo CUSTOMER, email duy nhất, mật khẩu băm; chưa tự đăng nhập sau đăng ký, chưa xác nhận email |
+| 12 | Đăng nhập | Xác thực tài khoản ACTIVE, tạo phiên |
+| 13 | Đăng xuất | Hủy phiên, giữ giỏ và lịch sử |
+| 14 | Quản lý giỏ nhu cầu | Thêm/sửa số lượng 1–99/xóa; bỏ tin đã rời catalog và báo người dùng; không giữ hàng, không tạo đơn |
+| 15 | Xem lịch sử đã xem và đề xuất | Trang cá nhân hiện hoạt động gần nhất và 100 yêu cầu đề xuất gần nhất |
+| 16 | Xem lại và tiếp tục hội thoại | Có lịch sử theo tài khoản và tiếp tục hội thoại |
+| 17 | Cập nhật hồ sơ và tùy chọn tracking | Họ tên và tạm dừng ghi nhận; chưa đổi email/mật khẩu |
+| 18 | Chat tư vấn sản phẩm | Trả lời theo kịch bản, gợi ý sản phẩm thật; chưa dùng AI |
 | 19 | Cá nhân hóa đề xuất | Chưa triển khai; personalized luôn false |
-| 20 | Xem thẻ sản phẩm trong câu trả lời | Có tối đa 3 thẻ theo danh mục nhận diện bằng mã danh mục; chưa phải kết quả do AI tạo |
-| 21 | Xem thống kê hoạt động website | Có số tài khoản, events, request, sản phẩm active và events chưa gửi DE; chưa có báo cáo phân tích sâu |
-| 22 | Quản lý tài khoản và phân quyền | Admin đổi CUSTOMER/ADMIN và ACTIVE/LOCKED; API hiện lấy tối đa 200 tài khoản |
-| 23 | Kiểm tra dữ liệu và thời điểm cập nhật giá | Có số offer và timestamp theo nguồn từ dữ liệu mẫu; chưa có cảnh báo dữ liệu cũ hoặc sửa catalog |
-| 24 | Đồng bộ catalog/giá từ Gold | Chưa có pipeline; hiện dùng seed Flyway dev/test |
-| 25 | Gửi sự kiện hành vi sang DE | Chưa có worker; events hiện lưu chờ trong DB |
+| 20 | Xem thẻ sản phẩm trong câu trả lời | Tối đa 3 thẻ từ provider mẫu |
+| 21 | Xem thống kê hoạt động website | 5 số đếm cơ bản; chưa có báo cáo phân tích sâu |
+| 22 | Quản lý tài khoản và phân quyền | Đổi CUSTOMER/ADMIN và ACTIVE/LOCKED; 200 tài khoản mới nhất |
+| 23 | Kiểm tra dữ liệu và thời điểm cập nhật giá | Số tin đăng, lần ghi nhận giá và lần pipeline thấy tin gần nhất theo nhà bán; chưa có cảnh báo dữ liệu cũ |
+| 24 | Ghi catalog/giá từ Gold vào database | Đã chạy trên Supabase, web đọc trực tiếp; trên Neon chưa ghi vào `web_app` (catalog web là bản chép 24/11) |
+| 25 | Gửi sự kiện hành vi sang DE | Chưa có worker; sự kiện lưu chờ trong DB |
 
 ### 2.3. Luồng sử dụng chính
 
-**Khám phá và so sánh:** người dùng tìm hoặc lọc sản phẩm → mở chi tiết → chọn cấu hình → xem giá/tình trạng giữa các nguồn → xem lịch sử giá nếu cần → mở trang sản phẩm tại nhà cung cấp. Mua hàng diễn ra ngoài Smart Store Web.
+**Khám phá và so sánh:** tìm hoặc lọc sản phẩm → mở chi tiết → xem giá tại nhà bán đang xem và bảng giá cùng model ở các nhà bán khác → bấm sang trang sản phẩm đó của nhà bán khác trên web, xem lịch sử giá nếu cần → mở trang nhà bán để mua. Mua hàng diễn ra ngoài Smart Store Web.
 
-**Lưu nhu cầu:** người dùng đăng nhập → thêm chào bán khả dụng vào giỏ → điều chỉnh số lượng hoặc xóa → đăng xuất → đăng nhập lại để tiếp tục. Chào bán ngừng hiển thị vẫn được giữ trong giỏ để xem/xóa; tổng giá biết được không bảo đảm mọi món còn hàng.
+**Lưu nhu cầu:** đăng nhập → thêm chào bán còn hàng vào giỏ → điều chỉnh số lượng hoặc xóa → đăng nhập lại vẫn còn. Tin đăng đã rời catalog được bỏ khỏi giỏ kèm thông báo.
 
-**Nhận đề xuất:** người dùng chọn danh mục, ngân sách và RAM trên form → hệ thống lọc các offer hợp lệ → sắp theo giá → lưu request, kết quả và giá tại thời điểm đề xuất. API còn hỗ trợ brand/storage. Nhu cầu nhập bằng văn bản hiện chỉ được lưu, chưa dùng để suy luận; score luôn NULL.
+**Nhận đề xuất:** chọn danh mục, ngân sách, RAM → hệ thống lọc các chào bán còn hàng, rẻ trước → lưu yêu cầu, kết quả và giá lúc đề xuất. Nhu cầu nhập bằng văn bản hiện chỉ được lưu; score luôn NULL.
 
-**Hội thoại:** người dùng đăng nhập → mở trợ lý → gửi câu hỏi → hệ thống lưu cặp tin USER/ASSISTANT và thẻ sản phẩm → xem lại hoặc tiếp tục từ profile. Câu trả lời hiện được tạo bằng kịch bản mẫu.
+**Hội thoại:** đăng nhập → mở trợ lý → gửi câu hỏi → lưu cặp tin USER/ASSISTANT và thẻ sản phẩm → xem lại hoặc tiếp tục. Câu trả lời hiện theo kịch bản mẫu.
 
-**Quản trị:** Admin đăng nhập → xem thống kê → kiểm tra tài khoản và dữ liệu nguồn → đổi role/status khi cần. Nguồn sai giá hoặc ghép sai cấu hình thuộc phần xử lý dữ liệu của DE trong thiết kế đích.
+**Quản trị:** Admin đăng nhập → xem thống kê → kiểm tra tài khoản và độ mới dữ liệu theo nhà bán → đổi role/status khi cần. Dữ liệu nguồn sai thuộc phần xử lý của nhóm dữ liệu.
 
 ### 2.4. Các phần cần làm tiếp
 
 | Phần việc | Nội dung còn thiếu |
 | --- | --- |
-| Hợp đồng Gold | Ánh xạ nguồn Thuận Computer vào mã nvt đã xác nhận; chốt mã chung model/biến thể, ID ổn định, quy ước dữ liệu thiếu, đơn vị thông số, tiền và timestamp |
-| Đồng bộ dữ liệu thật | Viết adapter/job, upsert theo khóa, lưu lịch sử, xử lý retry và quan sát đến muộn; thay seed bằng dữ liệu thật |
-| Tích hợp AI | Thay provider mẫu; chốt ID/score/model, timeout/fallback, xử lý nhu cầu tự do và đầu ra thẻ sản phẩm |
-| Cá nhân hóa | Xác định dữ liệu được phép dùng, điều kiện đủ dữ liệu và cách lưu trạng thái cá nhân hóa |
-| Đồng bộ events | Chốt giao thức với DE, source_event_id, xác nhận ingest, retry và chính sách lưu/xóa |
-| Hoàn thiện UI và hiệu năng | Phân trang SQL/UI, ảnh thật, lịch sử đã xem riêng, quản lý hội thoại và tối ưu truy vấn catalog |
-| Chuẩn bị triển khai | Phân quyền DB riêng, cấp Admin production, giới hạn tốc độ đăng nhập và cơ chế phiên khi chạy nhiều instance |
+| Dữ liệu từ pipeline | Khóa ổn định giữa các lần nạp, chất lượng gom model, ghi rõ máy trưng bày, ảnh và mô tả đúng sản phẩm, cập nhật FPT Shop, lịch crawl |
+| Tích hợp AI | Thay provider mẫu; chốt mã trả về (tin đăng/sản phẩm), score, model, timeout/fallback, xử lý nhu cầu tự do |
+| Cá nhân hóa | Dữ liệu được phép dùng, điều kiện đủ dữ liệu, cách lưu trạng thái |
+| Gửi sự kiện | Giao thức với nhóm dữ liệu, xác nhận tiếp nhận, retry, chính sách lưu/xóa |
+| Tài khoản | Xác nhận email khi đăng ký và tự đăng nhập sau đăng ký (đã đề xuất cách làm), đổi mật khẩu |
+| Database | Chốt cách cập nhật catalog của `web_app` từ pipeline Gold; xóa schema `serving` trống bằng migration mới; tách quyền thật giữa các role Neon (hiện đều thuộc `neon_superuser`) |
+| Chuẩn bị triển khai | Phân quyền DB riêng, cấp Admin production, giới hạn tốc độ đăng nhập, phiên khi chạy nhiều instance |
 
 Các phần chưa triển khai vẫn thuộc kế hoạch hoàn thiện và không được ghi nhận là đã xong chỉ vì đã có use case, cột dữ liệu hoặc interface trong code.

@@ -1,8 +1,8 @@
 # Smart Store Web
 
-Trạng thái đối chiếu code/tài liệu: **05/11/2026**.
+Trạng thái đối chiếu code/tài liệu: **24/11/2026**.
 
-Website tìm kiếm sản phẩm, so sánh giá cùng biến thể, gợi ý theo nhu cầu và chuyển sang nhà cung cấp. Production đọc trực tiếp catalog Supabase trong schema `public`; mỗi `product_listings` là một biến thể.
+Website tìm kiếm sản phẩm, so sánh giá cùng model giữa các nhà bán, gợi ý theo nhu cầu và chuyển sang nhà cung cấp. Production đọc trực tiếp catalog trên database dùng chung của nhóm (Neon, nhánh `develop`, database `web_app`; chuyển từ Supabase ngày 24/11) trong schema `public`: mỗi trang nhà bán là một sản phẩm với một `product_listings` (chào bán), các sản phẩm cùng model gom bằng `product_group_key`.
 
 ## Chạy local
 
@@ -13,21 +13,23 @@ docker compose up -d postgres
 ./mvnw spring-boot:run
 ```
 
-Mở http://localhost:8080. Profile mặc định `dev` tạo bảng bằng Flyway và nạp catalog mẫu. Không cần API key AI. Spring Boot không tự đọc `.env`; dùng script sau để nạp `.env` rồi chạy profile và kết nối Supabase đã cấu hình:
+Mở http://localhost:8080. Profile mặc định `dev` tạo bảng bằng Flyway và nạp catalog mẫu. Không cần API key AI. Spring Boot không tự đọc `.env`; dùng script sau để nạp `.env` rồi chạy với profile và database đã cấu hình trong đó:
 
 ```sh
-./run-supabase.sh        # macOS/Linux
-.\run-supabase.ps1       # Windows (PowerShell)
+./run.sh        # macOS/Linux
+.\run.ps1       # Windows (PowerShell)
 ```
 
-Hai script không in mật khẩu ra màn hình và đọc `.env` theo cùng cách (bỏ dòng trống/chú thích, bỏ dấu nháy quanh giá trị). Không commit `.env`; file này đã bị gitignore. Với cấu hình hiện tại, `.env` chỉ cần chứa mật khẩu và profile:
+Hai script không in mật khẩu ra màn hình và đọc `.env` theo cùng cách (bỏ dòng trống/chú thích, bỏ dấu nháy quanh giá trị). Không commit `.env`; file này đã bị gitignore. Để chạy với database dùng chung (Neon, nhánh `develop`, database `web_app`), `.env` cần:
 
 ```dotenv
 SPRING_PROFILES_ACTIVE=prod,local
-SUPABASE_DB_PASSWORD=<mật khẩu database Supabase>
+SHARED_DB_URL=jdbc:postgresql://<host của nhánh develop>/web_app?sslmode=require
+SHARED_DB_USERNAME=webui_app
+SHARED_DB_PASSWORD=<mật khẩu của webui_app>
 ```
 
-URL Session Pooler và username đã được đặt trong `application-prod.yml`. Profile `local` chỉ phù hợp khi truy cập bằng HTTP localhost; khi triển khai thật chỉ dùng `prod`. Nếu chạy trên Unix hoặc muốn truyền biến trực tiếp, dùng:
+Profile `dev` chỉ đọc `DB_*` (PostgreSQL local), profile `prod` chỉ đọc `SHARED_DB_*`, nên `.env` giữ được cả hai, chỉ cần đổi `SPRING_PROFILES_ACTIVE`. Profile `local` chỉ phù hợp khi truy cập bằng HTTP localhost; khi triển khai thật chỉ dùng `prod`. Nếu muốn truyền biến trực tiếp, dùng:
 
 ```sh
 DB_URL=jdbc:postgresql://localhost:5432/smart_store \
@@ -35,28 +37,28 @@ DB_USERNAME=smart_store DB_PASSWORD=smart_store_dev \
 SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
 ```
 
-Tài khoản chỉ tạo trong `dev`/`test`, nếu chưa tồn tại:
+Hai tài khoản thử cố định (`config/DemoAccounts.java`), bật sẵn ở `dev`/`test`:
 
 | Vai trò | Email | Mật khẩu local mặc định |
 | --- | --- | --- |
 | Khách hàng | customer@example.test | DemoCustomer123! |
 | Admin | admin@example.test | DemoAdmin123! |
 
-Có thể đổi `DEMO_ADMIN_PASSWORD` / `DEMO_CUSTOMER_PASSWORD` trước lần chạy đầu. Khởi động lại không ghi đè mật khẩu/tài khoản cũ. Không dùng mật khẩu mẫu ở môi trường công khai.
+Mỗi lần khởi động, hai tài khoản được đưa về đúng vai trò, trạng thái hoạt động và mật khẩu đang cấu hình (`DEMO_ADMIN_PASSWORD` / `DEMO_CUSTOMER_PASSWORD`), nên lỡ khóa hay đổi quyền khi thử thì khởi động lại là về như cũ. Trên database dùng chung cần bật riêng và dùng mật khẩu khác, xem bước 5 của mục Kết nối database dùng chung.
 
-Bộ mẫu: **8 danh mục, 14 sản phẩm, 19 biến thể, 6 nhà cung cấp, 114 chào bán, 228 mốc lịch sử giá**. Laptop có hai cấu hình để kiểm tra so sánh đúng biến thể. Có hàng còn, sắp hết, hết và chưa biết; giá có thể NULL. Giá/tình trạng là giả lập. Link mua dùng `https://example.com/...`, không phải URL bán hàng thực. Đã xác nhận NVT là Thuận Computer; tên hiển thị là Thuận Computer, giữ mã nguồn `nvt` để bảo toàn tham chiếu.
+Bộ mẫu dev/test (`db/dev`, chỉ chạy trên máy): **8 danh mục, 14 sản phẩm gốc với 19 cấu hình (mỗi cấu hình thành một sản phẩm trong bản sao `public`), 6 nhà cung cấp, 114 chào bán, 228 mốc lịch sử giá**, cộng các ca mô phỏng dữ liệu thật (V5_1–V5_4: trạng thái danh mục, nhóm cùng model, thông số dạng mã, tin trùng tên). Laptop có hai cấu hình để kiểm tra không gộp nhầm cấu hình. Có hàng còn, sắp hết, hết và chưa biết; giá có thể NULL. Giá/tình trạng là giả lập. Link mua dùng `https://example.com/...`, không phải URL bán hàng thực. Đã xác nhận NVT là Thuận Computer; tên hiển thị là Thuận Computer, giữ mã nguồn `nvt` để bảo toàn tham chiếu.
 
 ## Đã chạy được
 
 - Đăng ký, đăng nhập/đăng xuất theo phiên; mật khẩu BCrypt, CSRF, CUSTOMER/ADMIN; khóa/đổi quyền có hiệu lực với phiên đang mở.
-- Catalog từ PostgreSQL; tìm kiếm không dấu, lọc/sắp xếp, chọn biến thể, so sánh giá, lịch sử giá, chuyển tới URL đã lưu.
+- Catalog thật từ database dùng chung (chỉ mục trong bộ nhớ, làm mới 10 phút); tìm kiếm không dấu, lọc/sắp xếp/phân trang, mỗi model một thẻ, so sánh giá cùng model (mỗi nhà bán một dòng), lịch sử giá, chuyển tới trang nhà bán.
 - Giỏ theo tài khoản trong database; sửa/xóa số lượng nhu cầu 1–99, không giữ tồn kho. Không có giỏ khách hoặc merge giỏ ẩn danh.
 - Hồ sơ và tùy chọn ngừng tracking; 7 loại sự kiện, UUID giữ nguyên khi gửi lại, lịch sử theo tài khoản.
 - Gợi ý bằng bộ lọc danh mục/ngân sách/brand/ram/storage; lưu đầu vào, kết quả và giá tại thời điểm đề xuất. Trả `FALLBACK`, `score=null`, `personalized=false`.
 - Chat trả lời theo kịch bản qua provider; lưu hội thoại/tin nhắn/thẻ sản phẩm và tiếp tục hội thoại theo chủ sở hữu.
 - Admin xem thống kê, quản lý role/status tài khoản và kiểm tra thời điểm crawl/đồng bộ.
 
-Chưa nối Gold, chưa gửi events sang DE (`synced_at` vẫn NULL), chưa có AI thật/cá nhân hóa. Bộ lọc chưa diễn giải `needsText`; trường này chỉ được lưu. Session lưu trong bộ nhớ ứng dụng, hết hạn sau 30 phút; khởi động lại cần đăng nhập, dữ liệu cá nhân trong DB vẫn còn. Catalog hiện dùng truy vấn đơn giản cho bộ mẫu; cần tối ưu truy vấn/phân trang trước khi nạp dữ liệu lớn.
+Pipeline của nhóm dữ liệu đã ghi catalog thật; web chưa gửi events sang DE (`synced_at` vẫn NULL), chưa có AI thật/cá nhân hóa. Bộ lọc chưa diễn giải `needsText`; trường này chỉ được lưu. Session lưu trong bộ nhớ ứng dụng, hết hạn sau 30 phút; khởi động lại cần đăng nhập, dữ liệu cá nhân trong DB vẫn còn.
 
 ## Kiểm thử
 
@@ -105,29 +107,36 @@ Có thể đặt `PG_BINDIR`, `TEST_PG_PORT`, `MAVEN_REPO_LOCAL` nếu cần. Th
 
 `V1__init_schema.sql` thay bản nháp chưa bật Flyway trước đây. **Từ lúc bắt đầu dùng Flyway, không sửa migration đã áp dụng**; thay đổi tiếp theo phải có migration mới. V2 dành cho seed và V3 cập nhật tên Thuận Computer ở dev/test nên migration chung tiếp theo dùng số chưa trùng, từ V4. Nếu đã tự chạy DDL cũ trước đó, dùng database local mới hoặc lập migration chuyển đổi riêng; không tự reset/baseline database cũ.
 
-`db/dev/V2__sample_catalog.sql` chỉ nạp ở dev/test. Production chỉ đọc `db/migration`; không chuyển database đã nạp seed dev sang production. Chỉ bật profile `prod` khi triển khai thật, không bật kèm dev/test. Profile này yêu cầu DB_URL/DB_USERNAME/DB_PASSWORD, cookie Secure và không tạo tài khoản mẫu. Provision Admin thật qua quy trình vận hành riêng; chưa có luồng bootstrap Admin production. Trước khi mở công khai cần phân quyền DB riêng cho migration/pipeline/web, giới hạn tốc độ đăng nhập và chốt triển khai session nếu chạy nhiều instance.
+`db/dev/V2__sample_catalog.sql` chỉ nạp ở dev/test. Production chỉ đọc `db/migration`; không chuyển database đã nạp seed dev sang production. Chỉ bật profile `prod` khi triển khai thật, không bật kèm dev/test. Profile này yêu cầu SHARED_DB_URL/SHARED_DB_USERNAME/SHARED_DB_PASSWORD, cookie Secure và chỉ tạo tài khoản thử khi đặt `DEMO_ACCOUNTS=true`. Provision Admin thật qua quy trình vận hành riêng; chưa có luồng bootstrap Admin production. Trước khi mở công khai cần phân quyền DB riêng cho migration/pipeline/web, giới hạn tốc độ đăng nhập và chốt triển khai session nếu chạy nhiều instance.
 
-## Kết nối Supabase và nạp dữ liệu thật
+## Kết nối database dùng chung (Neon) và nạp dữ liệu thật
 
-Dữ liệu mẫu chỉ nằm ở `src/main/resources/db/dev/` (catalog) và `config/DemoAccounts.java` (2 tài khoản demo); cả hai chỉ chạy ở profile `dev`/`test`. Với Supabase **luôn chạy profile `prod`**. Profile `dev` tự dừng nếu database (`SUPABASE_DB_URL` hoặc `DB_URL`) không phải localhost (`DevDatabaseGuard`), để catalog mẫu và tài khoản demo mật khẩu công khai không lọt vào database dùng chung.
+Catalog mẫu chỉ nằm ở `src/main/resources/db/dev/` và chỉ nạp ở profile `dev`/`test`. Với database dùng chung **luôn chạy profile `prod`**. Profile `dev` tự dừng nếu `DB_URL` không phải localhost (`DevDatabaseGuard`), để catalog mẫu không lọt vào database dùng chung.
 
-1. **Lấy chuỗi kết nối.** Supabase → project → **Connect** → **Session pooler** (chạy được trên mạng IPv4). Không dùng *Transaction pooler* (cổng 6543) cho web/Flyway; kết nối trực tiếp `db.<ref>.supabase.co` chỉ có IPv6 nếu chưa bật add-on IPv4. URL và username production nằm trong `application-prod.yml`; chỉ cần cấp `SUPABASE_DB_PASSWORD` từ secret manager hoặc biến môi trường.
-2. **Chạy web một lần để Flyway tạo bảng.** Đặt mật khẩu trong `.env` rồi chạy `./run-supabase.sh` (macOS/Linux) hoặc `.\run-supabase.ps1` (Windows). Không tự chạy `V1__init_schema.sql` trong SQL Editor: Flyway sẽ không biết và chạy V1 lần nữa rồi báo lỗi.
+Project Neon "IT Advisor" chia database theo nhóm. Web chỉ dùng `web_app`; quy ước này chưa được database cưỡng chế, vì mọi role tạo trên console đều thuộc `neon_superuser` (đọc/ghi được mọi bảng).
+
+| Database | Của | Role |
+| --- | --- | --- |
+| `web_app` | Web: catalog `public` + dữ liệu web `app` | `webui_app` (web chạy và Flyway) |
+| `serving-db` | Nhóm AI: `catalog_product`, `catalog_offer`, `catalog_attribute` do pipeline Gold ghi | `gold_sync` ghi, `ai_readonly` đọc |
+
+1. **Lấy chuỗi kết nối.** Neon → project → chọn nhánh `develop` → **Connect** → database `web_app`, role `webui_app`, tắt *Connection pooling*. Mỗi nhánh có host riêng (`ep-…`). Không dùng host có `-pooler` cho web/Flyway: pooler chạy chế độ transaction, không hỗ trợ advisory lock của Flyway, còn web đã có pool Hikari riêng. Neon đưa chuỗi dạng `postgresql://<user>:<mật khẩu>@<host>/<database>?sslmode=require`; tách thành ba biến `SHARED_DB_*` trong `.env` (URL dạng JDBC, không chứa mật khẩu). Không ghi mật khẩu vào `application-prod.yml` hoặc commit `.env`.
+2. **Quyền tạo bảng.** `web_app` thuộc `serving-db_owner`, và từ Postgres 15 chỉ chủ database được tạo bảng trong `public`. Chủ database chạy một lần trong SQL Editor (chọn đúng database `web_app`): `GRANT CREATE ON SCHEMA public TO webui_app;`. Đã cấp ngày 24/11.
+3. **Chép dữ liệu từ database cũ (Supabase → Neon)** bằng `scripts/copy-database.sh`: chép `public` (catalog, bảng của nhóm AI, pgvector), `app` (kèm lịch sử Flyway) và `serving`; không chép `etl` (schema rỗng của nhóm dữ liệu) và schema hệ thống của Supabase (`auth`, `storage`, `realtime`, `vault`…), Neon không dùng được. Cần `pg_dump` cùng bản với Neon (`brew install postgresql@18`). Script chỉ đọc phía nguồn, dừng nếu đích đã có bảng, rồi đối chiếu số dòng từng bảng và cấu trúc (index, ràng buộc, giá trị sequence, view, function). Trong lúc chép, pipeline và web đang trỏ vào nguồn phải ngừng ghi. Nhập mật khẩu bằng `read -rs` để không lưu vào lịch sử lệnh:
 
    ```sh
-   SPRING_PROFILES_ACTIVE=prod \
-   SUPABASE_DB_PASSWORD='<mật khẩu database>' \
-   ./mvnw spring-boot:run
+   read -rs SOURCE_PASSWORD; read -rs TARGET_PASSWORD; export SOURCE_PASSWORD TARGET_PASSWORD
+   SOURCE_URL='postgresql://<user>@<host>:5432/postgres?sslmode=require' \
+   TARGET_URL='postgresql://webui_app@<host nhánh develop>/web_app?sslmode=require' \
+   scripts/copy-database.sh
    ```
 
-   `SUPABASE_DB_PASSWORD` được ưu tiên hơn `DB_PASSWORD` (tên dùng cho Docker local). Không ghi mật khẩu thật vào `application-prod.yml` hoặc commit `.env`.
+   Đã chạy ngày 24/11: 29 bảng, số dòng, index, ràng buộc và giá trị sequence khớp Supabase; mọi bảng thuộc `webui_app`. Database mới không chép từ đâu thì chỉ cần chạy web một lần (`./run.sh`) để Flyway tạo schema `app`. Không tự chạy `V1__init_schema.sql` trong SQL Editor: Flyway sẽ không biết và chạy V1 lần nữa rồi báo lỗi. Flyway không tạo, sửa hoặc xóa catalog `public`.
+4. **Cập nhật catalog.** Trên Supabase pipeline ghi thẳng vào `public`. Trên Neon, pipeline Gold hiện ghi vào `serving-db` cho nhóm AI, chưa ghi vào `web_app`: catalog của web là bản chép ngày 24/11 (giá mới nhất ghi nhận 01/11) cho tới khi nhóm chốt cách cập nhật. Nếu pipeline ghi vào `web_app.public`, thứ tự là `categories` → `products`/`retailers` → `product_specifications`/`product_listings` → `product_listing_snapshots`; khóa là số bigint (`category_key`, `product_key`, `retailer_key`, `listing_key`), snapshot hiện hành đặt `is_current=true`. Không ghi vào `app`, không xóa dữ liệu public.
+5. **Tài khoản thử admin/khách.** Thêm vào `.env` ba dòng `DEMO_ACCOUNTS=true`, `DEMO_ADMIN_PASSWORD=<mật khẩu riêng>`, `DEMO_CUSTOMER_PASSWORD=<mật khẩu riêng>` (8–72 ký tự; web từ chối khởi động nếu dùng mật khẩu mẫu công khai ở trên), rồi chạy `./run.sh`. Có ngay `admin@example.test` (ADMIN) và `customer@example.test` (CUSTOMER); người khác trong nhóm chỉ cần biết mật khẩu, không cần bật biến này. Trước khi mở web công khai: bỏ `DEMO_ACCOUNTS` và dùng một admin thật khóa hai tài khoản thử.
+6. **Row Level Security.** 12 bảng `public` chép từ Supabase vẫn bật RLS (Supabase tự bật) nhưng không có policy; `webui_app` là chủ bảng nên không bị chặn. Nếu sau này cấp cho một role không có BYPASSRLS đọc/ghi các bảng này thì phải thêm policy hoặc tắt RLS, nếu không role đó đọc ra 0 dòng.
 
-   Kết quả: schema `app` (dữ liệu do web ghi) và `app.flyway_schema_history` chỉ có V1. Catalog `public` không bị Flyway tạo, sửa hoặc xóa.
-3. **Nạp dữ liệu thật vào Supabase `public`** theo thứ tự: `categories` → `products`/`retailers` → `product_specifications`/`product_listings` → `product_listing_snapshots`. Các khóa là chuỗi `category_key`, `product_key`, `retailer_key`, `listing_key`; snapshot hiện hành đặt `is_current=true`. Không ghi vào `app`, không xóa dữ liệu public.
-4. **Tạo admin đầu tiên.** Profile `prod` không có tài khoản demo: đăng ký ở `/register`, rồi chạy trong SQL Editor `UPDATE app.users SET role='ADMIN' WHERE email='<email vừa đăng ký>';`.
-5. **Cảnh báo bảo mật của Supabase.** Flyway lưu lịch sử ở `app.flyway_schema_history`; web đọc catalog `public` qua JDBC và không dùng Supabase Data API. Không mở `app` qua API trừ khi tự thêm trong cài đặt.
-
-Nếu lỡ chạy dữ liệu mẫu trên Supabase bằng cách khác, hãy tạo lại database: Flyway ở `prod` sẽ báo lỗi khi thấy V2/V3 trong lịch sử.
+Nếu lỡ chạy dữ liệu mẫu trên database dùng chung bằng cách khác, hãy tạo lại database (hoặc nhánh Neon): Flyway ở `prod` sẽ báo lỗi khi thấy V2/V3 trong lịch sử.
 
 ## Tài liệu và cấu trúc
 

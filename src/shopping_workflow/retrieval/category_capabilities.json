@@ -1,0 +1,14 @@
+{
+  "version": "1",
+  "notes": "Application metadata; does not replace Gold category_code or DE registry. Unlisted categories remain generic.",
+  "categories": {
+    "laptop": {"label_vi": "laptop", "aliases": ["máy tính xách tay", "notebook"], "level": "specialized", "comparison_fields": ["ram_gb", "storage_gb", "weight_kg", "display_size_inch", "battery_wh"]},
+    "computer_monitors": {"label_vi": "màn hình máy tính", "aliases": ["màn hình", "monitor", "màn hình pc"], "level": "specialized", "comparison_fields": ["display_size_inch", "display_resolution", "refresh_hz", "display_panel", "response_ms"]},
+    "desktop_computers": {"label_vi": "máy tính để bàn", "aliases": ["desktop", "pc để bàn"], "level": "specialized", "comparison_fields": ["cpu_model", "cpu_cores", "ram_gb", "storage_gb", "gpu_model"]},
+    "gaming_devices": {"label_vi": "thiết bị gaming", "aliases": ["gaming", "thiết bị chơi game"], "level": "specialized", "comparison_fields": ["connection_type", "polling_rate_hz", "mouse_dpi", "weight_kg"]},
+    "office_equipment": {"label_vi": "thiết bị văn phòng", "aliases": ["máy in", "thiết bị office"], "level": "specialized", "comparison_fields": ["printer_type", "print_pages_min", "duplex", "has_adf"]},
+    "wifi": {"label_vi": "thiết bị wifi", "aliases": ["wifi", "bộ phát wifi", "router wifi"], "level": "specialized", "comparison_fields": ["wifi_generation", "speed_mbps", "coverage_m2", "lan_ports", "mesh_support"]},
+    "computer_components": {"label_vi": "linh kiện máy tính", "aliases": ["linh kiện pc", "computer components"], "level": "specialized", "comparison_fields": ["cpu_model", "ram_gb", "ram_type", "storage_gb", "gpu_model"]}
+  },
+  "generic_defaults": {"level": "generic", "comparison_fields": ["brand", "price_vnd"]}
+}

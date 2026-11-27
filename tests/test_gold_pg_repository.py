@@ -24,10 +24,13 @@ ATTRIBUTES = [
     ('p2', 'ram_gb', 32.0, None, 'ok'),
 ]
 # order mirrors the repository SELECT:
-# (product_key, offer_id, currency, price_vnd, stock_quantity, availability_status, observed_at)
+# (product_key, offer_id, listing_key, retailer, currency, price_vnd,
+#  price_status, stock_quantity, stock_status, availability_status, observed_at)
 OFFERS = [
-    ('p1', 'o1', 'VND', 10_000_000, 3, 'IN_STOCK', datetime.datetime(2026, 11, 1, 10, 0)),
-    ('p2', 'o2', 'VND', 0, 0, 'OUT_OF_STOCK', datetime.datetime(2026, 11, 1, 10, 0)),
+    ('p1', 'o1', 'listing-1', 'ret-a', 'VND', 10_000_000, 'ok', 3, 'ok', 'IN_STOCK',
+     datetime.datetime(2026, 11, 1, 10, 0)),
+    ('p2', 'o2', 'listing-2', None, 'VND', 0, 'ok', 0, 'unknown', 'OUT_OF_STOCK',
+     datetime.datetime(2026, 11, 1, 10, 0)),
 ]
 
 
@@ -93,6 +96,7 @@ class GoldPgRepositoryTest(unittest.TestCase):
         self.assertEqual(p1['attributes'], {'ram_gb': 16, 'cpu_family': 'Ultra 7'})
         # offers: price str -> int, observed_at ISO
         self.assertEqual(p1['offers'][0]['price_vnd'], 10_000_000)
+        self.assertEqual(p1['offers'][0]['retailer'], 'ret-a')
         self.assertEqual(p1['offers'][0]['availability_status'], 'IN_STOCK')
         self.assertEqual(p1['offers'][0]['observed_at'], '2026-11-01T10:00:00')
         p2 = out[1]

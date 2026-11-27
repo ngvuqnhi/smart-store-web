@@ -8,6 +8,7 @@ from ..schemas.tools import TOOL_SCHEMAS
 from ..schemas.validation import validate
 from ..schemas.requirements import UPDATE_REQUIREMENTS, empty_requirements
 from .presentation import validate_selected_weights
+from .factcheck import fact_check
 from .graph import build_graph
 from langgraph.errors import GraphRecursionError
 
@@ -24,7 +25,7 @@ class Conversation:
 
 
 class Advisor:
-    def __init__(self, model: Model, tools, max_steps=8, max_calls=16, max_history_chars=100000):
+    def __init__(self, model: Model, tools, max_steps=12, max_calls=16, max_history_chars=100000):
         if type(max_steps) is not int or not 1 <= max_steps <= 30:
             raise ValueError('max_steps must be 1–30')
         if type(max_calls) is not int or not 1 <= max_calls <= 50:
@@ -43,7 +44,7 @@ class Advisor:
             messages=deepcopy(session.messages) + [{'role': 'user', 'parts': [{'text': query}]}],
             pool={}, evidence=set(), calls=[], steps=0, calls_used=0,
             response=None, completed=False, requirements=deepcopy(session.requirements),
-            requirements_confirmed=False, discovery_status=None,
+            requirements_confirmed=False, discovery_status=None, comparison=None,
         )
         try:
             state = self.graph.invoke(initial, {'recursion_limit': self.max_steps * 2 + 4})
@@ -55,7 +56,7 @@ class Advisor:
         return state['response']
 
     @staticmethod
-    def _validate_final(response, pool, evidence):
+    def _validate_final(response, pool, evidence, requirements):
         validate(response, RESPONSE_SCHEMA)
         selected = response['selected_products']
         if response['status'] == 'recommended' and not selected:
@@ -65,12 +66,13 @@ class Advisor:
         ids = [p['product_id'] for p in selected]
         if len(ids) != len(set(ids)) or any(pid not in pool for pid in ids):
             raise ValueError('Products must be unique members of latest discovery pool')
+        fact_check(response, pool, evidence, requirements)
         validate_selected_weights(selected, pool)
-        for product in selected:
-            if any((product['product_id'], doc) not in evidence for doc in product['evidence_ids']):
-                raise ValueError('Evidence must belong to selected product and be retrieved this turn')
 
     @staticmethod
-    def _failure(code):
-        return dict(status='source_unavailable', answer='Chưa thể hoàn tất tư vấn. Bạn có thể thử lại hoặc bắt đầu phiên mới.',
-                    selected_products=[], metadata={'error_code': code})
+    def _failure(code, detail=None):
+        response = dict(status='source_unavailable', answer='Chưa thể hoàn tất tư vấn. Bạn có thể thử lại hoặc bắt đầu phiên mới.',
+                        selected_products=[], metadata={'error_code': code})
+        if detail:
+            response['metadata']['detail'] = detail
+        return response

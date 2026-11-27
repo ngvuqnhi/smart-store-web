@@ -121,5 +121,46 @@ class AdvisorTest(unittest.TestCase):
             GeminiModel()
 
 
+    def test_compare_flow_returns_comparison_and_rejects_out_of_pool(self):
+        compare = call('compare_products', product_ids=[PID, 'fixture-laptop-travel'])
+        model = ScriptedModel(call('update_requirements', category='laptop'),
+                              call('discover_products', category='laptop'),
+                              compare,
+                              call('finish_response', status='recommended', answer='So sánh dựa trên catalog.',
+                                   selected_products=[dict(product_id=PID, reason='RAM cao hơn', evidence_ids=[], limitations=[]),
+                                                      dict(product_id='fixture-laptop-travel', reason='Nhẹ hơn', evidence_ids=[], limitations=[])],
+                                   rationale={'matched_facts': [{'product_id': PID, 'field': 'ram_gb', 'value': '16'}],
+                                              'unknowns': [{'product_id': PID, 'field': 'battery_wh'}]}))
+        advisor = Advisor(model, self.tools())
+        response = advisor.respond('So sánh 2 laptop')
+        self.assertEqual('recommended', response['status'])
+        self.assertEqual(['fixture-laptop-code', 'fixture-laptop-travel'],
+                         [row['product_id'] for row in response['comparison']['products']])
+        self.assertEqual(['display_size_inch', 'battery_wh'],
+                         response['comparison']['products'][0]['unknown_fields'])
+
+    def test_compare_fact_mismatch_is_repaired(self):
+        model = ScriptedModel(call('update_requirements', category='laptop'),
+                              call('discover_products', category='laptop'),
+                              call('compare_products', product_ids=[PID, 'fixture-laptop-travel']),
+                              call('finish_response', status='recommended', answer='Xin lỗi, kiểm tra lại.',
+                                   selected_products=[dict(product_id=PID, reason='Trong ngân sách', evidence_ids=[], limitations=[])],
+                                   rationale={'matched_facts': [{'product_id': PID, 'field': 'ram_gb', 'value': '32'}]}),
+                              final())
+        result = Advisor(model, self.tools(), max_steps=8).respond('So sánh')
+        self.assertEqual('recommended', result['status'])
+        repair = model.requests[4][-1]['parts'][0]['functionResponse']['response']
+        self.assertEqual('invalid_input', repair['status'])
+
+    def test_compare_product_outside_latest_pool_is_rejected(self):
+        model = ScriptedModel(call('update_requirements', category='laptop'),
+                              call('discover_products', category='laptop'),
+                              call('compare_products', product_ids=[PID, 'not-in-pool']),
+                              final())
+        result = Advisor(model, self.tools(), max_steps=6).respond('So sánh')
+        self.assertEqual('recommended', result['status'])
+        tool_reply = model.requests[3][-1]['parts'][0]['functionResponse']['response']
+        self.assertEqual('invalid_input', tool_reply['status'])
+
 if __name__ == '__main__':
     unittest.main()

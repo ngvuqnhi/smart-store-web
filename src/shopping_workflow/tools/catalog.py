@@ -9,6 +9,7 @@ from typing import Protocol
 from ..retrieval.filters import matches, parse_request
 from ..retrieval.discovery import POLICY_VERSION, rank_candidates
 from ..evidence.search import LocalEvidenceSearch, validate_document
+from ..retrieval.categories import metadata_for
 
 logger = logging.getLogger(__name__)
 
@@ -65,7 +66,24 @@ def _limit(value, maximum=20):
         raise ValueError(f'limit must be an integer from 1 to {maximum}')
 
 
+def _compare_value(product, field):
+    """Catalog fact lookup: brand/price come from the product itself,
+    everything else from validated attributes (status='ok' only)."""
+    if field == "brand":
+        return product.get("brand") or None
+    if field == "price_vnd":
+        eligible = [o for o in product.get("offers") or []
+                    if o.get("currency") == "VND"
+                    and o.get("availability_status") == "IN_STOCK"
+                    and type(o.get("price_vnd")) is int and o["price_vnd"] > 0]
+        if not eligible:
+            return None
+        return min(eligible, key=lambda o: (o["price_vnd"], o["offer_id"]))["price_vnd"]
+    return (product.get("attributes") or {}).get(field)
+
+
 class ProductTools:
+
     """Inject catalog and evidence search; local mode uses text and attributes.
 
     Scores fuse retrieval ranks, never suitability or proof of a claim.
@@ -176,6 +194,107 @@ class ProductTools:
             return result
         except Exception:
             logger.exception('Discovery source failed')
+            return self._result('unavailable', error_code='SOURCE_UNAVAILABLE')
+
+    def compare_products(self, product_ids, fields=None):
+        """Deterministic 2–3 product comparison from catalog facts only.
+
+        Fields default to the category's comparison_fields (category
+        metadata; generic categories get brand/price_vnd). Missing values
+        stay None and are listed in unknown_fields — never invented.
+        """
+        try:
+            ids = _strings(product_ids, "product_ids", 3)
+            if len(ids) < 2:
+                raise ValueError("product_ids must contain at least two distinct products")
+            if fields is not None:
+                fields = _strings(fields, "fields", 20)
+        except (ValueError, TypeError) as error:
+            return self._result("invalid_input", error_code="INVALID_ARGUMENTS",
+                                message=str(error))
+        try:
+            products = self.repository.get_products(ids)
+            by_id = {p["product_id"]: p for p in products}
+            found = [pid for pid in ids if pid in by_id]
+            if len(found) < 2:
+                return self._result("partial" if found else "empty",
+                                    unknown_product_ids=[pid for pid in ids if pid not in by_id])
+            category = by_id[found[0]].get("category", "")
+            if any(by_id[pid].get("category") != category for pid in found):
+                return self._result("invalid_input", error_code="MIXED_CATEGORIES",
+                                    message="All products must share one category")
+            if fields is None:
+                fields = metadata_for(category)["comparison_fields"]
+            rows = []
+            for pid in found:
+                product = by_id[pid]
+                values = {f: _compare_value(product, f) for f in fields}
+                rows.append({"product_id": pid, "name": product.get("name", ""),
+                             "values": values,
+                             "unknown_fields": [f for f in fields if values[f] is None]})
+            return self._result("ok", comparison={"category": category, "fields": fields,
+                                                  "products": rows},
+                                unknown_product_ids=[pid for pid in ids if pid not in by_id])
+        except Exception:
+            logger.exception("Comparison source failed")
+            return self._result("unavailable", error_code="SOURCE_UNAVAILABLE")
+
+    def get_offers(self, product_ids, only_available=True, limit_per_product=20):
+        """Return validated offers without changing discovery or requirements state."""
+        try:
+            ids = _strings(product_ids, 'product_ids', 10)
+            if not ids:
+                raise ValueError('product_ids must not be empty')
+            if type(only_available) is not bool:
+                raise ValueError('only_available must be a boolean')
+            _limit(limit_per_product)
+        except (ValueError, TypeError) as error:
+            return self._result('invalid_input', error_code='INVALID_ARGUMENTS', message=str(error))
+        try:
+            products = self.repository.get_products(ids)
+            by_id = {p['product_id']: p for p in products}
+            unknown = [pid for pid in ids if pid not in by_id]
+            output = []
+            for pid in ids:
+                product = by_id.get(pid)
+                if product is None:
+                    continue
+                entries = []
+                for offer in product.get('offers') or []:
+                    price = offer.get('price_vnd')
+                    valid_price = (type(price) is int and price > 0
+                                   and offer.get('currency') == 'VND')
+                    status = offer.get('availability_status')
+                    # Fail-closed: an offer is "available" only with a valid
+                    # VND price, positive int stock AND an IN_STOCK label.
+                    available = (status == 'IN_STOCK' and valid_price
+                                 and type(offer.get('stock_quantity')) is int
+                                 and offer.get('stock_quantity') > 0)
+                    if only_available and not available:
+                        continue
+                    item = dict(offer)
+                    item.update(product_id=pid, product_key=pid,
+                                availability_status=status if status in
+                                {'IN_STOCK', 'OUT_OF_STOCK'} else 'UNKNOWN',
+                                price_valid=valid_price)
+                    entries.append(item)
+                entries.sort(key=lambda o: (not o['price_valid'],
+                                            o['price_vnd'] if o['price_valid'] else 0,
+                                            str(o.get('offer_id', ''))))
+                output.append({'product_id': pid, 'product_key': pid,
+                               'name': product.get('name', ''),
+                               'offers': entries[:limit_per_product],
+                               'offer_status': 'ok' if entries else 'empty'})
+            status = 'empty' if not output else 'partial' if unknown else 'ok'
+            result = self._result(status, products=output, unknown_product_ids=unknown,
+                                  only_available=only_available,
+                                  limit_per_product=limit_per_product)
+            if unknown:
+                result['metadata']['warnings'].append(
+                    'Some product IDs were not found in the catalog.')
+            return result
+        except Exception:
+            logger.exception('Offer source failed')
             return self._result('unavailable', error_code='SOURCE_UNAVAILABLE')
 
     def inspect_products(self, product_ids, intents=None, evidence_limit=2):

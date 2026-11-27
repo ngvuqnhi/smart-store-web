@@ -49,6 +49,9 @@ def main():
                 print(json.dumps(response, ensure_ascii=False, indent=2))
             else:
                 print(response['answer'])
+                detail = response.get('metadata', {}).get('detail')
+                if detail:
+                    print(f'[detail] {detail}')
                 for card in response.get('product_cards', []):
                     price = f"{card['offer']['price_vnd']:,}".replace(',', '.')
                     print(f"- {card['name']} | {price} VND | Thông số catalog: "

@@ -121,21 +121,33 @@ class GoldPgRepository:
             attrs[r[0]][r[1]] = value
 
         cur.execute(
-            f"""SELECT o.product_key, o.offer_id, o.currency, o.price_vnd,
-                       o.stock_quantity, o.availability_status, o.observed_at
+            f"""SELECT o.product_key, o.offer_id, o.listing_key, o.retailer,
+                       o.currency, o.price_vnd, o.price_status, o.stock_quantity,
+                       o.stock_status, o.availability_status, o.observed_at
                  FROM catalog_offer o
                 WHERE o.product_key IN ({placeholders})
                 ORDER BY o.product_key, o.offer_id""", pkeys)
         offers: dict = {pk: [] for pk in meta}
         for r in cur.fetchall():
-            offers[r[0]].append({
-                'offer_id': r[1],
-                'supplier_id': r[0],
-                'price_vnd': int(r[3]) if r[3] is not None else 0,
-                'currency': r[2] or 'VND',
-                'stock_quantity': int(r[4]) if r[4] is not None else 0,
-                'availability_status': r[5],
-                'observed_at': r[6].isoformat() if r[6] is not None else None,
+            if len(r) == 7:  # backwards-compatible fake/legacy adapter rows
+                product_key, offer_id, currency, price, stock, availability, observed = r
+                listing_key = retailer = price_status = stock_status = None
+            else:
+                (product_key, offer_id, listing_key, retailer, currency, price,
+                 price_status, stock, stock_status, availability, observed) = r
+            offers[product_key].append({
+                'offer_id': offer_id,
+                'product_key': product_key,
+                'listing_key': listing_key,
+                'retailer': retailer,
+                'supplier_id': None,  # Gold has no supplier column; never invented
+                'price_vnd': int(price) if price is not None else None,
+                'currency': currency,
+                'price_status': price_status,
+                'stock_quantity': int(stock) if stock is not None else None,
+                'stock_status': stock_status,
+                'availability_status': availability,
+                'observed_at': observed.isoformat() if observed is not None else None,
             })
 
         out = []

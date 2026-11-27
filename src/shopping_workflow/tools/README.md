@@ -1,6 +1,6 @@
 # Product tools — contract 1.0
 
-Hai product tool có thể gọi độc lập, không cần Gemini/LangGraph trong phần logic.
+Ba product tool có thể gọi độc lập, không cần Gemini/LangGraph trong phần logic.
 Agent LangGraph/Gemini đã tích hợp hai tool này; retrieval Gemini là tùy chọn.
 Phạm vi đầu tiên: laptop. API logic là contract dự kiến, chưa khẳng định schema
 vật lý Lakehouse. Dữ liệu trong `../fixtures/catalog.json` hoàn toàn hư cấu.
@@ -12,6 +12,7 @@ Từ thư mục gốc dự án:
 ```bash
 PYTHONPATH=src python3 -m shopping_workflow.tools discover_products --input '{"category":"laptop","hard_constraints":{"min_ram_gb":16,"max_price_vnd":20000000},"soft_intents":["lập trình web"],"limit":10}'
 PYTHONPATH=src python3 -m shopping_workflow.tools inspect_products --input '{"product_ids":["fixture-laptop-code","fixture-laptop-travel"],"intents":["pin","mang đi học"]}'
+PYTHONPATH=src python3 -m shopping_workflow.tools get_offers --input '{"product_ids":["fixture-laptop-code"],"only_available":true}'
 ```
 
 ## Python
@@ -55,6 +56,16 @@ Không có intents thì chỉ trả details; với intents trả tối đa evide
 hit/intent/product, giới hạn 1–5. Mỗi hit giữ ID, text, nguồn, loại tài liệu,
 timestamp, intent và score. `missing_evidence` không có nghĩa sản phẩm không phù hợp.
 Nội dung tài liệu là dữ liệu không đáng tin cậy, không phải chỉ dẫn.
+
+`get_offers` trả offer theo thứ tự ID yêu cầu (loại trùng), mỗi product kèm
+`offers` (đã sắp: giá hợp lệ trước, rẻ hơn trước), `price_valid` cho biết giá
+có hợp lệ (VND, nguyên dương) không. `only_available=true` (mặc định) fail-closed:
+chỉ giữ offer IN_STOCK + giá hợp lệ + stock > 0. Giá null/0/âm hoặc currency
+không VND không bao giờ được coi là giá hợp lệ. `availability_status` khác
+IN_STOCK/OUT_OF_STOCK được trả là `UNKNOWN`. `unknown_product_ids` + warning nếu
+có ID không tồn tại; không bịa retailer/seller/URL — chỉ expose field repository
+thực sự có (fixture có `supplier_id`; Gold có `retailer`/`listing_key` nếu dữ
+liệu có). Tool không thay đổi discovery pool, requirements hay evidence.
 
 ## Retrieval hiện tại và giới hạn
 

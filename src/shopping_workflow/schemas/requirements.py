@@ -4,6 +4,7 @@ from copy import deepcopy
 from .tools import _CONSTRAINTS, _STRING_LIST
 from .validation import validate
 from ..retrieval.filters import parse_request
+from ..retrieval.categories import resolve_category
 
 UPDATE_REQUIREMENTS = {
     'name': 'update_requirements',
@@ -36,12 +37,21 @@ def canonical_key(key):
     return key[7:] if key.startswith('equals_') else key
 
 
-def apply_patch(current, patch):
+def apply_patch(current, patch, *, known_categories=None):
     """Atomic patch: bad or conflicting updates leave the current state untouched."""
     validate(patch, UPDATE_REQUIREMENTS['parameters'])
     updated = deepcopy(current)
     if 'category' in patch:
-        updated['category'] = patch['category']
+        raw_category = patch['category']
+        resolved = resolve_category(raw_category, known_categories or ())
+        if resolved['status'] == 'unavailable':
+            raise ValueError(f"Category is not available in the active catalog: {raw_category}")
+        # Unknown values may be legitimate Gold codes not yet represented in
+        # the application metadata; keep them so data-driven categories remain
+        # supported. Known aliases are normalized to their canonical code.
+        updated['category'] = resolved['category'] or raw_category
+        if updated['category'] != raw_category:
+            updated['category_input'] = raw_category
     additions = {canonical_key(k): v for k, v in patch.get('hard_constraints', {}).items()}
     # Reject contradictory equality aliases instead of silently dropping one.
     for key, value in patch.get('hard_constraints', {}).items():

@@ -27,16 +27,18 @@ class AgentState(TypedDict):
     requirements: dict
     requirements_confirmed: bool
     discovery_status: str | None
+    comparison: dict | None
 
 
 def build_graph(advisor):
     """Compile one graph; model, tools and limits are injected by Advisor."""
-    def fail(code):
-        return {'response': advisor._failure(code)}
+    def fail(code, detail=None):
+        return {'response': advisor._failure(code, detail)}
 
     def agent(state):
         if state['steps'] >= advisor.max_steps:
-            return fail('step_limit')
+            recent = [c.get('name', '<unknown>') for c in state.get('calls', [])]
+            return fail('step_limit', 'steps=%d recent_tools=%s' % (state['steps'], ','.join(recent)))
         if len(json.dumps(state['messages'], ensure_ascii=False)) > advisor.max_history_chars:
             return fail('context_limit')
         try:
@@ -56,8 +58,8 @@ def build_graph(advisor):
                 raise ValueError('Malformed function call')
             if not calls:
                 return fail('missing_tool_call')
-        except Exception:
-            return fail('model_unavailable')
+        except Exception as error:
+            return fail('model_unavailable', str(error))
         return {'messages': state['messages'] + [content], 'calls': calls, 'steps': state['steps'] + 1}
 
     def function_result(call, output):
@@ -76,6 +78,7 @@ def build_graph(advisor):
         requirements = deepcopy(state['requirements'])
         confirmed = state['requirements_confirmed']
         discovery_status = state['discovery_status']
+        comparison = deepcopy(state.get('comparison'))
         # Sequential within a batch: inspection may depend on discovery.
         for call in state['calls']:
             calls_used += 1
@@ -86,14 +89,15 @@ def build_graph(advisor):
                 if name not in advisor.schemas:
                     raise ValueError('Unknown tool or mixed finish_response')
                 if name in {'discover_products', 'update_requirements'}:
-                    pool, evidence, discovery_status = {}, set(), None
+                    pool, evidence, discovery_status, comparison = {}, set(), None, None
                 if name == 'update_requirements':
                     confirmed = False
                 validate(args, advisor.schemas[name])
                 if name == 'update_requirements':
                     if len(state['calls']) != 1:
                         raise ValueError('update_requirements must be called alone')
-                    requirements = apply_patch(requirements, args)
+                    known_categories = getattr(advisor.tools.repository, 'known_categories', []) or []
+                    requirements = apply_patch(requirements, args, known_categories=known_categories)
                     confirmed = True
                     pool, evidence, discovery_status = {}, set(), None
                     output = dict(status='ok', requirements=deepcopy(requirements))
@@ -104,12 +108,16 @@ def build_graph(advisor):
                 if name == 'discover_products':
                     discovery_status = None
                     args = discovery_arguments(args, requirements)
-                if name == 'inspect_products' and any(pid not in pool for pid in args['product_ids']):
-                    raise ValueError('Inspect only IDs from latest discovery pool')
+                if name in {'inspect_products', 'compare_products', 'get_offers'} and any(pid not in pool for pid in args['product_ids']):
+                    raise ValueError('Inspect/compare/get_offers only IDs from latest discovery pool')
                 output = getattr(advisor.tools, name)(**args)
                 if name == 'discover_products':
                     pool = {p['product_id']: p for p in output['products']}
                     discovery_status = output['status']
+                elif name == 'compare_products':
+                    comparison = output.get('metadata', {}).get('comparison')
+                elif name == 'get_offers':
+                    pass
                 else:
                     evidence.update((e['product_id'], e['document_id']) for e in output['evidence'])
             except ValueError as error:
@@ -122,7 +130,7 @@ def build_graph(advisor):
         return {'messages': state['messages'] + [{'role': 'user', 'parts': results}],
                 'pool': pool, 'evidence': evidence, 'calls_used': calls_used,
                 'requirements': requirements, 'requirements_confirmed': confirmed,
-                'discovery_status': discovery_status}
+                'discovery_status': discovery_status, 'comparison': comparison}
 
     def validate_response(state):
         call = state['calls'][0]
@@ -131,7 +139,8 @@ def build_graph(advisor):
             return fail('tool_call_limit')
         try:
             args = call.get('args', {})
-            advisor._validate_final(args, state['pool'], state['evidence'])
+            advisor._validate_final(args, state['pool'], state['evidence'], state['requirements'])
+
             if args['status'] != 'clarification_needed' and not state['requirements_confirmed']:
                 raise ValueError('Confirm active requirements with update_requirements first')
             if args['status'] == 'no_match' and state['discovery_status'] != 'empty':
@@ -141,6 +150,8 @@ def build_graph(advisor):
             response = deepcopy(args)
             response['requirements'] = deepcopy(state['requirements'])
             response['product_cards'] = product_cards(args['selected_products'], state['pool'])
+            if state.get('comparison') is not None:
+                response['comparison'] = deepcopy(state['comparison'])
             response['metadata'] = dict(is_mock=advisor.tools.repository.is_mock,
                 source=advisor.tools.repository.name, tool_calls=calls_used - 1)
             if response['metadata']['is_mock']:

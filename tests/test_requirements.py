@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from shopping_workflow.agent import Advisor, Conversation
 from shopping_workflow.config import load_env
-from shopping_workflow.schemas.requirements import apply_patch, empty_requirements
+from shopping_workflow.schemas.requirements import apply_patch, discovery_arguments, empty_requirements
 from shopping_workflow.tools import FixtureCatalogRepository, ProductTools
 from test_advisor import PID, ScriptedModel, call, final
 
@@ -173,3 +173,20 @@ class CategoryAllowlistTest(unittest.TestCase):
         state = apply_patch(empty_requirements(), {'category': 'wifi'})
         with self.assertRaises(ValueError):
             apply_patch(state, {'hard_constraints': {'min_ram_gb': 8}})
+
+class CategoryResolverIntegrationTest(unittest.TestCase):
+    def test_alias_is_canonicalized_before_discovery(self):
+        state = apply_patch(empty_requirements(), {'category': 'máy tính xách tay'}, known_categories=['laptop'])
+        self.assertEqual(state['category'], 'laptop')
+        self.assertEqual(state['category_input'], 'máy tính xách tay')
+        args = discovery_arguments({'category': 'laptop'}, state)
+        self.assertEqual(args['category'], 'laptop')
+
+    def test_unavailable_known_alias_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, 'not available'):
+            apply_patch(empty_requirements(), {'category': 'màn hình'}, known_categories=['laptop'])
+
+    def test_unknown_gold_code_remains_data_driven(self):
+        state = apply_patch(empty_requirements(), {'category': 'televisions'}, known_categories=['televisions'])
+        self.assertEqual(state['category'], 'televisions')
+        self.assertNotIn('category_input', state)

@@ -95,8 +95,65 @@ class ProductToolsTest(unittest.TestCase):
         self.assertEqual('unavailable', result['status'])
         self.assertNotIn('private connection info', json.dumps(result))
 
+    def test_compare_products_is_deterministic_and_keeps_unknowns(self):
+        result = self.tools.compare_products(['fixture-laptop-code', 'fixture-laptop-business'])
+        self.assertEqual('ok', result['status'])
+        comparison = result['metadata']['comparison']
+        self.assertEqual(['ram_gb', 'storage_gb', 'weight_kg', 'display_size_inch', 'battery_wh'], comparison['fields'])
+        self.assertEqual(2, len(comparison['products']))
+        self.assertIn('battery_wh', comparison['products'][0]['unknown_fields'])
+        self.assertIsNone(comparison['products'][0]['values']['battery_wh'])
+        self.assertEqual(['display_size_inch', 'battery_wh'], comparison['products'][0]['unknown_fields'])
+
+    def test_compare_products_rejects_unknown_and_mixed_categories(self):
+        self.assertEqual('partial', self.tools.compare_products(['fixture-laptop-code', 'unknown'])['status'])
+        self.assertEqual('invalid_input', self.tools.compare_products(['fixture-laptop-code', 'fixture-laptop-code'])['status'])
+
+    def test_compare_products_rejects_mixed_category(self):
+        class TwoCategoryRepo(FixtureCatalogRepository):
+            def get_products(self, ids):
+                out = super().get_products(['fixture-laptop-code'])
+                out.append({'product_id': 'other-category-phone', 'category': 'phone', 'name': 'Phone',
+                            'brand': 'X', 'is_active': True, 'attributes': {'ram_gb': 8}, 'offers': []})
+                return out
+        tools = ProductTools(TwoCategoryRepo())
+        result = tools.compare_products(['fixture-laptop-code', 'other-category-phone'])
+        self.assertEqual('invalid_input', result['status'])
+        self.assertEqual('MIXED_CATEGORIES', result['metadata'].get('error_code'))
+
+    def test_get_offers_filters_invalid_and_available_prices(self):
+        class Repo(FixtureCatalogRepository):
+            def get_products(self, ids):
+                out = super().get_products(ids)
+                out[0]['offers'].extend([
+                    {'offer_id': 'out', 'price_vnd': 9_000_000, 'currency': 'VND', 'stock_quantity': 0, 'availability_status': 'OUT_OF_STOCK', 'observed_at': None},
+                    {'offer_id': 'bad', 'price_vnd': -1, 'currency': 'VND', 'stock_quantity': 2, 'availability_status': 'IN_STOCK', 'observed_at': None},
+                    {'offer_id': 'usd', 'price_vnd': 1, 'currency': 'USD', 'stock_quantity': 2, 'availability_status': 'IN_STOCK', 'observed_at': None},
+                ])
+                return out
+        tools = ProductTools(Repo())
+        r = tools.get_offers(['fixture-laptop-code'])
+        self.assertEqual('ok', r['status'])
+        self.assertEqual(['fixture-laptop-code-offer'], [o['offer_id'] for o in r['products'][0]['offers']])
+        r = tools.get_offers(['fixture-laptop-code'], only_available=False, limit_per_product=2)
+        self.assertEqual(2, len(r['products'][0]['offers']))
+        self.assertTrue(r['products'][0]['offers'][0]['price_valid'])
+
+    def test_get_offers_unknown_empty_and_duplicate_ids(self):
+        r = self.tools.get_offers(['unknown'])
+        self.assertEqual('empty', r['status'])
+        self.assertEqual(['unknown'], r['metadata']['unknown_product_ids'])
+        r = self.tools.get_offers(['fixture-laptop-code', 'fixture-laptop-code'])
+        self.assertEqual('ok', r['status'])
+        self.assertEqual(1, len(r['products']))
+
+    def test_get_offers_rejects_bad_input(self):
+        for args in ({'product_ids': []}, {'product_ids': ['x'], 'only_available': 1},
+                     {'product_ids': ['x'], 'limit_per_product': 0}):
+            self.assertEqual('invalid_input', self.tools.get_offers(**args)['status'])
+
     def test_tool_schemas_are_serializable(self):
-        self.assertEqual(['discover_products', 'inspect_products'], [s['name'] for s in TOOL_SCHEMAS])
+        self.assertEqual(['discover_products', 'compare_products', 'get_offers', 'inspect_products'], [s['name'] for s in TOOL_SCHEMAS])
         json.dumps(TOOL_SCHEMAS, allow_nan=False)
 
 

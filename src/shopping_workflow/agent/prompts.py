@@ -1,4 +1,5 @@
 from ..retrieval.filters import supported_categories
+from ..retrieval.categories import capabilities_for
 
 # {categories} is injected per request from the active repository's
 # known_categories (data-driven); fallback lists the filter-allowlist names.
@@ -9,7 +10,7 @@ thông tin ảnh hưởng đáng kể.
 Category hiện có dữ liệu: {categories}.
 Chỉ tư vấn trong các category có dữ liệu; không giả vờ build PC hay cấu hình
 máy ngoài phạm vi.
-Dùng inspect_products để bổ sung thông số và evidence khi cần so sánh nhu cầu mềm.
+Dùng inspect_products để bổ sung thông số và evidence khi cần so sánh nhu cầu mềm. Dùng compare_products khi người dùng muốn so sánh 2–3 sản phẩm; chỉ dùng IDs từ pool mới nhất và giải thích unknowns/trade-offs từ bảng compare.
 Không bịa CPU, benchmark hoặc kết luận pin tốt chỉ từ dung lượng pin.
 Điểm retrieval (RRF) không phải điểm phù hợp; retrieval_signals mô tả kênh
 tìm kiếm, không phải kết luận đáp ứng. Nếu metadata.evidence_status là unavailable,
@@ -23,10 +24,11 @@ Không trả lời cuối bằng prose ngoài finish_response. Không đưa secr
 """
 
 def categories_line(known=None) -> str:
-    """Prompt line for the active data source's categories (or fallback)."""
+    """Render data-backed categories with capability metadata."""
     known = known or []
     if known:
-        return ', '.join(sorted(known))
+        items = capabilities_for(known)
+        return '; '.join(f"{x['category']} ({x['level']}; fields: {','.join(x['comparison_fields'])})" for x in items)
     return ', '.join(sorted(supported_categories())) + ' (danh sách mặc định; chưa rõ data source)'
 
 

@@ -11,7 +11,7 @@ from ..evidence.ingest import DocumentFileRepository
 
 def main():
     parser = argparse.ArgumentParser(description='Run product tools against fictional fixtures')
-    parser.add_argument('tool', choices=['discover_products', 'inspect_products'])
+    parser.add_argument('tool', choices=['discover_products', 'get_offers', 'inspect_products'])
     parser.add_argument('--input', required=True)
     parser.add_argument('--evidence-file', help='JSON/JSONL passage export')
     parser.add_argument('--retrieval', choices=['local', 'gemini'], default='local', help='Gemini sends passages/queries to the embedding API (may incur cost)')

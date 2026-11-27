@@ -1,4 +1,8 @@
-"""Gemini REST adapter. Preserve raw model parts, including thought signatures."""
+"""Gemini REST adapter. Preserve raw model parts, including thought signatures.
+
+Schemas sent to the API are a reduced subset (long enums dropped); the
+local validator enforces the full contract fail-closed.
+"""
 import json
 import os
 from urllib.error import HTTPError, URLError
@@ -7,21 +11,68 @@ from urllib.request import Request, urlopen
 
 
 class ModelUnavailable(RuntimeError):
-    pass
+    """Transport-level failure carrying a safe, key-free diagnostic detail."""
+
+
+_MAX_GEMINI_ENUM = 10
+_MAX_GEMINI_PROPERTIES = 48
+_MAX_GEMINI_ITEMS = 50
 
 
 def _gemini_schema(schema):
     # Gemini's OpenAPI-style function schema supports a subset of JSON Schema.
     # Runtime validation enforces the full local contract, including limits.
+    # Long enums (e.g. 200+ filter keys from the data-driven registry) make
+    # Gemini's constraint decoder reject the request ("too many states for
+    # serving"), so wide enums are downgraded to plain strings; local
+    # validate() still enforces the full enum fail-closed.
     allowed = {'type', 'properties', 'items', 'required', 'enum', 'description'}
     output = {}
     for key, value in schema.items():
         if key not in allowed:
             continue
         if key == 'properties':
-            value = {name: _gemini_schema(child) for name, child in value.items()}
+            # Keep the API schema bounded. Runtime validation remains the
+            # source of truth. When trimming, ALWAYS keep the range-prefixed
+            # keys (max_/min_) alongside the bare field: dropping them would
+            # force the model to express ranges as equality and silently
+            # break discovery (e.g. price_vnd=25000000 instead of max_).
+            items = list(value.items())
+            if len(items) > _MAX_GEMINI_PROPERTIES:
+                import re
+                _pref = re.compile(r'^(max_|min_)?(price_vnd|brand|ram_gb|storage_gb|'
+                                   r'weight_kg|display_size_inch|battery_wh|cpu_model|'
+                                   r'gpu_model|refresh_hz|mesh_support)$')
+                local = dict(items)
+                preferred_bases = ('price_vnd', 'brand', 'ram_gb', 'storage_gb',
+                                   'weight_kg', 'display_size_inch', 'battery_wh',
+                                   'cpu_model', 'gpu_model', 'refresh_hz', 'mesh_support')
+                picked_names = []
+                for base in preferred_bases:
+                    for candidate in (base, 'min_' + base, 'max_' + base, 'equals_' + base):
+                        if candidate in local:
+                            picked_names.append(candidate)
+                # Fill only whole constraint families, never a bare field whose
+                # min/max siblings are omitted.
+                for name, _ in items:
+                    base = name
+                    for prefix in ('max_', 'min_', 'equals_'):
+                        if base.startswith(prefix):
+                            base = base[len(prefix):]
+                            break
+                    family = [n for n, _ in items if n == base or n.startswith(('min_', 'max_', 'equals_')) and n[len(n.split('_', 1)[0]) + 1:] == base]
+                    if all(n in picked_names for n in family):
+                        continue
+                    if len(picked_names) + len(family) <= _MAX_GEMINI_PROPERTIES:
+                        picked_names.extend(n for n in family if n not in picked_names)
+                items = [(n, local[n]) for n in picked_names[:_MAX_GEMINI_PROPERTIES]]
+            value = {name: _gemini_schema(child) for name, child in items}
         elif key == 'items':
             value = _gemini_schema(value)
+        elif key == 'enum' and isinstance(value, list) and len(value) > _MAX_GEMINI_ENUM:
+            continue
+        elif key in ('maxItems', 'maxLength') and isinstance(value, int) and value > _MAX_GEMINI_ITEMS:
+            value = _MAX_GEMINI_ITEMS
         output[key] = value
     return output
 
@@ -50,6 +101,15 @@ class GeminiModel:
             with urlopen(request, timeout=self.timeout) as response:
                 result = json.load(response)
             return result['candidates'][0]['content']
-        except (HTTPError, URLError, TimeoutError, KeyError, IndexError, ValueError, OSError):
-            # Never expose response bodies, request headers or credentials.
-            raise ModelUnavailable('Gemini request failed or returned no usable candidate') from None
+        except HTTPError as error:
+            # Safe diagnostics: Google's error body never contains the key
+            # (it travels in a header), so a short snippet is useful.
+            try:
+                snippet = error.read(300).decode('utf-8', 'replace')
+            except Exception:
+                snippet = '<no body>'
+            raise ModelUnavailable(f'HTTP {error.code}: {snippet}') from None
+        except (URLError, TimeoutError, OSError) as error:
+            raise ModelUnavailable(f'Network error: {error}') from None
+        except (KeyError, IndexError, ValueError):
+            raise ModelUnavailable('Gemini response had no usable candidate') from None

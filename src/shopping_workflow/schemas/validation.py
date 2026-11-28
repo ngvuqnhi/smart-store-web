@@ -4,6 +4,11 @@ import math
 
 def validate(value, schema, path='$'):
     kind = schema.get('type')
+    # An empty schema ({}) intentionally accepts any JSON value. This is used
+    # for criteria_assessment.value, whose type may be numeric, text, boolean,
+    # or null depending on the catalog attribute.
+    if kind is None:
+        return
     valid = {'object': lambda: isinstance(value, dict), 'array': lambda: isinstance(value, list),
              'string': lambda: isinstance(value, str), 'integer': lambda: type(value) is int,
              'number': lambda: type(value) in (int, float) and math.isfinite(value)}

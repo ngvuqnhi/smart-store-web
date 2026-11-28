@@ -144,6 +144,29 @@ def build_graph(advisor):
             except Exception:
                 output = {'status': 'unavailable', 'error_code': 'TOOL_UNAVAILABLE'}
             results.append(function_result(call, output))
+        # An unavailable category/invalid requirement is a user-facing
+        # clarification, not a reason to let the model repeat the same patch
+        # until the global step limit. Fail closed with the current requirements.
+        update_failed = None
+        if results and state['calls'][-1].get('name') == 'update_requirements':
+            update_failed = results[-1].get('functionResponse', {}).get('response', {})
+        if update_failed and update_failed.get('status') in {'invalid_input', 'unavailable'}:
+            return {
+                'response': {
+                    'status': 'clarification_needed',
+                    'answer': 'Danh mục hoặc điều kiện bạn yêu cầu chưa hợp lệ hoặc chưa có trong nguồn dữ liệu đang kết nối. Bạn có thể chọn danh mục khác hoặc điều chỉnh lại các điều kiện?',
+                    'selected_products': [],
+                    'requirements': deepcopy(requirements),
+                    'metadata': {'is_mock': advisor.tools.repository.is_mock,
+                                 'source': advisor.tools.repository.name,
+                                 'error_code': update_failed.get('error_code', 'INVALID_REQUIREMENTS'),
+                                 'detail': update_failed.get('message')},
+                },
+                'completed': True,
+                'messages': state['messages'] + [{'role': 'user', 'parts': results}],
+                'pool': pool, 'evidence': evidence, 'calls_used': calls_used,
+                'requirements': requirements, 'requirements_confirmed': confirmed,
+                'discovery_status': discovery_status, 'comparison': comparison}
         return {'messages': state['messages'] + [{'role': 'user', 'parts': results}],
                 'pool': pool, 'evidence': evidence, 'calls_used': calls_used,
                 'requirements': requirements, 'requirements_confirmed': confirmed,
@@ -166,10 +189,23 @@ def build_graph(advisor):
                 raise ValueError('source_unavailable requires a failed discovery source')
             response = deepcopy(args)
             response['requirements'] = deepcopy(state['requirements'])
-            response['product_cards'] = product_cards(args['selected_products'], state['pool'])
-            assessments = args.get('criteria_assessments', [])
+            # The model may both ask a material follow-up question and submit
+            # recommendations. That is contradictory for the client: it would
+            # render cards while telling the user that a decision is pending.
+            # Treat the explicit open_questions as authoritative and make this
+            # a clarification turn instead of exposing a misleading selection.
+            if (response['status'] == 'recommended'
+                    and response['requirements'].get('open_questions')):
+                response['status'] = 'clarification_needed'
+                response['selected_products'] = []
+                response['criteria_assessments'] = []
+                response.pop('comparison', None)
+                response.pop('deliberation', None)
+                response['answer'] = 'Để tư vấn chính xác hơn, bạn cho mình biết thêm: ' + ' '.join(response['requirements'].get('open_questions', []))
+            response['product_cards'] = product_cards(response['selected_products'], state['pool'])
+            assessments = response.get('criteria_assessments', [])
             response['criteria_assessments'] = deepcopy(assessments)
-            response['fit_results'] = [dict(product_id=item['product_id'], **score_product(state['pool'][item['product_id']], state['requirements'], assessments, state['evidence'])) for item in args['selected_products']]
+            response['fit_results'] = [dict(product_id=item['product_id'], **score_product(state['pool'][item['product_id']], state['requirements'], assessments, state['evidence'])) for item in response['selected_products']]
             if assessments:
                 response.update(confidence(assessments, state['requirements']))
             if state.get('comparison') is not None:

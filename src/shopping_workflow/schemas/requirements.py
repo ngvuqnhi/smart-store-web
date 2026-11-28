@@ -13,7 +13,9 @@ UPDATE_REQUIREMENTS = {
         'Patch only fields explicitly changed by the user; preserve all others. '
         'An empty patch confirms unchanged requirements. Call alone. '
         'Use remove_hard_constraints to remove constraints explicitly withdrawn by the user. '
-        'soft_intents, when supplied, REPLACES the list; include intents still relevant.'
+        'soft_intents, goals, priority_order, assumptions and open_questions replace their '
+        'respective lists when supplied; include all still-relevant items. Goals and assumptions '
+        'are explanatory only and never become hard filters.'
     ),
     'parameters': {
         'type': 'object', 'additionalProperties': False,
@@ -24,13 +26,21 @@ UPDATE_REQUIREMENTS = {
             'remove_hard_constraints': {'type': 'array', 'maxItems': len(_CONSTRAINTS),
                                         'items': {'type': 'string', 'enum': list(_CONSTRAINTS)}},
             'soft_intents': _STRING_LIST,
+            'goals': _STRING_LIST,
+            'priority_order': _STRING_LIST,
+            'assumptions': _STRING_LIST,
+            'open_questions': _STRING_LIST,
         },
     },
 }
 
 
 def empty_requirements():
-    return {'category': '', 'hard_constraints': {}, 'soft_intents': [], 'revision': 0}
+    return {
+        'category': '', 'hard_constraints': {}, 'soft_intents': [],
+        'goals': [], 'priority_order': [], 'assumptions': [],
+        'open_questions': [], 'revision': 0,
+    }
 
 
 def canonical_key(key):
@@ -40,7 +50,17 @@ def canonical_key(key):
 def apply_patch(current, patch, *, known_categories=None):
     """Atomic patch: bad or conflicting updates leave the current state untouched."""
     validate(patch, UPDATE_REQUIREMENTS['parameters'])
-    updated = deepcopy(current)
+    updated = empty_requirements()
+    updated.update(deepcopy(current))
+    for key in ('goals', 'priority_order', 'assumptions', 'open_questions'):
+        value = updated.get(key)
+        if not isinstance(value, list):
+            updated[key] = []
+        else:
+            updated[key] = list(dict.fromkeys(value))
+    updated.setdefault('soft_intents', [])
+    updated.setdefault('hard_constraints', {})
+    updated.setdefault('revision', 0)
     if 'category' in patch:
         raw_category = patch['category']
         resolved = resolve_category(raw_category, known_categories or ())
@@ -64,8 +84,14 @@ def apply_patch(current, patch, *, known_categories=None):
     for key in removals:
         constraints.pop(key, None)
     constraints.update(additions)
-    if 'soft_intents' in patch:
-        updated['soft_intents'] = list(dict.fromkeys(patch['soft_intents']))
+    for key in ('soft_intents', 'goals', 'priority_order', 'assumptions', 'open_questions'):
+        if key in patch:
+            updated[key] = list(dict.fromkeys(patch[key]))
+    if 'assumptions' in patch:
+        # Explicit goals/intents supersede assumptions that merely restate or
+        # contradict them; assumptions remain clearly non-authoritative.
+        explicit = set(updated.get('goals', [])) | set(updated.get('soft_intents', []))
+        updated['assumptions'] = [item for item in updated['assumptions'] if item not in explicit]
     if updated['category']:
         parse_request(updated)
     elif constraints:

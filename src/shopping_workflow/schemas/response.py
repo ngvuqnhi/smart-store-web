@@ -25,6 +25,23 @@ RESPONSE_SCHEMA = {
                     'product_id': {'type': 'string'}, 'name': {'type': 'string'},
                     'values': {'type': 'object'}, 'unknown_fields': {'type': 'array', 'items': {'type': 'string'}, 'maxItems': 20}}}}
         }},
+        'criteria_assessments': {'type': 'array', 'maxItems': 5, 'items': {
+            'type': 'object', 'additionalProperties': False,
+            'required': ['product_id', 'criteria_assessment'],
+            'properties': {
+                'product_id': {'type': 'string', 'minLength': 1},
+                'criteria_assessment': {'type': 'array', 'maxItems': 30, 'items': {
+                    'type': 'object', 'additionalProperties': False,
+                    'required': ['criterion', 'status', 'value', 'reason', 'evidence_ids'],
+                    'properties': {
+                        'criterion': {'type': 'string', 'minLength': 1},
+                        'status': {'type': 'string', 'enum': ['satisfied', 'partially_met', 'not_satisfied', 'unknown']},
+                        'value': {}, 'reason': {'type': 'string', 'minLength': 1},
+                        'evidence_ids': {'type': 'array', 'maxItems': 20, 'items': {'type': 'string'}},
+                    },
+                }},
+            },
+        }},
         'selected_products': {'type': 'array', 'maxItems': 5, 'items': {
             'type': 'object', 'additionalProperties': False,
             'required': ['product_id', 'reason', 'evidence_ids', 'limitations'],

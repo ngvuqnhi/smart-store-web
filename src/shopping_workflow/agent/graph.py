@@ -11,6 +11,23 @@ from ..schemas.validation import validate
 from ..schemas.requirements import UPDATE_REQUIREMENTS, apply_patch, discovery_arguments
 from .presentation import product_cards
 from .prompts import SYSTEM_PROMPT, categories_line
+from .fit import score_product, confidence
+from .factcheck import fact_check
+
+
+def _decorate_fit(response, pool, requirements):
+    assessments = response.get('criteria_assessments', [])
+    if not response.get('selected_products'):
+        return response
+    for selected in response['selected_products']:
+        selected.update(score_product(pool[selected['product_id']], requirements, assessments))
+    response.update(confidence(assessments, requirements))
+    return response
+
+
+def _criteria_for_factcheck(response):
+    return response.get('criteria_assessments', [])
+
 
 
 class AgentState(TypedDict):
@@ -150,6 +167,11 @@ def build_graph(advisor):
             response = deepcopy(args)
             response['requirements'] = deepcopy(state['requirements'])
             response['product_cards'] = product_cards(args['selected_products'], state['pool'])
+            assessments = args.get('criteria_assessments', [])
+            response['criteria_assessments'] = deepcopy(assessments)
+            response['fit_results'] = [dict(product_id=item['product_id'], **score_product(state['pool'][item['product_id']], state['requirements'], assessments, state['evidence'])) for item in args['selected_products']]
+            if assessments:
+                response.update(confidence(assessments, state['requirements']))
             if state.get('comparison') is not None:
                 response['comparison'] = deepcopy(state['comparison'])
             response['metadata'] = dict(is_mock=advisor.tools.repository.is_mock,

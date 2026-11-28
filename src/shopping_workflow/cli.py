@@ -56,6 +56,20 @@ def main():
                     price = f"{card['offer']['price_vnd']:,}".replace(',', '.')
                     print(f"- {card['name']} | {price} VND | Thông số catalog: "
                           + json.dumps(card['attributes'], ensure_ascii=False))
+                for fit in response.get('fit_results', []):
+                    print(f"  Fit phiên hiện tại: {fit['session_fit_score']}/100 — {fit['fit_label']}")
+                    print(f"  Breakdown: {json.dumps(fit['fit_breakdown'], ensure_ascii=False)}")
+                if response.get('confidence_level'):
+                    print(f"  Confidence: {response['confidence_level']} — "
+                          + '; '.join(response.get('confidence_reasons', [])))
+                if response.get('criteria_assessments'):
+                    print('  Criteria assessment: ' + json.dumps(response['criteria_assessments'], ensure_ascii=False))
+                if response.get('requirements', {}).get('open_questions'):
+                    print('  Open questions: ' + json.dumps(response['requirements']['open_questions'], ensure_ascii=False))
+                for item in response.get('rationale', {}).get('unknowns', []):
+                    print(f"  Unknown: {item.get('product_id')} / {item.get('field')}")
+                for item in response.get('rationale', {}).get('trade_offs', []):
+                    print(f"  Trade-off: {item.get('text')}")
         if args.query:
             run(args.query)
             return

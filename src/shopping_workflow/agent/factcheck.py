@@ -94,6 +94,31 @@ def fact_check(response, pool, evidence, requirements):
     # 4. Selected products must still satisfy the active hard constraints,
     #    with price checked against the eligible offer shown on the pool row
     #    (the same rule discovery applied when building the pool).
+    assessments = response.get('criteria_assessments', [])
+    seen_assessments = set()
+    for assessment in assessments:
+        pid = assessment['product_id']
+        if pid not in pool or pid in seen_assessments:
+            raise ValueError('Criteria assessment product must be unique and belong to latest pool')
+        seen_assessments.add(pid)
+        for item in assessment.get('criteria_assessment', []):
+            status = item['status']
+            ids = item.get('evidence_ids', [])
+            if any((pid, doc) not in evidence for doc in ids):
+                raise ValueError('Criteria evidence must belong to product and be retrieved this turn')
+            actual = _catalog_value(pool[pid], item['criterion'])
+            known = actual is not None
+            if known and item.get('value') is not None and str(item['value']) != actual:
+                raise ValueError('Criteria value differs from catalog')
+            if status == 'unknown' and known:
+                raise ValueError('Unknown criterion is available in catalog; use a grounded status')
+            if status == 'satisfied' and not known and not ids:
+                raise ValueError('Satisfied criterion requires catalog fact or evidence')
+            if status == 'not_satisfied' and not known and not ids:
+                raise ValueError('Not satisfied requires concrete evidence; missing data is unknown')
+            if status == 'partially_met' and not item['reason'].strip():
+                raise ValueError('Partially met criterion requires a reason')
+
     selected = response.get('selected_products', [])
     if selected and requirements.get('category') and requirements.get('hard_constraints'):
         _, predicates = parse_request(requirements)

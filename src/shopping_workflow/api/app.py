@@ -47,6 +47,11 @@ class AdvisorOutput(BaseModel):
     selected_products: list[SelectedProduct]
     requirements: dict = Field(default_factory=dict)
     product_cards: list[dict] = Field(default_factory=list)
+    criteria_assessments: list[dict] = Field(default_factory=list)
+    fit_results: list[dict] = Field(default_factory=list)
+    confidence_level: Literal['high', 'medium', 'low'] | None = None
+    confidence_reasons: list[str] = Field(default_factory=list)
+    evidence_coverage: float | None = None
     metadata: dict = Field(default_factory=dict)
 
 

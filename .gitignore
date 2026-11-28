@@ -39,3 +39,7 @@ src/shopping_advisor_agent.egg-info/
 
 # Bản thô upload, trùng 100% với docs/DE_REGISTRY_APPROVAL_20261120.md
 /docs/AI recommendation.md
+
+.claude/
+docs/FIT_EXPANSION.md
+docs/RAG_DOCUMENT_COLLECTION_GUIDE_DE.md

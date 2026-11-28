@@ -10,7 +10,7 @@ import vn.nhom05.smartstore.product.repository.CatalogRepository.IndexRow;
 
 class SiteImagesTest {
     private static IndexRow row(long key, String name, String image) {
-        return new IndexRow(key, name, null, null, image, null, null, 1, true, null, new long[] {5}, null);
+        return new IndexRow(key, name, null, null, image, null, null, null, 1, true, null, new long[] {5}, null);
     }
 
     @Test

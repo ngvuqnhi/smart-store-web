@@ -14,8 +14,8 @@ Browser đã gửi sự kiện tới backend và lưu bền vững trong `app.ev
     "id": "a8b7e61a-a3d0-4a27-9bbf-f17dcc3d9071",
     "type": "product_view",
     "occurredAt": "2026-11-04T04:30:00Z",
-    "path": "/products/dell-latitude-7420",
-    "productId": "dell-latitude-7420",
+    "path": "/products/40371",
+    "productId": "40371",
     "payload": {}
   }]
 }
@@ -28,12 +28,12 @@ Server gắn `user_id` từ phiên, `session_key` từ khóa ngẫu nhiên của
 | page_view | Mở trang | payload.title tối đa 200 ký tự do browser tạo |
 | product_view | Mở chi tiết | productId bắt buộc |
 | search | Có q | payload.query được browser cắt 100 ký tự |
-| add_to_cart | Sau API lưu số lượng thành công | offerId bắt buộc; bao gồm cập nhật số lượng nhu cầu |
+| add_to_cart | Sau khi bấm "Thêm vào giỏ" và API lưu thành công | offerId bắt buộc; sửa số lượng hoặc xóa trong trang giỏ không phát sự kiện này |
 | recommendation_view | Hiển thị kết quả gợi ý | payload rỗng |
 | chatbot_open | Mở widget khi đăng nhập | payload rỗng |
 | outbound_click | Bấm link sang nhà cung cấp | offerId bắt buộc |
 
-API giới hạn payload 10 khóa/4000 ký tự JSON; không cho event_type ngoài danh sách, path có thể NULL/bỏ trường; khi có phải bắt đầu `/` và tối đa 500 ký tự. `id`, `type`, `occurredAt`, `payload` bắt buộc; `payload` phải là object, có thể `{}`. `productId` tối đa 120 ký tự và phải tồn tại nếu được lưu. Payload là dữ liệu không tin cậy; frontend không gửi email/họ tên/mật khẩu. Query người dùng có thể chứa thông tin cá nhân nên cần thống nhất lọc/retention trước tích hợp DE. Nếu có offerId, backend suy ra productId và từ chối productId mâu thuẫn.
+API giới hạn payload 10 khóa/4000 ký tự JSON; không cho event_type ngoài danh sách, path có thể NULL/bỏ trường; khi có phải bắt đầu `/` và tối đa 500 ký tự. `id`, `type`, `occurredAt`, `payload` bắt buộc; `payload` phải là object, có thể `{}`. `productId`/`offerId` là mã dạng chuỗi chữ số lấy từ API catalog (ví dụ `"40371"`), tối đa 120 ký tự và phải tồn tại nếu được lưu; phần tử `null` trong `events` bị từ chối (400). Payload là dữ liệu không tin cậy; frontend không gửi email/họ tên/mật khẩu. Query người dùng có thể chứa thông tin cá nhân nên cần thống nhất lọc/retention trước tích hợp DE. Nếu có offerId, backend suy ra productId và từ chối productId mâu thuẫn.
 
 ## Chống trùng và lưu trữ
 

@@ -54,7 +54,10 @@
                     if (!fresh) conversation ||= latest;
                 }
                 if (conversation && !fresh) {
-                    render(await api.request('/api/v1/conversations/' + conversation + '/messages'));
+                    const requested = conversation;
+                    const messages = await api.request('/api/v1/conversations/' + requested + '/messages');
+                    // Trong lúc tải, người dùng có thể đã bấm "Mới" hoặc mở hội thoại khác: không vẽ đè tin cũ lên.
+                    if (!fresh && conversation === requested) render(messages);
                 }
             } catch (error) {
                 window.storeToast?.(error.message);
@@ -128,7 +131,8 @@
             fresh = false;
             panel.hidden = false;
             toggle.setAttribute('aria-expanded', 'true');
-            render(await api.request('/api/v1/conversations/' + id + '/messages'));
+            const messages = await api.request('/api/v1/conversations/' + id + '/messages');
+            if (!fresh && conversation === id) render(messages);
         };
     } catch (error) {
         window.storeToast?.(error.message);

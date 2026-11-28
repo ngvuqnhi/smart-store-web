@@ -115,9 +115,34 @@ public class StorefrontController {
         return page(model, "Tạo tài khoản", "login", "auth/register");
     }
 
+    /** Chọn nhận mã qua email hoặc SMS rồi nhập mã, sau khi đăng ký hoặc khi đăng nhập tài khoản chưa xác thực. */
+    @GetMapping("/verify")
+    String verify(Model model) {
+        return page(model, "Xác thực tài khoản", "login", "auth/verify");
+    }
+
+    @GetMapping("/forgot-password")
+    String forgotPassword(Model model) {
+        return page(model, "Quên mật khẩu", "login", "auth/forgot");
+    }
+
     @GetMapping("/profile")
     String profile(Model model) {
         return page(model, "Trang cá nhân", "profile", "user/profile");
+    }
+
+    /** Đổi email, số điện thoại, mật khẩu, xác thực nốt email/số điện thoại: mỗi việc một trang, mở từ trang cá nhân. */
+    @GetMapping("/profile/{mode:email|phone|password|verify}")
+    String accountEdit(@PathVariable String mode, Model model) {
+        model.addAttribute("mode", mode);
+        String title =
+                switch (mode) {
+                    case "email" -> "Đổi email";
+                    case "phone" -> "Đổi số điện thoại";
+                    case "password" -> "Đổi mật khẩu";
+                    default -> "Xác thực email hoặc số điện thoại";
+                };
+        return page(model, title, "profile", "user/account-edit");
     }
 
     @GetMapping("/admin")

@@ -1,6 +1,6 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {load, json, until} = require('./browser.cjs');
+const {load, json, until, settle} = require('./browser.cjs');
 
 const customer = {id: 'u1', email: 'customer@example.test', role: 'CUSTOMER', trackingOptOut: false};
 const profileHtml = `
@@ -115,13 +115,19 @@ test('ẩn lượt xem trang trùng với lượt xem sản phẩm cùng lúc', 
     }
 });
 
-test('không liệt kê các lần mở chính trang cá nhân', async () => {
+test('không liệt kê các lần mở trang cá nhân và các trang đổi thông tin tài khoản', async () => {
     const page = profileWith([
         {
             type: 'page_view',
             path: '/profile',
             occurredAt: at(9),
             payload: {title: 'Trang cá nhân | Lakehouse Supplier AI'},
+        },
+        {
+            type: 'page_view',
+            path: '/profile/password',
+            occurredAt: at(5),
+            payload: {title: 'Đổi mật khẩu | Lakehouse Supplier AI'},
         },
         {
             type: 'page_view',
@@ -276,6 +282,249 @@ test('hai khung lịch sử trống thì có câu hướng dẫn thay vì để 
         assert.match(recommendations.textContent, /Chưa có yêu cầu đề xuất nào/);
         assert.equal(recommendations.querySelector('a').getAttribute('href'), '/recommendations');
         assert.match(conversations.textContent, /Chưa có hội thoại nào/);
+    } finally {
+        page.close();
+    }
+});
+
+const accountRowsHtml = `
+    <div id="account-rows">
+        <span data-account-email></span><span data-email-badge></span>
+        <a href="/profile/verify?channel=EMAIL" data-email-verify hidden>Xác thực</a><a href="/profile/email">Đổi</a>
+        <span data-account-phone></span><span data-phone-badge></span>
+        <a href="/profile/verify?channel=SMS" data-phone-verify hidden>Xác thực</a><a href="/profile/phone" data-phone-change>Đổi</a>
+        <a href="/profile/password">Đổi</a><p class="form-status"></p>
+    </div>`;
+
+const codeForm = id => `<form id="${id}" hidden><p data-code-note hidden></p><input name="code">
+    <button>Xác nhận</button><p class="form-status"></p></form>`;
+const editHtml = {
+    email: `<h1 data-edit-title>Đổi email</h1><form id="email-form">
+        <input name="email" type="email"><input name="currentPassword" type="password">
+        <button>Gửi mã</button><p class="form-status"></p></form>${codeForm('email-confirm-form')}`,
+    phone: `<h1 data-edit-title>Đổi số điện thoại</h1><form id="phone-form">
+        <input name="phone" type="tel"><input name="currentPassword" type="password">
+        <button>Gửi mã SMS</button><p class="form-status"></p></form>${codeForm('phone-confirm-form')}`,
+    password: `<h1 data-edit-title>Đổi mật khẩu</h1><form id="password-form">
+        <input name="currentPassword" type="password"><input name="newPassword" type="password">
+        <input name="confirmPassword" type="password"><button>Đổi mật khẩu</button><p class="form-status"></p></form>`,
+    verify: `<h1 data-edit-title>Xác thực</h1><form id="contact-verify-form"><p data-state></p><p data-code-note hidden></p>
+        <label data-code-step hidden><input name="code"></label><p class="form-status"></p>
+        <button type="submit" data-code-step hidden>Xác nhận</button>
+        <button type="button" class="button-primary" data-resend hidden>Gửi mã</button></form>`,
+};
+
+/** Trang tài khoản (hồ sơ hoặc một trang đổi riêng) với API giả; navigated ghi các lần chuyển trang. */
+function accountPage(html, {user = customer, url = 'http://localhost/profile'} = {}) {
+    const current = {emailVerified: true, phoneVerified: Boolean(user.phone), ...user};
+    const page = load({
+        html,
+        url,
+        user: current,
+        scripts: ['account.js'],
+        route: r => {
+            if (r.path === '/api/v1/me/events') return json(200, []);
+            if (r.path === '/api/v1/recommendations' || r.path === '/api/v1/conversations') return json(200, []);
+            if (r.path === '/api/v1/me/email' && r.method === 'PUT') {
+                return json(200, {
+                    channel: 'EMAIL',
+                    target: 'mo***@example.test',
+                    resendInSeconds: 60,
+                    revealedCode: '111111',
+                });
+            }
+            if (r.path === '/api/v1/me/email/confirm') {
+                if (r.body.code !== '111111') return json(400, {message: 'Mã không đúng. Còn 4 lần thử.'});
+                return json(200, {...current, email: 'moi@example.test'});
+            }
+            if (r.path === '/api/v1/me/phone' && r.method === 'PUT') {
+                return json(200, {channel: 'SMS', target: '091****678', resendInSeconds: 60, revealedCode: '222222'});
+            }
+            if (r.path === '/api/v1/me/phone/confirm') return json(200, {...current, phone: '0912345678'});
+            if (r.path === '/api/v1/me/verification/send') {
+                return json(200, {
+                    channel: r.body.channel,
+                    target: 'mo***@example.test',
+                    expiresInSeconds: 600,
+                    resendInSeconds: 60,
+                    revealedCode: '333333',
+                });
+            }
+            if (r.path === '/api/v1/me/verification/confirm') {
+                if (r.body.code !== '333333') return json(400, {message: 'Mã không đúng. Còn 4 lần thử.'});
+                return json(200, {...current, emailVerified: true});
+            }
+            if (r.path === '/api/v1/me/password' && r.method === 'PUT') return json(204, null);
+            return undefined;
+        },
+    });
+    const navigated = [];
+    page.window.storeApi.navigate = target => navigated.push(target);
+    return {...page, navigated, $: id => page.document.getElementById(id)};
+}
+
+test('trang cá nhân: email, số điện thoại, mật khẩu chỉ hiện giá trị và nút sang trang riêng, không có form đổi', async () => {
+    const page = accountPage(profileHtml + accountRowsHtml);
+    const rows = () => page.$('account-rows');
+    try {
+        await until(() => rows().querySelector('[data-account-email]').textContent);
+        assert.equal(rows().querySelector('[data-account-email]').textContent, 'customer@example.test');
+        assert.equal(rows().querySelector('[data-email-badge]').textContent, 'Đã xác thực');
+        assert.equal(rows().querySelector('[data-email-verify]').hidden, true);
+        assert.equal(rows().querySelector('[data-account-phone]').textContent, 'Chưa có');
+        assert.equal(rows().querySelector('[data-phone-badge]').hidden, true);
+        assert.equal(rows().querySelector('[data-phone-change]').textContent, 'Thêm số');
+        assert.equal(page.document.querySelector('#email-form, #phone-form, #password-form'), null);
+    } finally {
+        page.close();
+    }
+});
+
+test('trang cá nhân: kênh chưa xác thực có nút Xác thực; vừa đổi xong thì báo một lần', async () => {
+    const page = accountPage(profileHtml + accountRowsHtml, {
+        user: {...customer, phone: '0912345678', emailVerified: false, phoneVerified: true},
+        url: 'http://localhost/profile?changed=password',
+    });
+    const rows = () => page.$('account-rows');
+    try {
+        await until(() => rows().querySelector('.form-status').textContent);
+        assert.match(rows().querySelector('.form-status').textContent, /Đã đổi mật khẩu/);
+        assert.equal(page.window.location.search, '', 'tải lại trang không báo lại');
+        assert.equal(rows().querySelector('[data-email-badge]').textContent, 'Chưa xác thực');
+        assert.equal(rows().querySelector('[data-email-verify]').hidden, false);
+        assert.equal(rows().querySelector('[data-phone-badge]').textContent, 'Đã xác thực');
+        assert.equal(rows().querySelector('[data-phone-verify]').hidden, true);
+        assert.equal(rows().querySelector('[data-phone-change]').textContent, 'Đổi');
+    } finally {
+        page.close();
+    }
+});
+
+test('trang đổi mật khẩu: chưa khớp thì báo ngay, không gửi; đổi xong về trang cá nhân', async () => {
+    const page = accountPage(editHtml.password, {url: 'http://localhost/profile/password'});
+    const form = () => page.$('password-form');
+    try {
+        await until(() => page.requests.some(r => r.path === '/api/v1/me'));
+        await settle();
+        form().elements.currentPassword.value = 'StrongPass123!';
+        form().elements.newPassword.value = 'NewPass456!';
+        form().elements.confirmPassword.value = 'Other456!';
+        form().requestSubmit();
+        await until(() => form().querySelector('.form-status').textContent);
+        assert.equal(form().querySelector('.form-status').textContent, 'Hai mật khẩu mới chưa khớp.');
+        assert.equal(page.requests.filter(r => r.path === '/api/v1/me/password').length, 0);
+        form().elements.confirmPassword.value = 'NewPass456!';
+        form().requestSubmit();
+        await until(() => page.navigated.length === 1);
+        assert.deepEqual(page.navigated, ['/profile?changed=password']);
+    } finally {
+        page.close();
+    }
+});
+
+test('trang đổi email hai bước: gửi mã tới email mới, nhập đúng mã thì về trang cá nhân', async () => {
+    const page = accountPage(editHtml.email, {url: 'http://localhost/profile/email'});
+    const {$} = page;
+    try {
+        await until(() => page.requests.some(r => r.path === '/api/v1/me'));
+        await settle();
+        $('email-form').elements.email.value = 'Moi@Example.test';
+        $('email-form').elements.currentPassword.value = 'StrongPass123!';
+        $('email-form').requestSubmit();
+        await until(() => !$('email-confirm-form').hidden);
+        assert.match($('email-confirm-form').querySelector('[data-code-note]').textContent, /là 111111/);
+        $('email-confirm-form').elements.code.value = '999999';
+        $('email-confirm-form').requestSubmit();
+        await until(() => $('email-confirm-form').querySelector('.form-status').textContent.includes('Mã không đúng'));
+        assert.deepEqual(page.navigated, [], 'mã sai thì chưa đổi');
+        $('email-confirm-form').elements.code.value = '111111';
+        $('email-confirm-form').requestSubmit();
+        await until(() => page.navigated.length === 1);
+        assert.deepEqual(page.navigated, ['/profile?changed=email']);
+    } finally {
+        page.close();
+    }
+});
+
+test('trang thêm số điện thoại: số sai bị chặn, gửi mã SMS rồi xác nhận thì về trang cá nhân', async () => {
+    const page = accountPage(editHtml.phone, {url: 'http://localhost/profile/phone'});
+    const {$} = page;
+    try {
+        await until(() => page.document.querySelector('[data-edit-title]').textContent === 'Thêm số điện thoại');
+        $('phone-form').elements.phone.value = '123';
+        $('phone-form').elements.currentPassword.value = 'StrongPass123!';
+        $('phone-form').requestSubmit();
+        await until(() => $('phone-form').querySelector('.form-status').textContent);
+        assert.match($('phone-form').querySelector('.form-status').textContent, /Số điện thoại không hợp lệ/);
+        $('phone-form').elements.phone.value = '0912 345 678';
+        $('phone-form').requestSubmit();
+        await until(() => !$('phone-confirm-form').hidden);
+        $('phone-confirm-form').elements.code.value = '222222';
+        $('phone-confirm-form').requestSubmit();
+        await until(() => page.navigated.length === 1);
+        assert.deepEqual(page.navigated, ['/profile?changed=phone']);
+    } finally {
+        page.close();
+    }
+});
+
+test('trang xác thực nốt email: bấm gửi mã, nhập đúng thì về trang cá nhân', async () => {
+    const page = accountPage(editHtml.verify, {
+        user: {...customer, email: 'moi@example.test', phone: '0912345678', emailVerified: false},
+        url: 'http://localhost/profile/verify?channel=EMAIL',
+    });
+    const verify = () => page.$('contact-verify-form');
+    try {
+        await until(() => !verify().querySelector('[data-resend]').hidden);
+        assert.equal(page.document.querySelector('[data-edit-title]').textContent, 'Xác thực email');
+        assert.match(verify().querySelector('[data-state]').textContent, /moi@example.test/);
+        verify().querySelector('[data-resend]').click();
+        await until(() => !verify().querySelector('[data-code-note]').hidden);
+        assert.deepEqual(
+            JSON.parse(JSON.stringify(page.requests.find(r => r.path === '/api/v1/me/verification/send').body)),
+            {channel: 'EMAIL'},
+        );
+        assert.match(verify().querySelector('[data-code-note]').textContent, /là 333333/);
+        verify().elements.code.value = '333333';
+        verify().requestSubmit();
+        await until(() => page.navigated.length === 1);
+        assert.deepEqual(page.navigated, ['/profile?changed=verified-email']);
+    } finally {
+        page.close();
+    }
+});
+
+test('trang xác thực nốt: kênh đã xác thực thì chỉ báo, không có nút gửi mã', async () => {
+    const page = accountPage(editHtml.verify, {
+        user: {...customer, phone: '0912345678'},
+        url: 'http://localhost/profile/verify?channel=SMS',
+    });
+    const verify = () => page.$('contact-verify-form');
+    try {
+        await until(() => verify().querySelector('[data-state]').textContent.includes('đã được xác thực'));
+        assert.equal(verify().querySelector('[data-resend]').hidden, true);
+    } finally {
+        page.close();
+    }
+});
+
+test('ô mật khẩu có nút con mắt: bấm để hiện, bấm lần nữa để ẩn', async () => {
+    const page = accountPage(editHtml.password, {url: 'http://localhost/profile/password'});
+    try {
+        const input = page.$('password-form').elements.newPassword;
+        const button = () => input.parentElement.querySelector('.password-toggle');
+        await until(() => page.requests.some(r => r.path === '/api/v1/me'));
+        await settle();
+        assert.equal(page.document.querySelectorAll('.password-toggle').length, 3);
+        assert.equal(button().getAttribute('aria-label'), 'Hiện mật khẩu');
+        input.value = 'MatKhau123';
+        button().click();
+        assert.equal(input.type, 'text');
+        assert.equal(button().getAttribute('aria-pressed'), 'true');
+        assert.equal(button().getAttribute('aria-label'), 'Ẩn mật khẩu');
+        button().click();
+        assert.equal(input.type, 'password');
+        assert.equal(input.value, 'MatKhau123');
     } finally {
         page.close();
     }

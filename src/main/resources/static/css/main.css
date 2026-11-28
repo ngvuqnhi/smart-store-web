@@ -1028,6 +1028,23 @@ span.supplier-name:hover {
     font-size:12px;
     margin:0 0 8px
 }
+/* Món không mua được: nằm riêng ở cuối giỏ, làm mờ, không tính vào tổng (vẫn xóa được). */
+.cart-unavailable-title {
+    font-size:15px;
+    margin:12px 0 0;
+    color:var(--muted)
+}
+.cart-item.is-unavailable {
+    background:var(--pale);
+    box-shadow:none
+}
+.cart-item.is-unavailable > div:first-child {
+    opacity:.6
+}
+.cart-item-status {
+    font-weight:700;
+    color:var(--muted)
+}
 .cart-summary {
     padding:25px;
     position:sticky;
@@ -1092,6 +1109,178 @@ span.supplier-name:hover {
 .auth-card .button {
     width:100%
 }
+.auth-card .profile-actions .button {
+    width:auto;
+    flex:1
+}
+.auth-links {
+    font-size:14px;
+    margin:0
+}
+.auth-note {
+    font-size:13px;
+    text-align:left;
+    margin:-6px 0 18px
+}
+/* Xác thực tài khoản: mỗi kênh (email, SMS) một khối, khối đã xác thực đổi nền. Khi chưa gửi email/SMS thật, mã hiện
+   ngay trên trang trong khung vàng. Trang /verify cho chọn một trong hai kênh; trang /profile/verify dùng cùng khối để
+   xác thực nốt kênh còn lại. */
+.verify-card {
+    width:520px
+}
+.verify-step {
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:18px 18px 8px;
+    margin:16px 0
+}
+.verify-step h2 {
+    font-size:17px;
+    margin:0 0 6px
+}
+.verify-target {
+    font-weight:400;
+    font-size:14px;
+    color:var(--muted)
+}
+.verify-state {
+    font-size:13px;
+    margin:0 0 12px
+}
+.verify-or {
+    display:flex;
+    align-items:center;
+    gap:12px;
+    margin:0;
+    color:var(--muted);
+    font-size:13px
+}
+.verify-or::before,
+.verify-or::after {
+    content:"";
+    flex:1;
+    border-top:1px solid var(--line)
+}
+.code-note {
+    background:#fff8e1;
+    border:1px solid #f1d28a;
+    border-radius:5px;
+    padding:9px 12px;
+    font-size:13px;
+    margin:0 0 12px;
+    text-align:left
+}
+.code-step {
+    margin-top:14px;
+    padding-top:14px;
+    border-top:1px dashed var(--line)
+}
+/* Trang cá nhân: mỗi dòng là một thông tin đăng nhập (giá trị, trạng thái xác thực) và nút sang trang đổi riêng. */
+.account-rows {
+    margin:0 0 22px;
+    border-top:1px solid var(--line)
+}
+.account-row {
+    display:grid;
+    grid-template-columns:120px minmax(0, 1fr) auto;
+    align-items:center;
+    gap:8px 14px;
+    padding:12px 0;
+    border-bottom:1px solid var(--line)
+}
+.account-label {
+    font-size:13px;
+    font-weight:600
+}
+.account-value {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:6px 10px;
+    overflow-wrap:anywhere
+}
+.verify-badge {
+    font-size:12px;
+    font-weight:600;
+    padding:2px 8px;
+    border-radius:999px;
+    color:#8a5a00;
+    background:#fff3d6
+}
+.verify-badge.is-verified {
+    color:var(--green);
+    background:#e6f4ea
+}
+.account-links {
+    display:flex;
+    gap:8px;
+    justify-content:flex-end
+}
+.account-rows .form-status:empty {
+    display:none
+}
+.account-rows .form-status {
+    margin-top:12px
+}
+@media(max-width:520px) {
+    .account-row {
+        grid-template-columns:minmax(0, 1fr) auto
+    }
+    .account-label {
+        grid-column:1 / -1
+    }
+}
+/* Trang đổi email/số điện thoại/mật khẩu: một thẻ ở giữa như trang đăng nhập, có link quay lại hồ sơ. */
+.account-edit-card .back-link {
+    display:inline-block;
+    margin-bottom:12px;
+    font-size:14px;
+    color:var(--muted)
+}
+.account-edit-card h1 {
+    margin-bottom:10px
+}
+/* Ô mật khẩu có nút con mắt bên phải để xem lại đã nhập gì. */
+.password-field {
+    position:relative;
+    display:block
+}
+.password-field input {
+    width:100%;
+    padding-right:48px
+}
+.password-toggle {
+    position:absolute;
+    top:50%;
+    right:5px;
+    transform:translateY(-50%);
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    width:38px;
+    height:38px;
+    padding:0;
+    border:0;
+    border-radius:6px;
+    background:transparent;
+    color:var(--muted);
+    cursor:pointer
+}
+.password-toggle:hover {
+    color:var(--ink);
+    background:var(--pale)
+}
+.password-toggle:focus-visible {
+    outline:2px solid var(--navy);
+    outline-offset:1px
+}
+.password-toggle .icon {
+    width:20px;
+    height:20px
+}
+input::-ms-reveal {
+    display:none
+}
 fieldset {
     padding:0;
     margin:0;
@@ -1133,6 +1322,60 @@ fieldset {
 }
 .price-history-table tbody tr:last-child td {
     border-bottom:0
+}
+/* Biểu đồ lịch sử giá: một đường bậc thang, lưới và nhãn nhạt, chấm có viền nền; chấm rỗng là lần không mua được. */
+.price-chart {
+    display:block;
+    width:100%;
+    height:auto;
+    margin:4px 0 6px;
+    /* Không kế thừa nét viền mặc định của icon SVG (svg { stroke: currentColor }). */
+    fill:none;
+    stroke:none
+}
+.price-chart-grid {
+    stroke:var(--line);
+    stroke-width:1
+}
+.price-chart-axis text {
+    fill:var(--muted);
+    stroke:none;
+    font-size:11px
+}
+.price-chart-line {
+    fill:none;
+    stroke:var(--navy);
+    stroke-width:2;
+    stroke-linejoin:round
+}
+.price-chart-dot {
+    fill:var(--navy);
+    stroke:var(--white);
+    stroke-width:2
+}
+.price-chart-dot.is-out {
+    fill:var(--white);
+    stroke:var(--navy)
+}
+.price-chart-hit {
+    fill:transparent;
+    stroke:none
+}
+.price-chart-point {
+    cursor:default;
+    outline:none
+}
+.price-chart-point:hover .price-chart-dot,.price-chart-point:focus .price-chart-dot {
+    r:6.5
+}
+.price-chart-point:focus-visible .price-chart-hit {
+    stroke:var(--navy);
+    stroke-width:1.5;
+    stroke-dasharray:3 3
+}
+.chart-note {
+    font-size:12px;
+    margin:0 0 10px
 }
 .price-down {
     color:var(--green)

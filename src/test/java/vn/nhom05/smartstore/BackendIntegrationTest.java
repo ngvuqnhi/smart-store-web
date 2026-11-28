@@ -64,15 +64,23 @@ class BackendIntegrationTest {
                 .getSession(false);
     }
 
+    /** Số di động ngẫu nhiên, chưa ai dùng trong lượt kiểm thử. */
+    static String phone() {
+        return String.format(
+                "09%08d", java.util.concurrent.ThreadLocalRandom.current().nextInt(100_000_000));
+    }
+
+    /** Tài khoản khách mới đã xác thực email và số điện thoại (luồng nhập mã có kiểm thử riêng ở AccountVerificationTest). */
     Login user() throws Exception {
         String email = UUID.randomUUID() + "@example.test";
         var result = mvc.perform(post("/api/v1/auth/register")
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(
-                                Map.of("email", email, "password", "StrongPass123!", "fullName", "Test"))))
+                        .content(json.writeValueAsString(Map.of(
+                                "email", email, "phone", phone(), "password", "StrongPass123!", "fullName", "Test"))))
                 .andExpect(status().isCreated())
                 .andReturn();
+        db.update("UPDATE app.users SET email_verified_at=now(), phone_verified_at=now() WHERE email=?", email);
         return new Login(email, read(result).get("id").asText(), login(email, "StrongPass123!"));
     }
 
@@ -109,8 +117,8 @@ class BackendIntegrationTest {
         mvc.perform(post("/api/v1/auth/register")
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(
-                                Map.of("email", a.email().toUpperCase(), "password", "StrongPass123!"))))
+                        .content(json.writeValueAsString(Map.of(
+                                "email", a.email().toUpperCase(), "phone", phone(), "password", "StrongPass123!"))))
                 .andExpect(status().isConflict());
         mvc.perform(post("/api/v1/auth/register")
                         .with(csrf())
@@ -265,6 +273,12 @@ class BackendIntegrationTest {
                                         "payload",
                                         Map.of()))))))
                 .andExpect(status().isOk());
+        // Phần tử null trong batch là dữ liệu sai: 400, không phải lỗi máy chủ.
+        mvc.perform(post("/api/v1/events")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"events\":[null]}"))
+                .andExpect(status().isBadRequest());
         // Không còn khóa ngoại tới catalog: mã sản phẩm lạ bị service từ chối.
         for (String bad : new String[] {"999999", "dell-latitude-7420"})
             mvc.perform(post("/api/v1/events")
@@ -423,27 +437,165 @@ class BackendIntegrationTest {
     }
 
     @Test
-    void cartDropsListingsThePipelineRemovedAndSaysSo() throws Exception {
+    void changePasswordNeedsTheCurrentPasswordAndAMatchingConfirmation() throws Exception {
         Login a = user();
-        mvc.perform(put("/api/v1/cart/items/" + available())
+        String path = "/api/v1/me/password";
+        for (String body : new String[] {
+            "{\"currentPassword\":\"wrong-pass\",\"newPassword\":\"NewPass456!\",\"confirmPassword\":\"NewPass456!\"}",
+            "{\"currentPassword\":\"StrongPass123!\",\"newPassword\":\"NewPass456!\",\"confirmPassword\":\"Other456!\"}",
+            "{\"currentPassword\":\"StrongPass123!\",\"newPassword\":\"short\",\"confirmPassword\":\"short\"}",
+            "{\"currentPassword\":\"StrongPass123!\",\"newPassword\":\"StrongPass123!\","
+                    + "\"confirmPassword\":\"StrongPass123!\"}"
+        })
+            mvc.perform(put(path)
+                            .session(a.session())
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        mvc.perform(put(path)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put(path)
+                        .session(a.session())
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"StrongPass123!\",\"newPassword\":\"NewPass456!\","
+                                + "\"confirmPassword\":\"NewPass456!\"}"))
+                .andExpect(status().isNoContent());
+        // Phiên đang dùng vẫn giữ; lần đăng nhập sau chỉ nhận mật khẩu mới.
+        mvc.perform(get("/api/v1/me").session(a.session())).andExpect(status().isOk());
+        login(a.email(), "NewPass456!");
+        mvc.perform(post("/api/v1/auth/login")
+                        .with(csrf())
+                        .param("email", a.email())
+                        .param("password", "StrongPass123!"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void changeEmailNeedsThePasswordAFreeAddressACodeAndIsBlockedForDemoAccounts() throws Exception {
+        Login a = user();
+        Login other = user();
+        String path = "/api/v1/me/email";
+        String newEmail = "Moi-" + UUID.randomUUID() + "@Example.test";
+        mvc.perform(put(path)
+                        .session(a.session())
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("email", newEmail, "currentPassword", "sai-mat-khau"))))
+                .andExpect(status().isBadRequest());
+        // Email của tài khoản khác (không phân biệt hoa thường): 409.
+        mvc.perform(put(path)
+                        .session(a.session())
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(
+                                Map.of("email", other.email().toUpperCase(), "currentPassword", "StrongPass123!"))))
+                .andExpect(status().isConflict());
+        // Bước 1: gửi mã tới email mới; email chưa đổi cho tới khi nhập đúng mã.
+        String code = read(mvc.perform(put(path)
+                                .session(a.session())
+                                .with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(json.writeValueAsString(
+                                        Map.of("email", newEmail, "currentPassword", "StrongPass123!"))))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.channel").value("EMAIL"))
+                        .andExpect(jsonPath("$.target").value(matchesPattern("^mo\\*\\*\\*@example\\.test$")))
+                        .andReturn())
+                .get("revealedCode")
+                .asText();
+        mvc.perform(get("/api/v1/me").session(a.session()))
+                .andExpect(jsonPath("$.email").value(a.email()));
+        mvc.perform(post(path + "/confirm")
+                        .session(a.session())
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"" + (code.equals("000000") ? "111111" : "000000") + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("Còn 4 lần thử")));
+        // Bước 2: mã đúng thì đổi email, đã xác thực. Phiên gắn với mã tài khoản nên vẫn dùng được.
+        mvc.perform(post(path + "/confirm")
+                        .session(a.session())
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"" + code + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(newEmail.toLowerCase()))
+                .andExpect(jsonPath("$.emailVerified").value(true));
+        login(newEmail, "StrongPass123!");
+        // Tài khoản thử cố định không đổi được email (mỗi lần khởi động web đưa về như cũ).
+        mvc.perform(put(path)
+                        .session(login("customer@example.test", "DemoCustomer123!"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of(
+                                "email",
+                                "khac-" + UUID.randomUUID() + "@example.test",
+                                "currentPassword",
+                                "DemoCustomer123!"))))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void cartKeepsUnavailableItemsLastAndOutOfTheTotal() throws Exception {
+        Login a = user();
+        String offer = available();
+        mvc.perform(put("/api/v1/cart/items/" + offer)
                         .session(a.session())
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"quantity\":1}"))
-                .andExpect(status().isOk());
-        // Pipeline nạp lại với mã mới: listing 999999999 không còn trong catalog.
+                .andExpect(status().isOk())
+                // Tiền luôn là chuỗi đúng 2 số lẻ, dù cột giá của bản sao dev không giới hạn số lẻ.
+                .andExpect(jsonPath("$.total").value(matchesPattern("^\\d+\\.\\d{2}$")));
+        String total = json.readTree(mvc.perform(get("/api/v1/cart").session(a.session()))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString())
+                .get("total")
+                .asText();
+        // Pipeline nạp lại với mã mới: listing 999999999 không còn trong catalog. Món vẫn được giữ (không xóa), xếp
+        // cuối, không tính vào tổng; khách tự xóa.
         db.update(
                 "INSERT INTO app.cart_items(cart_id,listing_key,quantity) SELECT id,'999999999',3 FROM app.carts WHERE user_id=?",
                 UUID.fromString(a.id()));
         mvc.perform(get("/api/v1/cart").session(a.session()))
-                .andExpect(jsonPath("$.removedItems").value(1))
-                .andExpect(jsonPath("$.quantity").value(1))
-                .andExpect(jsonPath("$.items", hasSize(1)));
+                .andExpect(jsonPath("$.items", hasSize(2)))
+                .andExpect(jsonPath("$.items[0].available").value(true))
+                .andExpect(jsonPath("$.items[1].offerId").value("999999999"))
+                .andExpect(jsonPath("$.items[1].available").value(false))
+                .andExpect(jsonPath("$.items[1].offer").doesNotExist())
+                .andExpect(jsonPath("$.unavailableItems").value(1))
+                .andExpect(jsonPath("$.completeTotal").value(false))
+                .andExpect(jsonPath("$.quantity").value(4))
+                .andExpect(jsonPath("$.total").value(total));
         assertThat(db.queryForObject(
                         "SELECT count(*) FROM app.cart_items WHERE listing_key='999999999'", Integer.class))
-                .isZero();
-        mvc.perform(get("/api/v1/cart").session(a.session()))
-                .andExpect(jsonPath("$.removedItems").value(0));
+                .isOne();
+        // Nhà bán báo hết hàng: món chuyển xuống mục không khả dụng; có hàng lại thì tự mua được lại.
+        String hetHang =
+                "UPDATE public.product_listing_snapshots SET stock_quantity=? WHERE listing_key=? AND is_current";
+        Integer stock = db.queryForObject(
+                "SELECT stock_quantity FROM public.product_listing_snapshots WHERE listing_key=? AND is_current",
+                Integer.class,
+                Long.valueOf(offer));
+        db.update(hetHang, 0, Long.valueOf(offer));
+        try {
+            mvc.perform(get("/api/v1/cart").session(a.session()))
+                    .andExpect(jsonPath("$.unavailableItems").value(2))
+                    .andExpect(jsonPath("$.total").value("0.00"));
+        } finally {
+            db.update(hetHang, stock, Long.valueOf(offer));
+        }
+        mvc.perform(delete("/api/v1/cart/items/999999999").session(a.session()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unavailableItems").value(0))
+                .andExpect(jsonPath("$.completeTotal").value(true))
+                .andExpect(jsonPath("$.total").value(total));
     }
 
     @Test
@@ -646,11 +798,16 @@ class BackendIntegrationTest {
 
     @Test
     void migrationsCreateAppTablesAndDevCatalogMirrorsProduction() {
-        // Flyway tạo 9 bảng của web trong app; serving cũ vẫn còn nhưng web không đọc nữa.
+        // Flyway tạo 10 bảng của web trong app (9 bảng của V1 và verification_codes của V6); serving cũ vẫn còn nhưng
+        // web không đọc nữa.
         assertThat(db.queryForObject(
                         "SELECT count(*) FROM information_schema.tables WHERE table_schema='app' AND table_type='BASE TABLE'",
                         Long.class))
-                .isEqualTo(9);
+                .isEqualTo(10);
+        assertThat(db.queryForList(
+                        "SELECT column_name FROM information_schema.columns WHERE table_schema='app' AND table_name='users'",
+                        String.class))
+                .contains("phone", "email_verified_at", "phone_verified_at");
         // Dev/test dựng catalog cùng cấu trúc public của database dùng chung: khóa bigint và product_catalog_current.
         assertThat(db.queryForList(
                         "SELECT table_name FROM information_schema.columns WHERE table_schema='public'"

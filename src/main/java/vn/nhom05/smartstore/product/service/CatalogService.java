@@ -203,10 +203,10 @@ public class CatalogService {
         Offer own = product.ownOffer();
         double price = own == null || own.price() == null ? 0 : own.price().doubleValue();
         Comparator<Entry> order = Comparator.comparing(Entry::inStock, Comparator.reverseOrder())
-                .thenComparingDouble(
-                        e -> price <= 0 || e.minPrice() == null || e.minPrice().signum() <= 0
+                .thenComparingDouble(e ->
+                        price <= 0 || e.shownPrice() == null || e.shownPrice().signum() <= 0
                                 ? Double.MAX_VALUE
-                                : Math.abs(Math.log(e.minPrice().doubleValue() / price)))
+                                : Math.abs(Math.log(e.shownPrice().doubleValue() / price)))
                 .thenComparing(FEATURED);
         return cards(onePerModel(s.entries().stream()
                         .filter(e -> e.categoryKey() != null && !sameModel.contains(e.key()))
@@ -270,9 +270,11 @@ public class CatalogService {
 
     private static Comparator<Entry> order(String sort) {
         return switch (sort) {
-            case "price-asc" -> Comparator.comparing(Entry::minPrice, Comparator.nullsLast(Comparator.naturalOrder()))
+                // Theo đúng giá khách thấy trên thẻ (mua được rẻ nhất), không theo giá của tin đã hết hàng.
+            case "price-asc" -> Comparator.comparing(Entry::shownPrice, Comparator.nullsLast(Comparator.naturalOrder()))
                     .thenComparing(FEATURED);
-            case "price-desc" -> Comparator.comparing(Entry::minPrice, Comparator.nullsLast(Comparator.reverseOrder()))
+            case "price-desc" -> Comparator.comparing(
+                            Entry::shownPrice, Comparator.nullsLast(Comparator.reverseOrder()))
                     .thenComparing(FEATURED);
             default -> FEATURED;
         };
@@ -486,12 +488,12 @@ public class CatalogService {
         // Lọc trên chỉ mục trong bộ nhớ (còn hàng, danh mục, giá thấp nhất, thương hiệu, cấu hình), rẻ trước. Database
         // gói nhỏ đọc chậm khi dữ liệu chưa có sẵn trong bộ nhớ, nên database chỉ kiểm tra lại vài chục sản phẩm.
         List<Entry> candidates = s.entries().stream()
-                .filter(e -> e.inStock() && e.minPrice() != null)
+                .filter(e -> e.inStock() && e.buyablePrice() != null)
                 .filter(e -> inCategory == null || (e.categoryKey() != null && inCategory.contains(e.categoryKey())))
-                .filter(e -> maxBudget == null || e.minPrice().compareTo(maxBudget) <= 0)
+                .filter(e -> maxBudget == null || e.buyablePrice().compareTo(maxBudget) <= 0)
                 .filter(e -> brand == null || brand.equalsIgnoreCase(e.brand()))
-                .filter(e -> specs.stream().allMatch(m -> m.matches(e.compactName(), e.filterSpecs())))
-                .sorted(Comparator.comparing(Entry::minPrice).thenComparingLong(Entry::key))
+                .filter(e -> specs.stream().allMatch(m -> m.matches(e.config())))
+                .sorted(Comparator.comparing(Entry::buyablePrice).thenComparingLong(Entry::key))
                 .toList();
         // Giá thấp nhất trong chỉ mục có thể thuộc nhà bán đã hết hàng, nên database kiểm tra chính xác từng chào bán,
         // theo lô rẻ trước; dừng khi sản phẩm kế tiếp không thể rẻ hơn kết quả thứ `limit` đã có.
@@ -505,7 +507,7 @@ public class CatalogService {
                     && (next >= candidates.size()
                             || candidates
                                             .get(next)
-                                            .minPrice()
+                                            .buyablePrice()
                                             .compareTo(found.get(limit - 1).price())
                                     > 0)) break;
         }

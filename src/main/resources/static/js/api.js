@@ -20,15 +20,18 @@
                         : 'Không thể thực hiện yêu cầu.'),
             );
             error.status = response.status;
+            // Nội dung lỗi (ví dụ verificationRequired khi đăng nhập tài khoản chưa xác thực).
+            error.data = data;
             throw error;
         }
         return data;
     }
     function money(value) {
         if (value == null) return 'Chưa có giá';
-        const match = String(value).match(/^(-?\d+)(?:\.(\d{1,2}))?$/);
+        // Nhận mọi số chữ số lẻ ("1690000.0000"); số 0 cuối bỏ đi, giữ tối đa 2 chữ số lẻ.
+        const match = String(value).match(/^(-?\d+)(?:\.(\d+))?$/);
         if (!match) return 'Giá không hợp lệ';
-        const fraction = (match[2] || '').replace(/0+$/, '');
+        const fraction = (match[2] || '').slice(0, 2).replace(/0+$/, '');
         return BigInt(match[1]).toLocaleString('vi-VN') + (fraction ? ',' + fraction : '') + ' ₫';
     }
     function element(tag, text, className) {

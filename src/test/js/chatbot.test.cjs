@@ -97,8 +97,9 @@ test('ô nhập được xóa sau khi gửi nếu người dùng không gõ thê
 });
 
 /** Người dùng đã có hội thoại cũ "old"; server trả lời ngay trừ khi test giữ lại bằng hold. */
-function pageWithHistory({hold = false} = {}) {
+function pageWithHistory({hold = false, slowHistory = false} = {}) {
     const waiting = [];
+    const history = [];
     let created = 0;
     const page = load({
         html: chatHtml.replace(
@@ -110,7 +111,8 @@ function pageWithHistory({hold = false} = {}) {
         route: r => {
             if (r.path === '/api/v1/conversations' && r.method === 'GET') return json(200, [{id: 'old'}]);
             if (r.path === '/api/v1/conversations/old/messages' && r.method === 'GET') {
-                return json(200, [{sender: 'USER', content: 'Câu hỏi cũ'}]);
+                const reply = json(200, [{sender: 'USER', content: 'Câu hỏi cũ'}]);
+                return slowHistory ? new Promise(resolve => history.push(() => resolve(reply))) : reply;
             }
             if (r.path === '/api/v1/conversations' && r.method === 'POST') return json(200, {id: 'new' + ++created});
             if (r.path.endsWith('/messages') && r.method === 'POST') {
@@ -122,7 +124,7 @@ function pageWithHistory({hold = false} = {}) {
     });
     const $ = id => page.document.getElementById(id);
     const posts = () => page.requests.filter(r => r.method === 'POST').map(r => r.path);
-    return {...page, $, posts, waiting};
+    return {...page, $, posts, waiting, history};
 }
 
 test('nút "Mới" bắt đầu hội thoại mới thay vì gửi tiếp vào hội thoại cũ', async () => {
@@ -172,6 +174,22 @@ test('bấm "Mới" ngay khi vừa mở khung (lịch sử chưa tải xong) v�
         page.$('chatbot-form').requestSubmit();
         await until(() => page.posts().length === 2);
         assert.equal(page.posts()[0], '/api/v1/conversations');
+    } finally {
+        page.close();
+    }
+});
+
+test('bấm "Mới" khi tin nhắn cũ đang tải: tin cũ không hiện lại trong hội thoại mới', async () => {
+    const page = pageWithHistory({slowHistory: true});
+    try {
+        await settle();
+        page.$('chatbot-toggle').click();
+        await until(() => page.history.length === 1); // đang tải tin nhắn của hội thoại cũ
+        page.$('chatbot-new').click();
+        page.history.shift()();
+        await settle();
+        assert.doesNotMatch(page.$('chatbot-log').textContent, /Câu hỏi cũ/);
+        assert.match(page.$('chatbot-log').textContent, /Cuộc trò chuyện mới/);
     } finally {
         page.close();
     }

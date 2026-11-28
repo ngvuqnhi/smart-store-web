@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -37,6 +38,7 @@ public class CatalogRepository {
             String imageUrl,
             BigDecimal minPrice,
             BigDecimal maxPrice,
+            BigDecimal buyablePrice,
             int retailerCount,
             boolean inStock,
             Instant observedAt,
@@ -100,9 +102,13 @@ public class CatalogRepository {
             %s"""
                     .formatted(PRICE, AVAILABILITY, LATEST_SNAPSHOT);
 
+    /** Tình trạng mua được dạng SQL: ('IN_STOCK', 'LOW_STOCK'), cùng danh sách với {@link Offer#BUYABLE}. */
+    static final String BUYABLE =
+            Offer.BUYABLE.stream().sorted().map(s -> "'" + s + "'").collect(Collectors.joining(", ", "(", ")"));
+
     /** Thứ tự ưu tiên chào bán: còn mua được trước, rẻ trước. */
     private static final String BEST_FIRST =
-            "(o.availability = 'IN_STOCK' AND o.price IS NOT NULL) DESC, o.price NULLS LAST, o.listing_key";
+            "(o.availability IN " + BUYABLE + " AND o.price IS NOT NULL) DESC, o.price NULLS LAST, o.listing_key";
 
     private static final RowMapper<Offer> OFFER = (r, n) -> new Offer(
             r.getString("listing_key"),
@@ -136,14 +142,15 @@ public class CatalogRepository {
                 """
                 SELECT p.product_key, p.product_name, p.brand, p.category_key, p.product_group_key,
                        coalesce(p.image_url, a.image_url) AS image_url,
-                       a.min_price, a.max_price, coalesce(a.retailers, 0) AS retailer_count,
+                       a.min_price, a.max_price, a.buyable_price, coalesce(a.retailers, 0) AS retailer_count,
                        coalesce(a.in_stock, false) AS in_stock, a.observed_at, a.retailer_keys
                 FROM public.products p
                 LEFT JOIN (
                     SELECT l.product_key,
                            min(%1$s) AS min_price, max(%1$s) AS max_price,
                            count(DISTINCT l.retailer_key) AS retailers,
-                           bool_or((%2$s) = 'IN_STOCK' AND (%1$s) IS NOT NULL) AS in_stock,
+                           min(%1$s) FILTER (WHERE (%2$s) IN %4$s) AS buyable_price,
+                           bool_or((%2$s) IN %4$s AND (%1$s) IS NOT NULL) AS in_stock,
                            min(l.image_url) AS image_url, max(s.observed_at) AS observed_at,
                            array_agg(DISTINCT l.retailer_key) AS retailer_keys
                     FROM public.product_listings l
@@ -151,7 +158,7 @@ public class CatalogRepository {
                     %3$s
                     GROUP BY l.product_key) a ON a.product_key = p.product_key
                 """
-                        .formatted(PRICE, AVAILABILITY, LATEST_SNAPSHOT),
+                        .formatted(PRICE, AVAILABILITY, LATEST_SNAPSHOT, BUYABLE),
                 (r, n) -> new IndexRow(
                         r.getLong("product_key"),
                         r.getString("product_name"),
@@ -160,6 +167,7 @@ public class CatalogRepository {
                         r.getString("image_url"),
                         r.getBigDecimal("min_price"),
                         r.getBigDecimal("max_price"),
+                        r.getBigDecimal("buyable_price"),
                         r.getInt("retailer_count"),
                         r.getBoolean("in_stock"),
                         Rows.instant(r, "observed_at"),
@@ -347,7 +355,7 @@ public class CatalogRepository {
         }
         return db.query(
                 "SELECT * FROM (" + OFFERS + " WHERE l.product_key IN (" + placeholders(productKeys.size()) + ")) o"
-                        + " WHERE o.visible AND o.availability = 'IN_STOCK' AND o.price IS NOT NULL" + budget
+                        + " WHERE o.visible AND o.availability IN " + BUYABLE + " AND o.price IS NOT NULL" + budget
                         + " ORDER BY o.price, o.listing_key",
                 OFFER,
                 args.toArray());

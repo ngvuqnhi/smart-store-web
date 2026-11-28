@@ -5,3 +5,7 @@ server:
     session:
       cookie:
         secure: false
+# Chạy demo trên máy: email/SMS đang giả lập nên hiện mã xác thực trên màn hình (VERIFICATION_REVEAL_CODE=false để tắt).
+app:
+  verification:
+    reveal-code: ${VERIFICATION_REVEAL_CODE:true}

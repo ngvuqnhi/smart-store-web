@@ -20,8 +20,8 @@ import vn.nhom05.smartstore.user.service.AccountService;
 @Configuration
 @ConditionalOnProperty(name = "app.demo-accounts", havingValue = "true")
 public class DemoAccounts {
-    static final String ADMIN_EMAIL = "admin@example.test";
-    static final String CUSTOMER_EMAIL = "customer@example.test";
+    static final String ADMIN_EMAIL = AccountService.DEMO_ADMIN_EMAIL;
+    static final String CUSTOMER_EMAIL = AccountService.DEMO_CUSTOMER_EMAIL;
 
     /** Mật khẩu mặc định của dev/test, ghi công khai trong README; không được dùng cho database dùng chung. */
     static final Set<String> PUBLIC_PASSWORDS = Set.of("DemoAdmin123!", "DemoCustomer123!");

@@ -34,3 +34,7 @@ app:
   demo-accounts: ${DEMO_ACCOUNTS:false}
   demo-admin-password: ${DEMO_ADMIN_PASSWORD:}
   demo-customer-password: ${DEMO_CUSTOMER_PASSWORD:}
+  # Mã xác thực (đăng ký, quên mật khẩu, đổi email/số điện thoại) đang gửi giả lập: nội dung ghi vào log máy chủ. true thì
+  # API trả kèm mã (demoCode) để màn hình demo hiển thị; tắt khi có dịch vụ email/SMS thật.
+  verification:
+    reveal-code: ${VERIFICATION_REVEAL_CODE:false}

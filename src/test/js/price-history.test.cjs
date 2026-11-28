@@ -74,3 +74,46 @@ test('chưa có lịch sử thì báo rõ thay vì khung trống', async () => {
         page.close();
     }
 });
+
+test('biểu đồ giá: mỗi mốc một chấm, lần không mua được là chấm rỗng, rê chuột xem giá', async () => {
+    const page = historyPage([
+        {recordedAt: '2026-10-30T03:00:00Z', price: '27870000.00', availability: 'IN_STOCK'},
+        {recordedAt: '2026-10-31T03:00:00Z', price: '27870000.00', availability: 'LOW_STOCK'},
+        {recordedAt: '2026-11-01T03:00:00Z', price: '27670000.00', availability: 'OUT_OF_STOCK'},
+        {recordedAt: '2026-11-02T03:00:00Z', price: '27970000.50', availability: 'UNKNOWN'},
+    ]);
+    try {
+        await page.window.storeApi.ready;
+        page.document.querySelector('[data-price-history]').click();
+        await until(() => !page.host().hidden);
+        const chart = page.host().querySelector('svg.price-chart');
+        assert.ok(chart, 'có biểu đồ khi từ 2 mốc giá');
+        assert.match(chart.getAttribute('aria-label'), /thấp nhất 27\.670\.000 ₫, cao nhất 27\.970\.000,5 ₫/);
+        const dots = [...chart.querySelectorAll('.price-chart-dot')];
+        assert.deepEqual(
+            dots.map(dot => dot.classList.contains('is-out')),
+            [false, false, true, true],
+        );
+        // Đường bậc thang: giá giữ nguyên tới lần ghi nhận sau.
+        assert.match(chart.querySelector('.price-chart-line').getAttribute('d'), /^M[\d.]+ [\d.]+ H[\d.]+ V[\d.]+/);
+        assert.match(chart.querySelector('.price-chart-point title').textContent, /27\.870\.000 ₫ · Còn hàng$/);
+        assert.match(page.host().textContent, /Chấm rỗng: lần ghi nhận hết hàng hoặc chưa rõ tình trạng\./);
+        // Biểu đồ đứng trước bảng; bảng vẫn giữ để đọc số chính xác.
+        assert.ok(chart.compareDocumentPosition(page.host().querySelector('table')) & 4);
+    } finally {
+        page.close();
+    }
+});
+
+test('chỉ một mốc giá thì không vẽ biểu đồ, vẫn có bảng', async () => {
+    const page = historyPage([{recordedAt: '2026-11-01T03:00:00Z', price: '1000.00', availability: 'IN_STOCK'}]);
+    try {
+        await page.window.storeApi.ready;
+        page.document.querySelector('[data-price-history]').click();
+        await until(() => !page.host().hidden);
+        assert.equal(page.host().querySelector('svg'), null);
+        assert.ok(page.host().querySelector('table'));
+    } finally {
+        page.close();
+    }
+});

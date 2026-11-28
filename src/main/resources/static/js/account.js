@@ -134,6 +134,39 @@
         item.append(toggle);
         return item;
     }
+    // Nút con mắt trong mọi ô mật khẩu: bấm để xem lại đã nhập gì, bấm lần nữa để ẩn.
+    function eyeIcon(name) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'icon');
+        svg.setAttribute('aria-hidden', 'true');
+        const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+        use.setAttribute('href', '/images/icons.svg#' + name);
+        svg.append(use);
+        return svg;
+    }
+    function addPasswordToggles() {
+        for (const input of document.querySelectorAll('input[type=password]')) {
+            if (input.parentElement.classList.contains('password-field')) continue;
+            const wrap = api.element('span', undefined, 'password-field');
+            input.before(wrap);
+            const button = api.element('button', undefined, 'password-toggle');
+            button.type = 'button';
+            const update = () => {
+                const shown = input.type === 'text';
+                button.setAttribute('aria-label', shown ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+                button.setAttribute('aria-pressed', String(shown));
+                button.replaceChildren(eyeIcon(shown ? 'eye-off' : 'eye'));
+            };
+            button.addEventListener('click', () => {
+                input.type = input.type === 'password' ? 'text' : 'password';
+                update();
+                input.focus();
+            });
+            update();
+            wrap.append(input, button);
+        }
+    }
+    addPasswordToggles();
     try {
         await api.ready;
         // Khung thông báo của form: lỗi (đỏ, đọc ngay bằng trình đọc màn hình) hoặc thành công (xanh).
@@ -159,6 +192,53 @@
             if (!emailPattern.test(email.value.trim())) {
                 throw new FieldError(email, 'Email không hợp lệ. Ví dụ đúng: ten@gmail.com');
             }
+        }
+        // Số di động Việt Nam về dạng 0912345678 như server; không hợp lệ thì null.
+        function normalizePhone(value) {
+            let digits = String(value || '').replace(/[\s.()-]/g, '');
+            if (digits.startsWith('+84')) digits = '0' + digits.slice(3);
+            else if (digits.startsWith('84') && digits.length === 11) digits = '0' + digits.slice(2);
+            return /^0[35789]\d{8}$/.test(digits) ? digits : null;
+        }
+        function checkPhone(field) {
+            if (!field.value.trim()) throw new FieldError(field, 'Nhập số điện thoại để tiếp tục.');
+            if (!normalizePhone(field.value)) {
+                throw new FieldError(field, 'Số điện thoại không hợp lệ. Ví dụ đúng: 0912345678');
+            }
+        }
+        function checkCode(field) {
+            if (!/^\d{6}$/.test(field.value.trim())) throw new FieldError(field, 'Nhập mã gồm 6 chữ số.');
+        }
+        // Chưa gửi email/SMS thật: server trả kèm mã (revealedCode, khi bật app.verification.reveal-code) để hiện trên trang.
+        function showRevealedCode(host, sent) {
+            if (!host) return;
+            host.hidden = !sent?.revealedCode;
+            host.textContent = sent?.revealedCode
+                ? 'Email và SMS chưa gửi thật nên mã hiện tại đây: mã gửi tới ' +
+                  (sent.target || 'bạn') +
+                  ' là ' +
+                  sent.revealedCode
+                : '';
+        }
+        // Nút "Gửi lại mã" bị khóa trong thời gian chờ, kèm đếm ngược.
+        function cooldown(button, seconds) {
+            if (!button) return;
+            const label = button.dataset.label || button.textContent;
+            button.dataset.label = label;
+            let left = Math.max(0, Math.round(seconds));
+            button.disabled = left > 0;
+            button.textContent = left > 0 ? label + ' (' + left + 's)' : label;
+            clearInterval(Number(button.dataset.timer || 0));
+            if (left <= 0) return;
+            const timer = setInterval(() => {
+                left -= 1;
+                button.textContent = left > 0 ? label + ' (' + left + 's)' : label;
+                if (left <= 0) {
+                    button.disabled = false;
+                    clearInterval(timer);
+                }
+            }, 1000);
+            button.dataset.timer = String(timer);
         }
         function formHandler(id, fn) {
             const form = document.getElementById(id);
@@ -187,10 +267,166 @@
                 }
             });
         }
+        // Đã gửi mã: hiện ô nhập mã và nút Xác nhận; nút gửi thành nút phụ "Gửi lại mã".
+        function showSent(f, sent) {
+            const state = f.querySelector('[data-state]');
+            if (state) state.textContent = 'Đã gửi mã tới ' + sent.target + '. Mã hết hạn sau 10 phút.';
+            showRevealedCode(f.querySelector('[data-code-note]'), sent);
+            for (const element of f.querySelectorAll('[data-code-step]')) element.hidden = false;
+            const button = f.querySelector('[data-resend]');
+            button.classList.remove('button-primary');
+            button.dataset.label = 'Gửi lại mã';
+        }
+        // Mã đã gửi trong phiên trình duyệt này và còn hạn (để tải lại trang vẫn thấy mã).
+        function storedCode(key) {
+            try {
+                const sent = JSON.parse(sessionStorage.getItem(key));
+                return sent && Date.now() - sent.sentAt < sent.expiresInSeconds * 1000 ? sent : null;
+            } catch {
+                return null;
+            }
+        }
+        // Gửi mã qua kênh của form (EMAIL/SMS) tới địa chỉ hiện tại của tài khoản: trang /verify hoặc mục xác thực ở hồ sơ.
+        async function sendCode(f, path, key) {
+            const button = f.querySelector('[data-resend]');
+            setStatus(f, '', null);
+            try {
+                const sent = await api.request(path, {method: 'POST', body: {channel: f.dataset.channel}});
+                sessionStorage.setItem(key, JSON.stringify({...sent, sentAt: Date.now()}));
+                showSent(f, sent);
+                cooldown(button, sent.resendInSeconds);
+                f.elements.code.focus();
+            } catch (error) {
+                setStatus(f, error.message, 'error');
+                // Vừa gửi trước đó (tải lại trang, tab khác): hiện lại mã đã nhận nếu còn.
+                if (error.status === 429) {
+                    const sent = storedCode(key);
+                    if (sent) showSent(f, sent);
+                    cooldown(button, Number(/(\d+) giây/.exec(error.message)?.[1] || 60));
+                }
+            }
+        }
+        // Trang /verify: người dùng chọn nhận mã qua email hoặc SMS; xác thực xong một kênh là đã được đăng nhập.
+        async function setupVerifyPage() {
+            const steps = document.getElementById('verify-steps');
+            if (!steps) return;
+            let status;
+            try {
+                status = await api.request('/api/v1/auth/verification');
+            } catch (error) {
+                if (error.status !== 401) throw error;
+                steps.hidden = true;
+                document.getElementById('verify-missing').hidden = false;
+                return;
+            }
+            for (const f of steps.querySelectorAll('form[data-channel]')) {
+                const target = f.dataset.channel === 'EMAIL' ? status.email : status.phone || '';
+                // Nhớ mã theo kênh và địa chỉ nhận, để tài khoản đăng ký sau trong cùng tab không thấy mã của tài khoản trước.
+                const key = 'verify-code-' + f.dataset.channel + ':' + target;
+                f.querySelector('[data-target]').textContent = target;
+                const sent = storedCode(key);
+                if (sent) {
+                    showSent(f, sent);
+                    cooldown(
+                        f.querySelector('[data-resend]'),
+                        sent.resendInSeconds - (Date.now() - sent.sentAt) / 1000,
+                    );
+                }
+                f.querySelector('[data-resend]').addEventListener('click', () =>
+                    sendCode(f, '/api/v1/auth/verification/send', key),
+                );
+                formHandler(f.id, async (form, data) => {
+                    checkCode(form.elements.code);
+                    const result = await api.request('/api/v1/auth/verification/confirm', {
+                        method: 'POST',
+                        body: {channel: form.dataset.channel, code: String(data.get('code')).trim()},
+                    });
+                    sessionStorage.removeItem(key);
+                    if (result.authenticated) {
+                        api.navigate(result.role === 'ADMIN' ? '/admin' : '/profile');
+                        return;
+                    }
+                    // Đã xác thực nhưng không đăng nhập được: tài khoản đang bị khóa.
+                    throw new Error('Đã xác thực nhưng tài khoản đang bị khóa. Hãy liên hệ quản trị viên.');
+                });
+            }
+        }
+        // Trang quên mật khẩu: bước 1 gửi mã tới email/số điện thoại, bước 2 nhập mã và mật khẩu mới.
+        function setupForgotPassword() {
+            const requestForm = document.getElementById('forgot-request-form');
+            const resetForm = document.getElementById('forgot-reset-form');
+            if (!requestForm || !resetForm) return;
+            let identifier = '';
+            async function request() {
+                const result = await api.request('/api/v1/auth/password-reset/request', {
+                    method: 'POST',
+                    body: {identifier},
+                });
+                resetForm.hidden = false;
+                showRevealedCode(resetForm.querySelector('[data-code-note]'), {
+                    target: identifier,
+                    revealedCode: result.revealedCode,
+                });
+                // Câu chung (không lộ tài khoản có tồn tại hay không) nằm ngay dưới nút "Gửi mã".
+                setStatus(requestForm, result.message, 'success');
+                setStatus(resetForm, '', null);
+                cooldown(resetForm.querySelector('[data-resend]'), result.resendInSeconds || 60);
+            }
+            formHandler('forgot-request-form', async f => {
+                const field = f.elements.identifier;
+                if (!emailPattern.test(field.value.trim()) && !normalizePhone(field.value)) {
+                    throw new FieldError(field, 'Nhập email (ten@gmail.com) hoặc số điện thoại (0912345678).');
+                }
+                identifier = field.value.trim();
+                await request();
+                resetForm.elements.code.focus();
+            });
+            resetForm
+                .querySelector('[data-resend]')
+                .addEventListener('click', () =>
+                    request().catch(error => setStatus(resetForm, error.message, 'error')),
+                );
+            formHandler('forgot-reset-form', async (f, data) => {
+                checkCode(f.elements.code);
+                if (String(data.get('newPassword')).length < 8) {
+                    throw new FieldError(f.elements.newPassword, 'Mật khẩu mới cần ít nhất 8 ký tự.');
+                }
+                if (data.get('newPassword') !== data.get('confirmPassword')) {
+                    throw new FieldError(f.elements.confirmPassword, 'Hai mật khẩu mới chưa khớp.');
+                }
+                await api.request('/api/v1/auth/password-reset/confirm', {
+                    method: 'POST',
+                    body: {
+                        identifier,
+                        code: String(data.get('code')).trim(),
+                        newPassword: data.get('newPassword'),
+                        confirmPassword: data.get('confirmPassword'),
+                    },
+                });
+                api.navigate('/login?reset=1');
+            });
+        }
         formHandler('login-form', async (form, data) => {
-            checkEmail(form);
+            // Ô "email" nhận email hoặc số điện thoại.
+            const identifier = form.elements.email;
+            if (!identifier.value.trim()) {
+                throw new FieldError(identifier, 'Nhập email hoặc số điện thoại để tiếp tục.');
+            }
+            if (!emailPattern.test(identifier.value.trim()) && !normalizePhone(identifier.value)) {
+                throw new FieldError(identifier, 'Nhập email (ten@gmail.com) hoặc số điện thoại (0912345678).');
+            }
             if (!data.get('password')) throw new FieldError(form.elements.password, 'Nhập mật khẩu để đăng nhập.');
-            const result = await api.request('/api/v1/auth/login', {method: 'POST', body: new URLSearchParams(data)});
+            let result;
+            try {
+                result = await api.request('/api/v1/auth/login', {method: 'POST', body: new URLSearchParams(data)});
+            } catch (error) {
+                // Mật khẩu đúng nhưng chưa xác thực email/số điện thoại: sang bước nhập mã.
+                if (error.status === 403 && error.data?.verificationRequired) {
+                    api.navigate('/verify');
+                    return;
+                }
+                throw error;
+            }
             // Quản trị viên vào thẳng trang quản trị; khách hàng vào trang cá nhân.
             api.navigate(result?.role === 'ADMIN' ? '/admin' : '/profile');
         });
@@ -198,8 +434,12 @@
         if (loginForm && new URLSearchParams(location.search).has('registered')) {
             setStatus(loginForm, 'Tạo tài khoản thành công. Hãy đăng nhập để tiếp tục.', 'success');
         }
+        if (loginForm && new URLSearchParams(location.search).has('reset')) {
+            setStatus(loginForm, 'Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.', 'success');
+        }
         formHandler('register-form', async (form, data) => {
             checkEmail(form);
+            checkPhone(form.elements.phone);
             if (String(data.get('password')).length < 8) {
                 throw new FieldError(form.elements.password, 'Mật khẩu cần ít nhất 8 ký tự.');
             }
@@ -208,10 +448,18 @@
             }
             await api.request('/api/v1/auth/register', {
                 method: 'POST',
-                body: {email: data.get('email'), password: data.get('password'), fullName: data.get('fullName')},
+                body: {
+                    email: data.get('email'),
+                    phone: data.get('phone'),
+                    password: data.get('password'),
+                    fullName: data.get('fullName'),
+                },
             });
-            api.navigate('/login?registered=1');
+            // Tài khoản chưa dùng được cho tới khi nhập đúng mã gửi tới email hoặc số điện thoại.
+            api.navigate('/verify');
         });
+        await setupVerifyPage();
+        setupForgotPassword();
         const loginLink = document.querySelector('.login-link');
         if (api.state.user && loginLink) {
             loginLink.href = '/profile';
@@ -219,9 +467,141 @@
         }
         const adminLink = document.querySelector('.admin-link');
         if (adminLink) adminLink.hidden = api.state.user?.role !== 'ADMIN';
+        // Trang cá nhân: email, số điện thoại (kèm trạng thái xác thực) và mật khẩu; mỗi mục có nút sang trang riêng.
+        function showAccount(user) {
+            const rows = document.getElementById('account-rows');
+            if (!rows) return;
+            const badge = (element, verified) => {
+                element.textContent = verified ? 'Đã xác thực' : 'Chưa xác thực';
+                element.classList.toggle('is-verified', verified);
+            };
+            rows.querySelector('[data-account-email]').textContent = user.email;
+            badge(rows.querySelector('[data-email-badge]'), user.emailVerified);
+            rows.querySelector('[data-email-verify]').hidden = user.emailVerified;
+            rows.querySelector('[data-account-phone]').textContent = user.phone || 'Chưa có';
+            const phoneBadge = rows.querySelector('[data-phone-badge]');
+            phoneBadge.hidden = !user.phone;
+            if (user.phone) badge(phoneBadge, user.phoneVerified);
+            rows.querySelector('[data-phone-verify]').hidden = !user.phone || user.phoneVerified;
+            const change = rows.querySelector('[data-phone-change]');
+            change.textContent = user.phone ? 'Đổi' : 'Thêm số';
+            change.setAttribute('aria-label', user.phone ? 'Đổi số điện thoại' : 'Thêm số điện thoại');
+            // Vừa đổi/xác thực ở trang riêng xong: báo kết quả một lần rồi bỏ tham số khỏi địa chỉ.
+            const messages = {
+                email: 'Đã đổi email. Lần đăng nhập sau dùng ' + user.email + '.',
+                phone: 'Đã lưu số điện thoại ' + user.phone + '. Có thể dùng số này để đăng nhập và lấy lại mật khẩu.',
+                password: 'Đã đổi mật khẩu. Lần đăng nhập sau dùng mật khẩu mới.',
+                'verified-email': 'Đã xác thực email.',
+                'verified-sms': 'Đã xác thực số điện thoại.',
+            };
+            const changed = new URLSearchParams(location.search).get('changed');
+            if (Object.hasOwn(messages, changed)) {
+                setStatus(rows, messages[changed], 'success');
+                history.replaceState(null, '', location.pathname);
+            }
+        }
+        // Trang xác thực nốt email/số điện thoại (/profile/verify?channel=EMAIL|SMS) khi đã đăng nhập bằng kênh kia.
+        function setupContactVerify(user) {
+            const verify = document.getElementById('contact-verify-form');
+            if (!verify) return;
+            const channel = new URLSearchParams(location.search).get('channel') === 'SMS' ? 'SMS' : 'EMAIL';
+            const email = channel === 'EMAIL';
+            const state = verify.querySelector('[data-state]');
+            const title = document.querySelector('[data-edit-title]');
+            if (title) title.textContent = email ? 'Xác thực email' : 'Xác thực số điện thoại';
+            if (!email && !user.phone) {
+                state.textContent = 'Tài khoản chưa có số điện thoại. Thêm số ở trang cá nhân.';
+                return;
+            }
+            if (email ? user.emailVerified : user.phoneVerified) {
+                state.textContent = (email ? 'Email ' + user.email : 'Số ' + user.phone) + ' đã được xác thực.';
+                return;
+            }
+            verify.dataset.channel = channel;
+            state.textContent = email
+                ? 'Gửi mã 6 chữ số tới ' + user.email + ' để xác thực, sau này lấy lại mật khẩu qua email được.'
+                : 'Gửi mã 6 chữ số qua SMS tới ' + user.phone + ' để xác thực, sau này lấy lại mật khẩu bằng SMS được.';
+            const button = verify.querySelector('[data-resend]');
+            button.hidden = false;
+            button.textContent = email ? 'Gửi mã tới email' : 'Gửi mã SMS';
+            const key = 'profile-verify-' + user.id + ':' + channel;
+            const sent = storedCode(key);
+            if (sent) {
+                showSent(verify, sent);
+                cooldown(button, sent.resendInSeconds - (Date.now() - sent.sentAt) / 1000);
+            }
+            button.addEventListener('click', () => sendCode(verify, '/api/v1/me/verification/send', key));
+            formHandler('contact-verify-form', async (f, data) => {
+                checkCode(f.elements.code);
+                await api.request('/api/v1/me/verification/confirm', {
+                    method: 'POST',
+                    body: {channel, code: String(data.get('code')).trim()},
+                });
+                sessionStorage.removeItem(key);
+                api.navigate('/profile?changed=verified-' + channel.toLowerCase());
+            });
+        }
+        // Trang đổi email/số điện thoại: bước 1 gửi mã tới địa chỉ mới, bước 2 nhập mã mới đổi thật, rồi về hồ sơ.
+        function twoStepChange(startId, confirmId, path, field, check) {
+            const confirmForm = document.getElementById(confirmId);
+            if (!confirmForm) return;
+            formHandler(startId, async (f, data) => {
+                check(f);
+                if (!data.get('currentPassword')) {
+                    throw new FieldError(f.elements.currentPassword, 'Nhập mật khẩu hiện tại.');
+                }
+                const sent = await api.request(path, {
+                    method: 'PUT',
+                    body: {[field]: data.get(field), currentPassword: data.get('currentPassword')},
+                });
+                f.elements.currentPassword.value = '';
+                setStatus(f, '', null);
+                confirmForm.hidden = false;
+                showRevealedCode(confirmForm.querySelector('[data-code-note]'), sent);
+                setStatus(confirmForm, 'Đã gửi mã tới ' + sent.target + '. Nhập mã để hoàn tất.', 'success');
+                confirmForm.elements.code.focus();
+            });
+            formHandler(confirmId, async (f, data) => {
+                checkCode(f.elements.code);
+                await api.request(path + '/confirm', {
+                    method: 'POST',
+                    body: {code: String(data.get('code')).trim()},
+                });
+                api.navigate('/profile?changed=' + field);
+            });
+        }
+        if (api.state.user) {
+            twoStepChange('email-form', 'email-confirm-form', '/api/v1/me/email', 'email', checkEmail);
+            twoStepChange('phone-form', 'phone-confirm-form', '/api/v1/me/phone', 'phone', f =>
+                checkPhone(f.elements.phone),
+            );
+            const phoneTitle = document.getElementById('phone-form') && document.querySelector('[data-edit-title]');
+            if (phoneTitle && !api.state.user.phone) phoneTitle.textContent = 'Thêm số điện thoại';
+            formHandler('password-form', async (f, data) => {
+                if (!data.get('currentPassword')) {
+                    throw new FieldError(f.elements.currentPassword, 'Nhập mật khẩu hiện tại.');
+                }
+                if (String(data.get('newPassword')).length < 8) {
+                    throw new FieldError(f.elements.newPassword, 'Mật khẩu mới cần ít nhất 8 ký tự.');
+                }
+                if (data.get('newPassword') !== data.get('confirmPassword')) {
+                    throw new FieldError(f.elements.confirmPassword, 'Hai mật khẩu mới chưa khớp.');
+                }
+                await api.request('/api/v1/me/password', {
+                    method: 'PUT',
+                    body: {
+                        currentPassword: data.get('currentPassword'),
+                        newPassword: data.get('newPassword'),
+                        confirmPassword: data.get('confirmPassword'),
+                    },
+                });
+                api.navigate('/profile?changed=password');
+            });
+            setupContactVerify(api.state.user);
+        }
         const form = document.getElementById('profile-form');
         if (form && api.state.user) {
-            form.elements.email.value = api.state.user.email;
+            showAccount(api.state.user);
             form.elements.fullName.value = api.state.user.fullName || '';
             form.elements.trackingOptOut.checked = api.state.user.trackingOptOut;
             if (api.isAdmin()) {
@@ -256,10 +636,11 @@
             if (api.isAdmin()) return; // các mục lịch sử bên dưới chỉ dành cho khách hàng
             const events = await api.request('/api/v1/me/events');
             const activity = document.getElementById('activity-list');
-            // Lượt mở chính trang cá nhân không giúp người dùng nhớ lại gì nên không hiện.
+            // Lượt mở trang cá nhân và các trang đổi email/số/mật khẩu không giúp người dùng nhớ lại gì nên không hiện.
             const shown = events.filter(
                 event =>
-                    !duplicatePageView(event, events) && !(event.type === 'page_view' && event.path === '/profile'),
+                    !duplicatePageView(event, events) &&
+                    !(event.type === 'page_view' && /^\/profile(\/|$)/.test(event.path)),
             );
             for (const event of shown) {
                 const {text, href} = describeEvent(event);

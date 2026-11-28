@@ -88,7 +88,10 @@ test('admin: form đề xuất bị khóa kèm lời giải thích, không gửi
 
 test('admin: trang cá nhân chỉ còn thông tin tài khoản, ẩn các mục mua sắm và có lối tới trang quản trị', async () => {
     const page = load({
-        html: `<section class="panel"><form id="profile-form"><input name="email"><input name="fullName">
+        html: `<section class="panel"><div id="account-rows"><span data-account-email></span><span data-email-badge></span>
+                 <a data-email-verify hidden></a><span data-account-phone></span><span data-phone-badge></span>
+                 <a data-phone-verify hidden></a><a data-phone-change></a><p class="form-status"></p></div>
+                 <form id="profile-form"><input name="fullName">
                  <label class="checkbox-label"><input type="checkbox" name="trackingOptOut">Tạm dừng</label>
                  <p class="profile-note">Ghi chú</p><button>Lưu</button><p class="form-status"></p></form>
                  <button id="logout-button">Đăng xuất</button></section>
@@ -106,7 +109,7 @@ test('admin: trang cá nhân chỉ còn thông tin tài khoản, ẩn các mục
             assert.equal(sectionOf(id).hidden, true, id + ' phải bị ẩn');
         }
         assert.equal(page.document.querySelector('.checkbox-label').hidden, true);
-        assert.equal(page.document.getElementById('profile-form').elements.email.value, 'admin@example.test');
+        assert.equal(page.document.querySelector('[data-account-email]').textContent, 'admin@example.test');
         assert.equal(page.document.querySelector('.admin-profile-note a').getAttribute('href'), '/admin');
         assert.deepEqual(shoppingCalls(page), []);
     } finally {

@@ -10,8 +10,10 @@ import java.util.UUID;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AccountStatusException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -26,6 +28,7 @@ import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.web.filter.OncePerRequestFilter;
 import vn.nhom05.smartstore.user.dto.Account;
+import vn.nhom05.smartstore.user.dto.AccountUser;
 import vn.nhom05.smartstore.user.service.AccountService;
 
 @Configuration
@@ -33,6 +36,31 @@ public class SecurityConfig {
     @Bean
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
+    }
+
+    /** Mật khẩu đúng nhưng email hoặc số điện thoại chưa xác thực: chưa cho đăng nhập, chuyển sang bước nhập mã. */
+    static final class UnverifiedAccountException extends AccountStatusException {
+        private final UUID userId;
+
+        UnverifiedAccountException(UUID userId) {
+            super("Account not verified");
+            this.userId = userId;
+        }
+    }
+
+    /**
+     * Đăng nhập bằng email hoặc số điện thoại. Tài khoản chưa xác thực chỉ bị chặn sau khi mật khẩu đúng, để không lộ email
+     * nào đã đăng ký.
+     */
+    @Bean
+    DaoAuthenticationProvider authenticationProvider(AccountService accounts, PasswordEncoder encoder) {
+        var provider = new DaoAuthenticationProvider(accounts);
+        provider.setPasswordEncoder(encoder);
+        provider.setPostAuthenticationChecks(user -> {
+            if (user instanceof AccountUser account && !account.verified())
+                throw new UnverifiedAccountException(account.id());
+        });
+        return provider;
     }
 
     private static final List<String> STATIC_PREFIXES = List.of("/css/", "/js/", "/images/", "/favicon");
@@ -60,13 +88,21 @@ public class SecurityConfig {
                 .hasRole("CUSTOMER")
                 .requestMatchers(HttpMethod.POST, "/api/v1/recommendations")
                 .access(notAdmin)
-                .requestMatchers("/api/v1/me/**", "/profile")
+                .requestMatchers("/api/v1/me/**", "/profile", "/profile/**")
                 .authenticated()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/events")
+                .requestMatchers(
+                        HttpMethod.POST,
+                        "/api/v1/auth/register",
+                        "/api/v1/auth/verification/send",
+                        "/api/v1/auth/verification/confirm",
+                        "/api/v1/auth/password-reset/request",
+                        "/api/v1/auth/password-reset/confirm",
+                        "/api/v1/events")
                 .permitAll()
                 .requestMatchers(
                         HttpMethod.GET,
                         "/api/v1/auth/csrf",
+                        "/api/v1/auth/verification",
                         "/api/v1/categories",
                         "/api/v1/suppliers/**",
                         "/api/v1/products/**",
@@ -94,10 +130,21 @@ public class SecurityConfig {
                                     + "\"}");
                 })
                 .failureHandler((req, res, e) -> {
-                    res.setStatus(401);
                     res.setCharacterEncoding("UTF-8");
                     res.setContentType("application/json");
-                    res.getWriter().write("{\"message\":\"Email hoặc mật khẩu không đúng, hoặc tài khoản đã khóa.\"}");
+                    if (e instanceof UnverifiedAccountException unverified) {
+                        // Giữ tài khoản trong phiên (chưa đăng nhập) để trang /verify gửi và kiểm tra mã.
+                        req.getSession().setAttribute(AccountService.PENDING_VERIFICATION, unverified.userId);
+                        res.setStatus(403);
+                        res.getWriter()
+                                .write("{\"message\":\"Tài khoản chưa xác thực. Hãy xác thực email hoặc số điện thoại"
+                                        + " để tiếp tục.\",\"verificationRequired\":true}");
+                        return;
+                    }
+                    res.setStatus(401);
+                    res.getWriter()
+                            .write("{\"message\":\"Email/số điện thoại hoặc mật khẩu không đúng, hoặc tài khoản đã"
+                                    + " khóa.\"}");
                 })
                 .permitAll());
         http.logout(l -> l.logoutUrl("/api/v1/auth/logout")

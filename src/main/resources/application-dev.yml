@@ -9,3 +9,5 @@ app:
   demo-accounts: ${DEMO_ACCOUNTS:true}
   demo-admin-password: ${DEMO_ADMIN_PASSWORD:DemoAdmin123!}
   demo-customer-password: ${DEMO_CUSTOMER_PASSWORD:DemoCustomer123!}
+  verification:
+    reveal-code: ${VERIFICATION_REVEAL_CODE:true}

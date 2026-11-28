@@ -1,8 +1,8 @@
 # Smart Store Web
 
-Trạng thái đối chiếu code/tài liệu: **24/11/2026**.
+Trạng thái đối chiếu code/tài liệu: **25/11/2026**.
 
-Website tìm kiếm sản phẩm, so sánh giá cùng model giữa các nhà bán, gợi ý theo nhu cầu và chuyển sang nhà cung cấp. Production đọc trực tiếp catalog trên database dùng chung của nhóm (Neon, nhánh `develop`, database `web_app`; chuyển từ Supabase ngày 24/11) trong schema `public`: mỗi trang nhà bán là một sản phẩm với một `product_listings` (chào bán), các sản phẩm cùng model gom bằng `product_group_key`.
+Website tìm kiếm sản phẩm, so sánh giá cùng cấu hình giữa các nhà bán, gợi ý theo nhu cầu và chuyển sang nhà cung cấp. Production đọc trực tiếp catalog trên database dùng chung của nhóm (Neon, nhánh `develop`, database `web_app`; chuyển từ Supabase ngày 24/11) trong schema `public`: mỗi trang nhà bán là một sản phẩm với một `product_listings` (chào bán), các sản phẩm cùng model gom bằng `product_group_key`.
 
 ## Chạy local
 
@@ -29,6 +29,8 @@ SHARED_DB_USERNAME=webui_app
 SHARED_DB_PASSWORD=<mật khẩu của webui_app>
 ```
 
+**Xác thực tài khoản.** Đăng ký cần email và số điện thoại; người dùng chọn nhận mã qua email hoặc SMS, nhập đúng mã của một trong hai mới đăng nhập được (kênh còn lại xác thực sau ở trang cá nhân). Quên mật khẩu gửi mã tới kênh đã xác thực. Email và SMS **chưa gửi thật**: mã được ghi vào log (`[SMS/Email giả lập]`) và, khi `VERIFICATION_REVEAL_CODE=true`, hiện ngay trên trang. Mặc định bật ở `dev`, `local` và test, tắt ở `prod` thuần. Khi nối dịch vụ gửi thật (thay bean `CodeSender`) phải tắt biến này.
+
 Profile `dev` chỉ đọc `DB_*` (PostgreSQL local), profile `prod` chỉ đọc `SHARED_DB_*`, nên `.env` giữ được cả hai, chỉ cần đổi `SPRING_PROFILES_ACTIVE`. Profile `local` chỉ phù hợp khi truy cập bằng HTTP localhost; khi triển khai thật chỉ dùng `prod`. Nếu muốn truyền biến trực tiếp, dùng:
 
 ```sh
@@ -51,9 +53,9 @@ Bộ mẫu dev/test (`db/dev`, chỉ chạy trên máy): **8 danh mục, 14 sả
 ## Đã chạy được
 
 - Đăng ký, đăng nhập/đăng xuất theo phiên; mật khẩu BCrypt, CSRF, CUSTOMER/ADMIN; khóa/đổi quyền có hiệu lực với phiên đang mở.
-- Catalog thật từ database dùng chung (chỉ mục trong bộ nhớ, làm mới 10 phút); tìm kiếm không dấu, lọc/sắp xếp/phân trang, mỗi model một thẻ, so sánh giá cùng model (mỗi nhà bán một dòng), lịch sử giá, chuyển tới trang nhà bán.
-- Giỏ theo tài khoản trong database; sửa/xóa số lượng nhu cầu 1–99, không giữ tồn kho. Không có giỏ khách hoặc merge giỏ ẩn danh.
-- Hồ sơ và tùy chọn ngừng tracking; 7 loại sự kiện, UUID giữ nguyên khi gửi lại, lịch sử theo tài khoản.
+- Catalog thật từ database dùng chung (chỉ mục trong bộ nhớ, làm mới 10 phút); tìm kiếm không dấu, lọc/sắp xếp/phân trang (sắp theo đúng giá trên thẻ), mỗi model cùng cấu hình một thẻ, so sánh giá cùng cấu hình (mỗi nhà bán một dòng; tách khi RAM/ổ cứng/CPU khác nhau), lịch sử giá có biểu đồ, chuyển tới trang nhà bán. Sắp hết hàng tính là còn hàng.
+- Giỏ theo tài khoản trong database; sửa/xóa số lượng nhu cầu 1–99 (gửi lần lượt), không giữ tồn kho. Món hết hàng hoặc tin đã rời catalog nằm ở mục "Sản phẩm không khả dụng" cuối giỏ, không tính vào tổng. Không có giỏ khách hoặc merge giỏ ẩn danh.
+- Hồ sơ, đổi email và mật khẩu (cần mật khẩu hiện tại), tùy chọn ngừng tracking; 7 loại sự kiện, UUID giữ nguyên khi gửi lại, lịch sử theo tài khoản.
 - Gợi ý bằng bộ lọc danh mục/ngân sách/brand/ram/storage; lưu đầu vào, kết quả và giá tại thời điểm đề xuất. Trả `FALLBACK`, `score=null`, `personalized=false`.
 - Chat trả lời theo kịch bản qua provider; lưu hội thoại/tin nhắn/thẻ sản phẩm và tiếp tục hội thoại theo chủ sở hữu.
 - Admin xem thống kê, quản lý role/status tài khoản và kiểm tra thời điểm crawl/đồng bộ.
@@ -105,7 +107,7 @@ Có thể đặt `PG_BINDIR`, `TEST_PG_PORT`, `MAVEN_REPO_LOCAL` nếu cần. Th
 
 ## Migration và môi trường thật
 
-`V1__init_schema.sql` thay bản nháp chưa bật Flyway trước đây. **Từ lúc bắt đầu dùng Flyway, không sửa migration đã áp dụng**; thay đổi tiếp theo phải có migration mới. V2 dành cho seed và V3 cập nhật tên Thuận Computer ở dev/test nên migration chung tiếp theo dùng số chưa trùng, từ V4. Nếu đã tự chạy DDL cũ trước đó, dùng database local mới hoặc lập migration chuyển đổi riêng; không tự reset/baseline database cũ.
+`V1__init_schema.sql` thay bản nháp chưa bật Flyway trước đây. **Từ lúc bắt đầu dùng Flyway, không sửa migration đã áp dụng**; thay đổi tiếp theo phải có migration mới. `db/dev` (chỉ dev/test) đã dùng V2–V5_4 cho dữ liệu mẫu nên migration chung thứ hai là **V6** (`V6__account_verification.sql`, 25/11: số điện thoại, thời điểm xác thực, bảng `verification_codes`; tài khoản có sẵn được coi là đã xác thực email); thay đổi tiếp theo dùng **V7**. Nếu đã tự chạy DDL cũ trước đó, dùng database local mới hoặc lập migration chuyển đổi riêng; không tự reset/baseline database cũ.
 
 `db/dev/V2__sample_catalog.sql` chỉ nạp ở dev/test. Production chỉ đọc `db/migration`; không chuyển database đã nạp seed dev sang production. Chỉ bật profile `prod` khi triển khai thật, không bật kèm dev/test. Profile này yêu cầu SHARED_DB_URL/SHARED_DB_USERNAME/SHARED_DB_PASSWORD, cookie Secure và chỉ tạo tài khoản thử khi đặt `DEMO_ACCOUNTS=true`. Provision Admin thật qua quy trình vận hành riêng; chưa có luồng bootstrap Admin production. Trước khi mở công khai cần phân quyền DB riêng cho migration/pipeline/web, giới hạn tốc độ đăng nhập và chốt triển khai session nếu chạy nhiều instance.
 
@@ -146,7 +148,7 @@ Nếu lỡ chạy dữ liệu mẫu trên database dùng chung bằng cách khá
 - [Use case](docs/diagrams/use-case-final.drawio), [ERD Chen](docs/diagrams/erd-chen-final.drawio), [schema](docs/diagrams/schema-decimal.drawio).
 - [Đối chiếu use case → dữ liệu](docs/diagram-data-mapping.md), [quyết định thiết kế](docs/diagram-review.md).
 
-Đọc [bảng đối chiếu 25 use case](docs/diagram-data-mapping.md) để biết chức năng nào đã chạy, đang dùng mẫu hoặc còn chờ. `api-contracts.md` mô tả hành vi code hiện tại; `gold-data-requirements.md` là hợp đồng còn cần thống nhất với DE/AI. Các bản vẽ thể hiện phạm vi đích của đồ án, không phải xác nhận mọi tích hợp đã hoàn thành.
+Đọc [bảng đối chiếu 25 use case](docs/diagram-data-mapping.md) để biết chức năng nào đã chạy và đang dùng bộ lọc/kịch bản mẫu. `api-contracts.md` mô tả hành vi code hiện tại; `gold-data-requirements.md` là hợp đồng còn cần thống nhất với DE/AI. Từ 25/11 các bản vẽ chỉ thể hiện chức năng đang chạy; AI, cá nhân hóa và gửi sự kiện cho nhóm dữ liệu để tính sau.
 
 Java theo MVC, chia theo chức năng `user`, `product`, `cart`, `tracking`, `recommendation`, `chatbot`, `admin`; mỗi chức năng gồm `controller/` (nhận request), `service/` (nghiệp vụ), `repository/` (SQL), `dto/` (dữ liệu vào/ra), xem [docs/architecture.md](docs/architecture.md). `common` chứa JSON/lỗi dùng chung, `config` chứa bảo mật và cấu hình. Thymeleaf ở `templates`, JavaScript/CSS ở `static`. JDBC dùng SQL tham số hóa; không có Hibernate tự sửa schema. `RecommendationProvider` và `ChatProvider` là điểm thay thế khi nối service thật.
 

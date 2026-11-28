@@ -62,4 +62,16 @@ class ModelCodesTest {
                         item(3, "Màn hình Asus VA249HG-R (23.8Inch/ Full HD/ 1ms/ 120Hz/ 300cd/m2/ IPS)", 3))))
                 .containsExactly(List.of(1L, 2L));
     }
+
+    @Test
+    void productsWithoutAVisibleRetailerAreNotEvidence() {
+        // Nhà bán bị tắt: sản phẩm không còn nhà bán nào. Trước đây mã riêng của nó làm lần nạp catalog ném lỗi.
+        assertThat(ModelCodes.sameModel(List.of(
+                        item(1, "Laptop HP EliteBook 6 G1I 13 BQ9L8PT", 1),
+                        item(2, "Laptop HP EliteBook 6 G1i 13 BQ9L8PT (Ultra 5 225U/ 16GB/ 512GB SSD)", 3),
+                        item(3, "Laptop HP EliteBook 6 G1i 13 BQ9M6PT", 1),
+                        new Item(4, "Laptop HP EliteBook 6 G1i 13 ZZ7Q4PT (Ultra 7 255U/ 32GB/ 1TB SSD)", new long[0]),
+                        new Item(5, "Laptop HP EliteBook 6 G1i 13 BQ9L8PT", new long[0]))))
+                .containsExactly(List.of(1L, 2L));
+    }
 }

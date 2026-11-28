@@ -103,6 +103,14 @@ final class SpecLabels {
         return LABELS.get(code);
     }
 
+    /** Các mã được hiển thị bằng đúng tên tiếng Việt này (ví dụ "Ổ cứng" là o_cung_laptop). */
+    static List<String> codesFor(String label) {
+        return LABELS.entrySet().stream()
+                .filter(e -> e.getValue().equals(label))
+                .map(Map.Entry::getKey)
+                .toList();
+    }
+
     /** Thứ tự hiển thị của mã trong bảng (mã lạ xếp cuối). */
     static int order(String code) {
         int i = 0;

@@ -1,50 +1,51 @@
 package vn.nhom05.smartstore.product.service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 import vn.nhom05.smartstore.common.Formats;
 
 /**
- * Bộ lọc cấu hình khi đề xuất (RAM, ổ cứng): khớp thông số của pipeline hoặc tên sản phẩm. Giá trị dạng 16GB/1TB,
- * không phân biệt hoa thường/khoảng trắng, và không khớp nhầm 16GB trong 116GB.
+ * Bộ lọc cấu hình khi đề xuất (RAM, ổ cứng), giá trị dạng 16GB/1TB. So với cấu hình đã đọc của tin ({@link
+ * ProductConfig}): ưu tiên thông số của pipeline, thiếu thì đọc tên theo vị trí (RAM 16GB không khớp bộ lọc ổ cứng
+ * 16GB). Tin không rõ cấu hình thì không khớp.
  */
 final class SpecMatch {
     /**
-     * Tên thông số pipeline dùng cho từng bộ lọc. Chỉ khoảng một nửa laptop có thông số RAM, nên vẫn cần khớp theo tên.
+     * Tên thông số cho từng bộ lọc: tên tiếng Việt của các nhà bán, cộng các mã của CellphoneS mà trang chi tiết hiển thị
+     * bằng đúng tên đó (bảng {@link SpecLabels}, ví dụ laptop_ram, o_cung_laptop, hdd_sdd).
      */
     static final Map<String, List<String>> SPEC_NAMES = Map.of(
-            "ram", List.of("Dung lượng RAM", "Bộ nhớ RAM", "RAM", "laptop_ram"),
-            "storage", List.of("Ổ cứng", "Dung lượng ổ cứng", "Bộ nhớ trong", "Dung lượng lưu trữ"));
+            "ram", withCodes("Dung lượng RAM", "Bộ nhớ RAM", "RAM"),
+            "storage", withCodes("Ổ cứng", "Dung lượng ổ cứng", "Bộ nhớ trong", "Dung lượng lưu trữ"));
 
-    private static final Pattern VALUE = Pattern.compile("\\d{1,4}(gb|tb)");
+    private static final Pattern VALUE = Pattern.compile("(\\d{1,4})(gb|tb)");
 
     private final String filter;
-    private final Pattern token;
-    private final Pattern inName;
+    private final int gb;
 
-    private SpecMatch(String filter, String value) {
+    private SpecMatch(String filter, int gb) {
         this.filter = filter;
-        String token = "(?<![0-9.])" + value; // value chỉ gồm chữ số và gb/tb nên không cần thoát ký tự regex
-        this.token = Pattern.compile(token);
-        // Tên sản phẩm có cả RAM lẫn bộ nhớ trong/thẻ nhớ ("Thẻ nhớ MicroSD 32GB"): chỉ tính là RAM khi dung lượng
-        // đứng cạnh chữ RAM/DDR hoặc nằm trong dãy cấu hình kiểu laptop "(i5 1235U/ 16GB/ 512GB SSD/ ...)".
-        this.inName = filter.equals("ram")
-                ? Pattern.compile(
-                        "(ram|ddr)[^/]{0,20}" + token + "|" + token + "[^/]{0,20}(ram|ddr)|/\\s*" + value + "\\s*/")
-                : this.token;
+        this.gb = gb;
     }
 
     /** filter: ram | storage. Trả null nếu value không đúng dạng 16GB, 1TB. */
     static SpecMatch of(String filter, String value) {
-        String compact = compact(value);
-        return VALUE.matcher(compact).matches() ? new SpecMatch(filter, compact) : null;
+        var m = VALUE.matcher(compact(value));
+        if (!m.matches()) return null;
+        int amount = Integer.parseInt(m.group(1));
+        return new SpecMatch(filter, m.group(2).equals("tb") ? amount * 1024 : amount);
+    }
+
+    boolean matches(ProductConfig config) {
+        Integer value = filter.equals("ram") ? config.ramGb() : config.storageGb();
+        return value != null && value == gb;
     }
 
     /** compactName và giá trị trong specs đã qua {@link #compact}; specs: bộ lọc → các giá trị nối bằng " | ". */
     boolean matches(String compactName, Map<String, String> specs) {
-        return inName.matcher(compactName).find()
-                || token.matcher(specs.getOrDefault(filter, "")).find();
+        return matches(ProductConfig.of(compactName, specs));
     }
 
     /**
@@ -65,5 +66,11 @@ final class SpecMatch {
                 .map(Map.Entry::getKey)
                 .findFirst()
                 .orElse(null);
+    }
+
+    private static List<String> withCodes(String... names) {
+        List<String> all = new ArrayList<>(List.of(names));
+        for (String name : names) all.addAll(SpecLabels.codesFor(name));
+        return List.copyOf(all);
     }
 }

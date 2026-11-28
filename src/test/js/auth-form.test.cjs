@@ -10,6 +10,7 @@ const loginHtml = `<form id="login-form" novalidate>
 const registerHtml = `<form id="register-form" novalidate>
     <label>Họ và tên<input name="fullName"></label>
     <label>Email<input name="email" type="email" required></label>
+    <label>Số điện thoại<input name="phone" type="tel" required></label>
     <label>Mật khẩu<input name="password" type="password" required minlength="8"></label>
     <label>Nhập lại mật khẩu<input name="confirmation" type="password" required></label>
     <p class="form-status" role="status"></p>
@@ -48,7 +49,7 @@ test('gõ "admin" (không phải email) thì báo lỗi tiếng Việt rõ ràng
         p.fill({email: 'admin', password: 'admin'});
         p.submit();
         await settle();
-        assert.match(p.status().textContent, /Email không hợp lệ/);
+        assert.match(p.status().textContent, /Nhập email \(ten@gmail.com\) hoặc số điện thoại/);
         assert.equal(p.status().classList.contains('is-error'), true);
         assert.equal(p.status().getAttribute('role'), 'alert');
         assert.equal(p.$('[name=email]').getAttribute('aria-invalid'), 'true');
@@ -128,7 +129,11 @@ test('đăng ký: mật khẩu ngắn hoặc không khớp bị chặn trước 
     const p = authPage(registerHtml);
     try {
         await settle();
-        p.fill({email: 'moi@example.test', password: 'ngan', confirmation: 'ngan'});
+        p.fill({email: 'moi@example.test', phone: '12345', password: 'ngan', confirmation: 'ngan'});
+        p.submit();
+        await settle();
+        assert.match(p.status().textContent, /Số điện thoại không hợp lệ/);
+        p.fill({phone: '+84 912 345 678'});
         p.submit();
         await settle();
         assert.match(p.status().textContent, /ít nhất 8 ký tự/);
@@ -141,7 +146,9 @@ test('đăng ký: mật khẩu ngắn hoặc không khớp bị chặn trước 
         p.fill({confirmation: 'DuDaiMatKhau1'});
         p.submit();
         await until(() => p.navigated.length === 1);
-        assert.deepEqual(p.navigated, ['/login?registered=1']);
+        // Đăng ký xong phải xác thực email hoặc số điện thoại trước khi dùng tài khoản.
+        assert.deepEqual(p.navigated, ['/verify']);
+        assert.equal(p.posts()[0].body.phone, '+84 912 345 678');
     } finally {
         p.close();
     }
@@ -153,6 +160,185 @@ test('vừa đăng ký xong thì trang đăng nhập báo thành công', async (
         await until(() => p.status().textContent);
         assert.match(p.status().textContent, /Tạo tài khoản thành công/);
         assert.equal(p.status().classList.contains('is-success'), true);
+    } finally {
+        p.close();
+    }
+});
+
+test('đăng nhập đúng mật khẩu nhưng chưa xác thực thì chuyển sang trang nhập mã', async () => {
+    const p = authPage(loginHtml, {
+        login: () => json(403, {message: 'Tài khoản chưa xác thực.', verificationRequired: true}),
+    });
+    try {
+        await settle();
+        p.fill({email: '0912345678', password: 'StrongPass123!'});
+        p.submit();
+        await until(() => p.navigated.length === 1);
+        assert.deepEqual(p.navigated, ['/verify']);
+    } finally {
+        p.close();
+    }
+});
+
+test('đặt lại mật khẩu xong thì trang đăng nhập báo thành công', async () => {
+    const p = authPage(loginHtml, {url: 'http://localhost/login?reset=1'});
+    try {
+        await until(() => p.status().textContent);
+        assert.match(p.status().textContent, /Đã đặt lại mật khẩu/);
+    } finally {
+        p.close();
+    }
+});
+
+const verifyHtml = `<div id="verify-steps">${['EMAIL', 'SMS']
+    .map(
+        channel => `<form id="verify-${channel === 'EMAIL' ? 'email' : 'sms'}-form" data-channel="${channel}" novalidate>
+        <span data-target></span><p data-state></p><p data-code-note hidden></p>
+        <label data-code-step hidden><input name="code"></label><p class="form-status"></p>
+        <button type="submit" data-code-step hidden>Xác nhận</button>
+        <button type="button" class="button-primary" data-resend>Gửi mã</button></form>`,
+    )
+    .join('')}</div><p id="verify-missing" hidden></p>`;
+
+test('trang xác thực: chọn nhận mã qua SMS, nhập đúng một kênh là vào trang cá nhân', async () => {
+    const status = {email: 'mo***@example.test', phone: '091****678', emailVerified: false, phoneVerified: false};
+    const sent = [];
+    const p = load({
+        html: verifyHtml,
+        scripts: ['account.js'],
+        route: r => {
+            if (r.path === '/api/v1/auth/verification') return json(200, status);
+            if (r.path === '/api/v1/auth/verification/send') {
+                sent.push(r.body.channel);
+                const target = r.body.channel === 'EMAIL' ? status.email : status.phone;
+                return json(200, {
+                    channel: r.body.channel,
+                    target,
+                    expiresInSeconds: 600,
+                    resendInSeconds: 60,
+                    revealedCode: '123456',
+                });
+            }
+            if (r.path === '/api/v1/auth/verification/confirm') {
+                if (r.body.code !== '123456') return json(400, {message: 'Mã không đúng. Còn 4 lần thử.'});
+                return json(200, {
+                    status: {...status, phoneVerified: true, verified: true},
+                    authenticated: true,
+                    role: 'CUSTOMER',
+                });
+            }
+            return undefined;
+        },
+    });
+    const navigated = [];
+    p.window.storeApi.navigate = target => navigated.push(target);
+    const $ = id => p.document.getElementById(id);
+    const sms = () => $('verify-sms-form');
+    try {
+        await until(() => sms().querySelector('[data-target]').textContent === '091****678');
+        // Chưa chọn kênh thì không gửi mã nào và chưa có ô nhập mã.
+        await settle();
+        assert.deepEqual(sent, []);
+        assert.equal(sms().querySelector('label[data-code-step]').hidden, true);
+        sms().querySelector('[data-resend]').click();
+        await until(() => !sms().querySelector('[data-code-note]').hidden);
+        assert.deepEqual(sent, ['SMS']);
+        assert.match(sms().querySelector('[data-code-note]').textContent, /091\*\*\*\*678 là 123456/);
+        assert.equal(sms().querySelector('label[data-code-step]').hidden, false);
+        assert.match(sms().querySelector('[data-resend]').textContent, /Gửi lại mã \(\d+s\)/);
+        assert.equal(sms().querySelector('[data-resend]').classList.contains('button-primary'), false);
+        // Kênh email không bị đụng tới.
+        assert.equal($('verify-email-form').querySelector('label[data-code-step]').hidden, true);
+        sms().elements.code.value = '000000';
+        sms().requestSubmit();
+        await until(() => sms().querySelector('.form-status').textContent);
+        assert.match(sms().querySelector('.form-status').textContent, /Mã không đúng/);
+        sms().elements.code.value = '123456';
+        sms().requestSubmit();
+        await until(() => navigated.length === 1);
+        assert.deepEqual(navigated, ['/profile']);
+    } finally {
+        p.close();
+    }
+});
+
+test('trang xác thực khi phiên đã hết thì hướng dẫn đăng nhập lại', async () => {
+    const p = load({
+        html: verifyHtml,
+        scripts: ['account.js'],
+        route: r =>
+            r.path === '/api/v1/auth/verification' ? json(401, {message: 'Phiên xác thực đã hết.'}) : undefined,
+    });
+    try {
+        await until(() => !p.document.getElementById('verify-missing').hidden);
+        assert.equal(p.document.getElementById('verify-steps').hidden, true);
+    } finally {
+        p.close();
+    }
+});
+
+const forgotHtml = `<form id="forgot-request-form" novalidate><input name="identifier"><p class="form-status"></p>
+    <button type="submit">Gửi mã</button></form>
+    <form id="forgot-reset-form" novalidate hidden><p data-code-note hidden></p><input name="code">
+    <input name="newPassword" type="password"><input name="confirmPassword" type="password"><p class="form-status"></p>
+    <button type="submit">Đặt lại</button><button type="button" data-resend>Gửi lại mã</button></form>`;
+
+test('quên mật khẩu: gửi mã theo số điện thoại, nhập mã và mật khẩu mới rồi về trang đăng nhập', async () => {
+    const posts = [];
+    const p = load({
+        html: forgotHtml,
+        scripts: ['account.js'],
+        route: r => {
+            if (r.method === 'POST') posts.push({path: r.path, body: r.body});
+            if (r.path === '/api/v1/auth/password-reset/request') {
+                return json(200, {
+                    message: 'Nếu email hoặc số điện thoại đã đăng ký...',
+                    resendInSeconds: 60,
+                    revealedCode: '654321',
+                });
+            }
+            if (r.path === '/api/v1/auth/password-reset/confirm') return json(204, null);
+            return undefined;
+        },
+    });
+    const navigated = [];
+    p.window.storeApi.navigate = target => navigated.push(target);
+    const $ = id => p.document.getElementById(id);
+    try {
+        await settle();
+        $('forgot-request-form').elements.identifier.value = 'abc';
+        $('forgot-request-form').requestSubmit();
+        await settle();
+        assert.match($('forgot-request-form').querySelector('.form-status').textContent, /Nhập email/);
+        $('forgot-request-form').elements.identifier.value = '0912345678';
+        $('forgot-request-form').requestSubmit();
+        await until(() => !$('forgot-reset-form').hidden);
+        assert.match($('forgot-reset-form').querySelector('[data-code-note]').textContent, /0912345678 là 654321/);
+        assert.match(
+            $('forgot-request-form').querySelector('.form-status').textContent,
+            /Nếu email hoặc số điện thoại/,
+        );
+        assert.equal($('forgot-reset-form').querySelector('.form-status').textContent, '');
+        const reset = $('forgot-reset-form');
+        reset.elements.code.value = '654321';
+        reset.elements.newPassword.value = 'NewPass456!';
+        reset.elements.confirmPassword.value = 'Other456!';
+        reset.requestSubmit();
+        await settle();
+        assert.match(reset.querySelector('.form-status').textContent, /chưa khớp/);
+        reset.elements.confirmPassword.value = 'NewPass456!';
+        reset.requestSubmit();
+        await until(() => navigated.length === 1);
+        assert.deepEqual(navigated, ['/login?reset=1']);
+        assert.deepEqual(JSON.parse(JSON.stringify(posts.at(-1))), {
+            path: '/api/v1/auth/password-reset/confirm',
+            body: {
+                identifier: '0912345678',
+                code: '654321',
+                newPassword: 'NewPass456!',
+                confirmPassword: 'NewPass456!',
+            },
+        });
     } finally {
         p.close();
     }

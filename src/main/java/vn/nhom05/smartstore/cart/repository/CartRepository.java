@@ -53,10 +53,6 @@ public class CartRepository {
                 userId);
     }
 
-    public void removeItems(UUID userId, List<String> offerIds) {
-        for (String offerId : offerIds) removeItem(userId, offerId);
-    }
-
     public void touch(UUID userId) {
         db.update("UPDATE app.carts SET updated_at=now() WHERE user_id=?", userId);
     }

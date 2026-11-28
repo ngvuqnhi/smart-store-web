@@ -1,6 +1,7 @@
 package vn.nhom05.smartstore.cart.service;
 
 import java.math.BigDecimal;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -30,27 +31,27 @@ public class CartService {
         // Giá luôn lấy theo chào bán hiện tại (một truy vấn cho cả giỏ), kể cả khi chào bán đã ngừng hiển thị.
         Map<String, Offer> offers =
                 catalog.offers(lines.stream().map(CartRepository.Line::offerId).toList());
-        // Listing đã bị pipeline xóa hẳn (nạp lại với mã mới) thì không còn gì để hiển thị hay mua: bỏ khỏi giỏ, báo số
-        // món
-        // để giao diện thông báo, thay vì để món biến mất không lời giải thích và nằm mãi trong database.
-        List<String> gone = lines.stream()
-                .map(CartRepository.Line::offerId)
-                .filter(id -> !offers.containsKey(id))
-                .toList();
-        if (!gone.isEmpty()) carts.removeItems(userId, gone);
+        // Món hết hàng, chưa có giá, nhà bán tạm ẩn hoặc tin đã rời catalog vẫn giữ trong giỏ (không xóa), xếp cuối và
+        // không
+        // tính vào tổng, như mục "sản phẩm không khả dụng" của sàn thương mại điện tử: nhà bán có hàng lại hoặc tin
+        // xuất
+        // hiện lại sau lần nạp dữ liệu thì món tự mua được lại; khách tự xóa nếu không cần nữa.
         List<CartItem> items = lines.stream()
-                .filter(line -> offers.containsKey(line.offerId()))
                 .map(line -> {
-                    var offer = offers.get(line.offerId());
+                    Offer offer = offers.get(line.offerId());
+                    boolean available = offer != null && offer.available();
                     return new CartItem(
-                            offer.id(),
-                            offer.productId(),
+                            line.offerId(),
+                            offer == null ? null : offer.productId(),
                             line.productName(),
                             offer,
                             line.quantity(),
-                            offer.price() == null ? null : offer.price().multiply(BigDecimal.valueOf(line.quantity())));
+                            available ? offer.price().multiply(BigDecimal.valueOf(line.quantity())) : null,
+                            available);
                 })
+                .sorted(Comparator.comparing(CartItem::available).reversed())
                 .toList();
+        int unavailable = (int) items.stream().filter(i -> !i.available()).count();
         return new Cart(
                 items,
                 items.stream().mapToInt(CartItem::quantity).sum(),
@@ -58,8 +59,8 @@ public class CartService {
                         .map(CartItem::subtotal)
                         .filter(Objects::nonNull)
                         .reduce(BigDecimal.ZERO, BigDecimal::add),
-                items.stream().allMatch(i -> i.subtotal() != null),
-                gone.size());
+                unavailable == 0,
+                unavailable);
     }
 
     @Transactional

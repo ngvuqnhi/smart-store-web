@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** Tên sản phẩm lấy từ dữ liệu Supabase ngày 21/11/2026. */
+/** Tên sản phẩm lấy từ catalog thật (21/11/2026). */
 class SpecMatchTest {
     static boolean ram(String value, String name, String specs) {
         return SpecMatch.of("ram", value)
@@ -39,7 +39,7 @@ class SpecMatchTest {
         var storage = SpecMatch.of("storage", "512GB");
         assertThat(storage.matches(SpecMatch.compact("Ổ SSD Kingspec P3-512 512GB (SATA3/ 2.5Inch)"), Map.of()))
                 .isTrue();
-        assertThat(storage.matches(SpecMatch.compact("Laptop Dell"), Map.of("storage", "1tbssd|512gbnvme")))
+        assertThat(storage.matches(SpecMatch.compact("Laptop Dell"), Map.of("storage", "512gb ssd nvme")))
                 .isTrue();
         assertThat(storage.matches(SpecMatch.compact("Ổ cứng 2512GB"), Map.of()))
                 .isFalse();
@@ -48,5 +48,22 @@ class SpecMatchTest {
         assertThat(SpecMatch.filterOf("laptop_ram")).isEqualTo("ram");
         assertThat(SpecMatch.filterOf("Dung lượng ổ cứng")).isEqualTo("storage");
         assertThat(SpecMatch.filterOf("Màu sắc")).isNull();
+    }
+
+    @Test
+    void storageFilterReadsTheStoragePositionAndCellphonesCodes() {
+        // RAM 16GB trong dãy cấu hình không phải ổ cứng 16GB.
+        var storage16 = SpecMatch.of("storage", "16GB");
+        assertThat(storage16.matches(SpecMatch.compact("Laptop Asus (R5 150/ 16GB/ 512GB SSD/ 14 inch)"), Map.of()))
+                .isFalse();
+        assertThat(SpecMatch.of("storage", "512GB")
+                        .matches(SpecMatch.compact("Laptop Asus (R5 150/ 16GB/ 512GB SSD/ 14 inch)"), Map.of()))
+                .isTrue();
+        // Mã ổ cứng của CellphoneS được đọc như trang chi tiết (Ổ cứng, Dung lượng ổ cứng); 1TB = 1024GB.
+        assertThat(SpecMatch.filterOf("o_cung_laptop")).isEqualTo("storage");
+        assertThat(SpecMatch.filterOf("hdd_sdd")).isEqualTo("storage");
+        assertThat(SpecMatch.filterOf("memory_internal")).isEqualTo("ram");
+        assertThat(SpecMatch.of("storage", "1TB").matches(SpecMatch.compact("Laptop"), Map.of("storage", "1tb ssd")))
+                .isTrue();
     }
 }

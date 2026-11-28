@@ -48,8 +48,13 @@ final class ModelCodes {
         return codes;
     }
 
-    /** Các model (từ 2 sản phẩm trở lên) ghép được bằng mã máy riêng; sản phẩm không ghép được thì bỏ ra ngoài. */
-    static List<List<Long>> sameModel(List<Item> items) {
+    /**
+     * Các model (từ 2 sản phẩm trở lên) ghép được bằng mã máy riêng; sản phẩm không ghép được thì bỏ ra ngoài. Sản phẩm
+     * không còn nhà bán nào hiển thị (nhà bán bị tắt) không có bằng chứng để ghép nên không tham gia.
+     */
+    static List<List<Long>> sameModel(List<Item> all) {
+        List<Item> items =
+                all.stream().filter(item -> item.retailers().length > 0).toList();
         Map<Long, Set<String>> codes = new LinkedHashMap<>();
         for (Item item : items) codes.put(item.key(), of(item.name()));
         // Mã xuất hiện ở hai sản phẩm của cùng một nhà bán không phân biệt được model (ví dụ "AN16S").

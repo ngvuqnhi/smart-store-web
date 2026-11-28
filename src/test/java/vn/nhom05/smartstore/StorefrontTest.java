@@ -27,6 +27,7 @@ import vn.nhom05.smartstore.product.dto.Category;
 import vn.nhom05.smartstore.product.dto.Offer;
 import vn.nhom05.smartstore.product.dto.ProductCard;
 import vn.nhom05.smartstore.product.dto.Spec;
+import vn.nhom05.smartstore.product.repository.CatalogRepository;
 import vn.nhom05.smartstore.product.service.CatalogIndex;
 import vn.nhom05.smartstore.product.service.CatalogService;
 
@@ -46,6 +47,9 @@ class StorefrontTest {
 
     @Autowired
     JdbcTemplate db;
+
+    @Autowired
+    CatalogRepository catalogRepository;
 
     @Autowired
     SampleChatProvider chat;
@@ -377,6 +381,94 @@ class StorefrontTest {
     }
 
     @Test
+    void priceSortUsesThePriceShownOnTheCard() {
+        // VY249HGR: tin rẻ nhất 1.590.000 đã hết hàng, thẻ hiện 1.690.000. Chuột M331 còn hàng 1.650.000 phải đứng
+        // trước khi
+        // sắp giá tăng dần (trước đây sắp theo giá thấp nhất kể cả tin hết hàng).
+        db.update("UPDATE public.product_listing_snapshots SET price=1650000 WHERE listing_observation_key IN (30015,"
+                + " 30016)");
+        try {
+            index.refresh();
+            List<String> names = catalog.page("", "", "price-asc", false, 0, 100).items().stream()
+                    .map(ProductCard::name)
+                    .toList();
+            int mouse = indexOf(names, "M331");
+            int monitor = indexOf(names, "VY249HGR");
+            assertThat(mouse).isNotNegative().isLessThan(monitor);
+            // Sắp hết hàng vẫn là còn hàng: lọc "Chỉ còn hàng" và giá tốt nhất đều tính tin LOW_STOCK.
+            db.update("UPDATE public.product_listing_snapshots SET stock_status='LOW_STOCK', stock_quantity=NULL"
+                    + " WHERE listing_observation_key IN (30015, 30016)");
+            index.refresh();
+            assertThat(catalog.page("M331", "", "featured", true, 0, 10).items())
+                    .singleElement()
+                    .satisfies(card -> assertThat(card.bestOffer().available()).isTrue());
+        } finally {
+            db.update("UPDATE public.product_listing_snapshots SET price=CASE listing_observation_key WHEN 30015 THEN"
+                    + " 289000 ELSE 299000 END, stock_status='REPORTED', stock_quantity=9 WHERE"
+                    + " listing_observation_key IN (30015, 30016)");
+            index.refresh();
+        }
+    }
+
+    private static int indexOf(List<String> names, String part) {
+        for (int i = 0; i < names.size(); i++) if (names.get(i).contains(part)) return i;
+        return -1;
+    }
+
+    @Test
+    void sameModelWithDifferentRamIsNotComparedAcrossRetailers() {
+        // Cùng product_group_key, mỗi nhà bán một tin, nhưng CellphoneS bán bản 32GB còn Phúc Anh bản 16GB: không so
+        // giá
+        // với nhau, giá bản 16GB không được hiện trên thẻ bản 32GB.
+        db.update("UPDATE public.product_specifications SET raw_value='32GB' WHERE product_spec_key=90006");
+        try {
+            index.refresh();
+            assertThat(catalog.product("201").offers())
+                    .extracting(Offer::supplierName)
+                    .containsExactly("CellphoneS");
+            assertThat(catalog.product("202").offers())
+                    .extracting(Offer::supplierName)
+                    .containsExactly("Phúc Anh");
+            assertThat(catalog.page("FA607NUQ", "", "featured", false, 0, 10).items())
+                    .hasSize(2)
+                    .allSatisfy(card -> assertThat(card.retailerCount()).isEqualTo(1));
+            assertThat(catalog.comparison("", 0, 100).items())
+                    .noneMatch(row -> row.product().name().contains("FA607NUQ"));
+        } finally {
+            db.update("UPDATE public.product_specifications SET raw_value='16GB' WHERE product_spec_key=90006");
+            index.refresh();
+        }
+        // Cùng cấu hình (16GB) thì vẫn là một model ở hai nhà bán.
+        assertThat(catalog.product("201").offers()).hasSize(2);
+    }
+
+    @Test
+    void catalogStillLoadsWhenAProductInASplitGroupLosesItsRetailer() {
+        // Nhóm phải tách (CellphoneS xuất hiện hai lần) có một sản phẩm mang mã máy riêng mà nhà bán duy nhất (Phúc
+        // Anh)
+        // bị tắt. Trước đây lần nạp ném NullPointerException và mọi trang cần chỉ mục trả 500.
+        String dell = productId("Dell Latitude 7420 16GB");
+        db.update("UPDATE public.products SET product_group_key=600 WHERE product_key=?", Long.valueOf(dell));
+        db.update("UPDATE public.products SET product_name='Laptop Asus TUF Gaming A16 ZQ9988X (R7 170/ 16GB)'"
+                + " WHERE product_key=202");
+        db.update("UPDATE public.retailers SET is_active=false WHERE retailer_key=3");
+        try {
+            // refresh() giữ bản cũ khi lỗi nên phải nạp bằng một chỉ mục mới để thấy lỗi nếu có.
+            assertThat(new CatalogIndex(catalogRepository).get().byKey()).containsKey(202L);
+            index.refresh();
+            assertThat(catalog.product("201").offers())
+                    .extracting(Offer::supplierName)
+                    .containsExactly("CellphoneS");
+        } finally {
+            db.update("UPDATE public.retailers SET is_active=true WHERE retailer_key=3");
+            db.update("UPDATE public.products SET product_name='Laptop Asus TUF Gaming A16 FA607NUQ-RL007W"
+                    + " (R7 170/ 16GB/ 512GB SSD/ RTX 4050)' WHERE product_key=202");
+            db.update("UPDATE public.products SET product_group_key=NULL WHERE product_key=?", Long.valueOf(dell));
+            index.refresh();
+        }
+    }
+
+    @Test
     void listingsWithoutACurrentGoldObservationStillShowTheirLatestPrice() {
         // Như FPT Shop và Phong Vũ ngày 21/11: bản Gold đánh cả nguồn is_active=false và không có quan sát hiện hành,
         // nhưng sản phẩm vẫn bán trên sàn. Web vẫn hiện, giá/tình trạng lấy từ lần ghi nhận mới nhất kèm thời điểm.
@@ -500,8 +592,9 @@ class StorefrontTest {
 
     @Test
     void privatePagesRequireLogin() throws Exception {
-        for (String path : new String[] {"/profile", "/cart", "/admin"})
-            mvc.perform(get(path)).andExpect(status().is3xxRedirection());
+        for (String path : new String[] {
+            "/profile", "/profile/email", "/profile/phone", "/profile/password", "/profile/verify", "/cart", "/admin"
+        }) mvc.perform(get(path)).andExpect(status().is3xxRedirection());
     }
 
     @Test

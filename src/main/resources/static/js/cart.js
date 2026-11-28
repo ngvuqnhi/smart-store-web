@@ -6,13 +6,62 @@
         if (api.isAdmin()) return; // admin chỉ xem: không có giỏ hàng
         let cart = {items: []};
         const itemHost = document.getElementById('cart-items');
-        function render() {
-            if (cart.removedItems > 0) {
-                window.storeToast?.(
-                    cart.removedItems +
-                        ' món trong giỏ không còn trên catalog (nhà bán vừa cập nhật) nên đã được bỏ khỏi giỏ.',
-                );
+        // Lý do một món không mua được, hiện ở mục "Sản phẩm không khả dụng".
+        function unavailableReason(item) {
+            if (!item.offer) return 'Tin đăng không còn trên catalog (nhà bán vừa cập nhật)';
+            if (!item.offer.active) return 'Nhà bán đang tạm ẩn';
+            if (item.offer.price == null) return 'Chưa có giá';
+            if (item.offer.availability === 'OUT_OF_STOCK') return 'Hết hàng';
+            if (item.offer.availability === 'PRE_ORDER') return 'Hàng đặt trước';
+            return 'Chưa rõ tình trạng hàng';
+        }
+        function itemRow(item) {
+            const row = api.element(
+                'article',
+                undefined,
+                'panel cart-item' + (item.available ? '' : ' is-unavailable'),
+            );
+            const details = api.element('div');
+            if (item.productId) {
+                const link = api.element('a', item.productName || 'Sản phẩm');
+                link.href = '/products/' + encodeURIComponent(item.productId);
+                details.append(link);
+            } else {
+                details.append(api.element('strong', item.productName || 'Mã tin đăng ' + item.offerId));
             }
+            if (item.offer) {
+                details.append(api.element('p', item.offer.supplierName + ' · ' + api.money(item.offer.price)));
+            }
+            let status = unavailableReason(item);
+            if (item.available) status = item.offer.availability === 'LOW_STOCK' ? 'Sắp hết hàng' : 'Còn hàng';
+            details.append(api.element('p', status, item.available ? undefined : 'cart-item-status'));
+            const controls = api.element('div', undefined, 'cart-item-controls');
+            const input = api.element('input');
+            input.type = 'number';
+            input.min = '1';
+            input.max = '99';
+            input.value = item.quantity;
+            input.setAttribute('aria-label', 'Số lượng ' + (item.productName || item.offerId));
+            input.disabled = !item.available;
+            const remove = api.element('button', 'Xóa', 'button');
+            remove.type = 'button';
+            input.addEventListener('change', () => {
+                const wanted = Number(input.value);
+                // Server làm tròn 1.5 thành 1 mà không báo; chặn ngay ở đây để người dùng biết.
+                if (!Number.isInteger(wanted) || wanted < 1 || wanted > 99) {
+                    window.storeToast?.('Số lượng phải là số nguyên từ 1 đến 99.');
+                    input.value = item.quantity;
+                    return;
+                }
+                mutate('/items/' + encodeURIComponent(item.offerId), 'PUT', {quantity: wanted});
+            });
+            remove.addEventListener('click', () => mutate('/items/' + encodeURIComponent(item.offerId), 'DELETE'));
+            controls.append(input, remove);
+            if (item.available) controls.append(api.element('strong', api.money(item.subtotal)));
+            row.append(details, controls);
+            return row;
+        }
+        function render() {
             const quantity = cart.quantity || 0;
             document.querySelectorAll('[data-cart-count]').forEach(node => {
                 node.textContent = quantity;
@@ -20,44 +69,14 @@
             });
             if (!itemHost) return;
             itemHost.replaceChildren();
-            for (const item of cart.items) {
-                const row = api.element('article', undefined, 'panel cart-item');
-                const link = api.element('a', item.productName || 'Sản phẩm');
-                link.href = '/products/' + encodeURIComponent(item.productId);
-                const available =
-                    item.offer.active &&
-                    ['IN_STOCK', 'LOW_STOCK'].includes(item.offer.availability) &&
-                    item.offer.price != null;
-                const details = api.element('div');
-                details.append(
-                    link,
-                    api.element('p', item.offer.supplierName + ' · ' + api.money(item.offer.price)),
-                    api.element('p', available ? 'Còn hàng' : 'Không khả dụng hoặc chưa rõ tình trạng'),
+            // Món không mua được (hết hàng, chưa có giá, tin đã rời catalog) nằm riêng ở cuối, làm mờ, không tính vào tổng.
+            const unavailable = cart.items.filter(item => !item.available);
+            for (const item of cart.items.filter(i => i.available)) itemHost.append(itemRow(item));
+            if (unavailable.length) {
+                itemHost.append(
+                    api.element('h2', 'Sản phẩm không khả dụng (' + unavailable.length + ')', 'cart-unavailable-title'),
                 );
-                const controls = api.element('div', undefined, 'cart-item-controls');
-                const input = api.element('input');
-                input.type = 'number';
-                input.min = '1';
-                input.max = '99';
-                input.value = item.quantity;
-                input.setAttribute('aria-label', 'Số lượng ' + item.productName);
-                input.disabled = !available;
-                const remove = api.element('button', 'Xóa', 'button');
-                remove.type = 'button';
-                input.addEventListener('change', () => {
-                    const wanted = Number(input.value);
-                    // Server làm tròn 1.5 thành 1 mà không báo; chặn ngay ở đây để người dùng biết.
-                    if (!Number.isInteger(wanted) || wanted < 1 || wanted > 99) {
-                        window.storeToast?.('Số lượng phải là số nguyên từ 1 đến 99.');
-                        input.value = item.quantity;
-                        return;
-                    }
-                    mutate('/items/' + item.offerId, 'PUT', {quantity: wanted});
-                });
-                remove.addEventListener('click', () => mutate('/items/' + item.offerId, 'DELETE'));
-                controls.append(input, remove, api.element('strong', api.money(item.subtotal)));
-                row.append(details, controls);
-                itemHost.append(row);
+                for (const item of unavailable) itemHost.append(itemRow(item));
             }
             document.getElementById('cart-empty').hidden = cart.items.length > 0;
             document.getElementById('cart-content').hidden = cart.items.length === 0;
@@ -65,8 +84,16 @@
             document.getElementById('cart-total').textContent = api.money(cart.total);
             document.getElementById('cart-incomplete').hidden = cart.completeTotal;
         }
+        // Các thay đổi giỏ gửi lần lượt: lần sau chỉ gửi khi lần trước đã có phản hồi, nên phản hồi cuối cùng luôn là của
+        // thay đổi mới nhất (sửa 2 → 3 → 4 nhanh không bị hiện lại số cũ khi mạng trả lời lệch thứ tự).
+        let queue = Promise.resolve();
+        function mutate(path, method, body) {
+            const run = queue.then(() => send(path, method, body));
+            queue = run;
+            return run;
+        }
         // Trả về true nếu server đã lưu thay đổi.
-        async function mutate(path, method, body) {
+        async function send(path, method, body) {
             try {
                 cart = await api.request('/api/v1/cart' + path, {method, body});
                 render();

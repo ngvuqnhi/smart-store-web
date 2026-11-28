@@ -43,7 +43,9 @@ public class CatalogIndex {
      * khoảng trắng thừa; filterSpecs: bộ lọc đề xuất (ram, storage) → giá trị thông số cùng dạng, nối bằng " | ".
      * groupKey: product_group_key, các sản phẩm cùng model ở các nhà bán (pipeline tạo một sản phẩm cho mỗi trang nhà
      * bán). minPrice, maxPrice, retailerCount, inStock, observedAt tính trên cả nhóm để thẻ, sắp xếp và lọc khớp bảng so
-     * sánh giá; retailerKeys chỉ gồm nhà bán của chính sản phẩm (trang nhà bán).
+     * sánh giá; retailerKeys chỉ gồm nhà bán của chính sản phẩm (trang nhà bán). config: RAM, ổ cứng, CPU đọc được, để chỉ
+     * so giá các tin cùng cấu hình và lọc đề xuất. buyablePrice: giá thấp nhất trong các chào bán mua được (còn hàng hoặc
+     * sắp hết), null nếu không có; cùng phạm vi nhóm như minPrice.
      */
     public record Entry(
             long key,
@@ -60,9 +62,16 @@ public class CatalogIndex {
             long[] retailerKeys,
             String compactName,
             Map<String, String> filterSpecs,
-            Long groupKey) {
+            Long groupKey,
+            ProductConfig config,
+            BigDecimal buyablePrice) {
         public String id() {
             return Long.toString(key);
+        }
+
+        /** Giá trên thẻ: chào bán mua được rẻ nhất, không có thì giá thấp nhất (giống Offer.BEST). Dùng để sắp xếp. */
+        public BigDecimal shownPrice() {
+            return buyablePrice != null ? buyablePrice : minPrice;
         }
 
         /** Có nhà bán này trong các listing đang bán (retailerKeys đã sắp xếp). */
@@ -167,27 +176,35 @@ public class CatalogIndex {
         Map<Long, List<Entry>> groups = new HashMap<>();
         byGroup.forEach((group, members) -> {
             if (members.size() < 2) return;
-            if (oneModelPerRetailer(members)) {
-                groups.put(group, members);
-                return;
-            }
-            // Tách theo mã máy trên một đại diện cho mỗi nhóm tin trùng tên, rồi trả lại đủ các tin trùng.
-            Map<String, List<Entry>> duplicates = members.stream()
-                    .collect(Collectors.groupingBy(
-                            CatalogIndex::listingIdentity, LinkedHashMap::new, Collectors.toList()));
-            Map<Long, List<Entry>> byRepresentative = new HashMap<>();
-            duplicates
-                    .values()
-                    .forEach(same -> byRepresentative.put(same.getFirst().key(), same));
-            List<List<Long>> models = ModelCodes.sameModel(duplicates.values().stream()
-                    .map(List::getFirst)
-                    .map(m -> new ModelCodes.Item(m.key(), m.name(), m.retailerKeys()))
-                    .toList());
-            for (int i = 0; i < models.size(); i++) {
-                List<Entry> model = models.get(i).stream()
-                        .flatMap(key -> byRepresentative.get(key).stream())
-                        .toList();
-                if (model.size() > 1 && oneModelPerRetailer(model)) groups.put(-(group * 1000 + i + 1), model);
+            // Cùng product_group_key nhưng khác cấu hình (RAM 8GB và 16GB của cùng dòng máy): mỗi cấu hình một nhóm,
+            // tin
+            // không rõ cấu hình thì hiển thị riêng, để chỉ so giá và mượn thông số giữa các tin cùng cấu hình.
+            List<List<Entry>> parts = ProductConfig.partition(members, Entry::config);
+            int[] next = {0};
+            for (List<Entry> part : parts) {
+                if (part.size() < 2) continue;
+                if (oneModelPerRetailer(part)) {
+                    groups.put(parts.size() == 1 ? group : -(group * 1000 + ++next[0]), part);
+                    continue;
+                }
+                // Tách theo mã máy trên một đại diện cho mỗi nhóm tin trùng tên, rồi trả lại đủ các tin trùng.
+                Map<String, List<Entry>> duplicates = part.stream()
+                        .collect(Collectors.groupingBy(
+                                CatalogIndex::listingIdentity, LinkedHashMap::new, Collectors.toList()));
+                Map<Long, List<Entry>> byRepresentative = new HashMap<>();
+                duplicates
+                        .values()
+                        .forEach(same -> byRepresentative.put(same.getFirst().key(), same));
+                List<List<Long>> models = ModelCodes.sameModel(duplicates.values().stream()
+                        .map(List::getFirst)
+                        .map(m -> new ModelCodes.Item(m.key(), m.name(), m.retailerKeys()))
+                        .toList());
+                for (List<Long> keys : models) {
+                    List<Entry> model = keys.stream()
+                            .flatMap(key -> byRepresentative.get(key).stream())
+                            .toList();
+                    if (model.size() > 1 && oneModelPerRetailer(model)) groups.put(-(group * 1000 + ++next[0]), model);
+                }
             }
         });
         Map<Long, Long> groupOf = new HashMap<>();
@@ -342,7 +359,9 @@ public class CatalogIndex {
                 row.retailerKeys(),
                 SpecMatch.compact(row.name()),
                 Map.copyOf(specs),
-                row.groupKey());
+                row.groupKey(),
+                ProductConfig.of(SpecMatch.compact(row.name()), specs),
+                row.buyablePrice());
     }
 
     /** Số model (sản phẩm cùng product_group_key tính là một) thuộc các danh mục này, khớp số thẻ trên trang danh sách. */
@@ -392,7 +411,9 @@ public class CatalogIndex {
                 e.retailerKeys(),
                 e.compactName(),
                 e.filterSpecs(),
-                null);
+                null,
+                e.config(),
+                e.buyablePrice());
     }
 
     /** Giá thấp/cao nhất, số nhà bán, còn hàng và lần ghi nhận mới nhất của cả nhóm cùng model. */
@@ -427,6 +448,12 @@ public class CatalogIndex {
                 e.retailerKeys(),
                 e.compactName(),
                 e.filterSpecs(),
-                group);
+                group,
+                e.config(),
+                members.stream()
+                        .map(Entry::buyablePrice)
+                        .filter(Objects::nonNull)
+                        .min(Comparator.naturalOrder())
+                        .orElse(null));
     }
 }

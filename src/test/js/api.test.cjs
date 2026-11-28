@@ -29,6 +29,14 @@ test('formats high precision money without converting integer part to Number', a
     assert.equal(api.money('25990000.00'), '25.990.000 ₫');
     assert.equal(api.money(null), 'Chưa có giá');
 });
+test('money accepts any number of decimals from the data source', async () => {
+    const {api} = setup();
+    await api.ready;
+    assert.equal(api.money('1690000.0000'), '1.690.000 ₫');
+    assert.equal(api.money('1690000'), '1.690.000 ₫');
+    assert.equal(api.money('1690000.5000'), '1.690.000,5 ₫');
+    assert.equal(api.money('abc'), 'Giá không hợp lệ');
+});
 test('write requests carry same-origin credentials and CSRF; login keeps form encoding', async () => {
     const {api, calls} = setup();
     await api.ready;

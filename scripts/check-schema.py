@@ -1,10 +1,12 @@
 """Đối chiếu sơ đồ schema draw.io với SQL (chỉ dùng thư viện chuẩn).
 
-- Bảng app.* (web ghi): đủ cột, kiểu, NN/NULL và FK đúng như db/migration/V1__init_schema.sql.
+- Bảng app.* (web ghi): đủ cột, kiểu, NN/NULL và FK đúng như các migration chung db/migration (V1 tạo 9 bảng; V6 thêm
+  cột xác thực vào users và bảng verification_codes).
 - Bảng public.* (catalog do pipeline ghi, sơ đồ chỉ vẽ các cột web dùng): mỗi cột có trong bản sao public của dev/test
   (db/dev/V5__public_catalog_mirror.sql) với cùng kiểu gốc và cùng NN/NULL.
-- Bảng xuất hiện ở nhiều sheet phải giống sheet tổng quan; sheet tổng quan có đúng 15 khóa ngoại: 8 FK của app trong V1
-  và 7 FK của catalog trên database dùng chung (liệt kê dưới đây). Nét đứt là mã logic app → catalog, không tính là FK.
+- Bảng xuất hiện ở nhiều sheet phải giống sheet tổng quan; sheet tổng quan có đúng 16 khóa ngoại: 9 FK của app (8 trong
+  V1, verification_codes.user_id trong V6) và 7 FK của catalog trên database dùng chung (liệt kê dưới đây), cộng đủ 6 mã
+  logic app → catalog vẽ nét đứt (không tính là FK).
 """
 from pathlib import Path
 import html
@@ -13,7 +15,10 @@ import xml.etree.ElementTree as E
 
 base = Path(__file__).resolve().parents[1]
 root = E.parse(base / 'docs/diagrams/schema-decimal.drawio').getroot()
-v1 = (base / 'src/main/resources/db/migration/V1__init_schema.sql').read_text()
+# Mọi migration chung theo thứ tự phiên bản (V1, V6, ...): CREATE TABLE và ALTER TABLE ... ADD COLUMN.
+migrations = sorted((base / 'src/main/resources/db/migration').glob('V*__*.sql'),
+                    key=lambda f: [int(x) for x in re.match(r'V([\d_]+)__', f.name).group(1).split('_')])
+v1 = '\n'.join(f.read_text() for f in migrations)
 mirror = (base / 'src/main/resources/db/dev/V5__public_catalog_mirror.sql').read_text()
 TYPES = r'(varchar\(\d+\)|numeric(?:\(\d+,\d+\))?|character\(\d+\)|uuid|text|jsonb|smallint|integer|bigint|boolean|timestamptz)'
 # FK của catalog trên database dùng chung (pipeline quản lý; bản sao dev không khai báo FK).
@@ -25,6 +30,15 @@ PUBLIC_FKS = {
     ('public.products.product_key', 'public.product_listings.product_key'),
     ('public.retailers.retailer_key', 'public.product_listings.retailer_key'),
     ('public.product_listings.listing_key', 'public.product_listing_snapshots.listing_key'),
+}
+# Mã logic trong app tới catalog (nét đứt, không phải FK vì pipeline cấp lại khóa khi nạp lại).
+LOGICAL = {
+    ('public.product_listings.listing_key', 'app.cart_items.listing_key'),
+    ('public.products.product_key', 'app.events.product_key'),
+    ('public.product_listings.listing_key', 'app.events.listing_key'),
+    ('public.categories.category_key', 'app.recommendation_requests.category_key'),
+    ('public.product_listings.listing_key', 'app.recommendation_results.listing_key'),
+    ('public.products.product_key', 'app.chat_message_products.product_key'),
 }
 
 
@@ -48,6 +62,10 @@ def columns(sql, schema):
                 tail = m[3]
                 fields[m[1]] = (m[2].lower(), 'NOT NULL' in tail or 'PRIMARY KEY' in tail or m[1] in pk, 'REFERENCES' in tail)
         tables[name] = fields
+    # Cột thêm sau bằng ALTER TABLE ... ADD COLUMN (luôn cho phép NULL trong các migration hiện có).
+    for name, col, typ, tail in re.findall(
+            r'ALTER TABLE (' + schema + r'\.\w+) ADD COLUMN (\w+) ' + TYPES + r'([^;]*);', sql, re.I):
+        tables[name][col] = (typ.lower(), 'NOT NULL' in tail, 'REFERENCES' in tail)
     return tables
 
 
@@ -59,12 +77,12 @@ app = columns(v1, 'app')
 public = columns(mirror, 'public')
 # Web không đọc bảng nhóm model, chỉ dùng khóa product_group_key, nên bản sao dev không dựng bảng này (kiểu theo catalog thật).
 public.setdefault('public.product_groups', {'product_group_key': ('bigint', True, False)})
-assert len(app) == 9, f'V1 phải có 9 bảng app, thấy {len(app)}'
+assert len(app) == 10, f'Migration chung phải tạo 10 bảng app, thấy {len(app)}'
 app_fks = set()
 for name, body in re.findall(r'CREATE TABLE (app\.\w+) \(\n(.*?)\n\);', v1, re.S):
     for col, parent, key in re.findall(r'^\s+(\w+).*?REFERENCES ([\w.]+) \((\w+)\)', body, re.M):
         app_fks.add((f'{parent}.{key}', f'{name}.{col}'))
-assert len(app_fks) == 8, app_fks
+assert len(app_fks) == 9, app_fks
 
 pages = []
 overview_rows = {}
@@ -105,6 +123,9 @@ assert set(app) <= set(overview), set(app) - set(overview)
 edges = [c for c in overview.values() if c.get('edge') == '1']
 fks = {(sid(c.get('source')), sid(c.get('target'))) for c in edges if 'dashed=1' not in c.get('style', '')}
 assert fks == app_fks | PUBLIC_FKS, fks ^ (app_fks | PUBLIC_FKS)
+# Mã logic app → catalog (nét đứt): tổng quan phải có đủ, để thấy giỏ, sự kiện, đề xuất, thẻ chat trỏ tới bảng nào.
+logical = {(sid(c.get('source')), sid(c.get('target'))) for c in edges if 'dashed=1' in c.get('style', '')}
+assert logical == LOGICAL, ('mã logic trên tổng quan', logical ^ LOGICAL)
 fk_rows = {k for k, v in overview_rows.items() if k.startswith('public.') and 'FK' in v.split(k.split('.')[-1] + ' :')[0]}
 assert fk_rows == {child for _, child in PUBLIC_FKS}, fk_rows ^ {child for _, child in PUBLIC_FKS}
 for cells in pages:
@@ -114,5 +135,5 @@ for cells in pages:
             assert source.startswith('public.') and target.startswith('app.'), (source, target)
             assert source.split('.')[-1] == target.split('.')[-1], (source, target, 'mã logic phải cùng tên cột')
 public_drawn = {n for n in overview if re.fullmatch(r'public\.\w+', n)}
-print(f'PASS: {len(app)} bảng app khớp V1, {len(public_drawn)} bảng catalog khớp bản sao public, '
-      f'{len(fks)} khóa ngoại trên sheet tổng quan, {len(pages)} sheet nhất quán.')
+print(f'PASS: {len(app)} bảng app khớp migration (V1, V6), {len(public_drawn)} bảng catalog khớp bản sao public, '
+      f'{len(fks)} khóa ngoại và {len(logical)} mã logic trên sheet tổng quan, {len(pages)} sheet nhất quán.')

@@ -1,23 +1,48 @@
 # Hợp đồng API hiện hành
 
-Đối chiếu controller, service, Spring Security và JavaScript ngày **05/11/2026**.
+Đối chiếu controller, service, Spring Security và JavaScript ngày **25/11/2026**.
 
-Backend đã triển khai với PostgreSQL và dữ liệu mẫu. Các route dưới đây là hợp đồng hiện chạy; phần tích hợp Gold/AI vẫn chờ. Base path `/api/v1`. JSON UTF-8; mọi cột tiền trả **chuỗi decimal**, ví dụ `"25990000.00"`, ánh xạ `BigDecimal` ↔ `NUMERIC(19,2)`. Serializer áp dụng cho mọi `BigDecimal`, kể cả score nếu sau này có giá trị; không bảo đảm luôn đủ hai số lẻ (tổng giỏ rỗng có thể là `"0"`). UUID là chuỗi. Không có stock số lượng, rating giả hoặc score trong catalog.
+Backend đã triển khai với PostgreSQL và dữ liệu mẫu. Các route dưới đây là hợp đồng hiện chạy; phần tích hợp Gold/AI vẫn chờ. Base path `/api/v1`. JSON UTF-8; mọi cột tiền trả **chuỗi decimal luôn đúng 2 số lẻ**, ví dụ `"25990000.00"` (kể cả tổng giỏ rỗng `"0.00"`), ánh xạ `BigDecimal` ↔ `NUMERIC`. Serializer áp dụng cho mọi `BigDecimal` (kể cả score nếu sau này có giá trị), làm tròn về 2 số lẻ và không dùng dạng mũ dù nguồn ghi bao nhiêu số lẻ. Trình duyệt cũng nhận được giá nhiều số lẻ (`"1690000.0000"`). UUID là chuỗi. Không có stock số lượng, rating giả hoặc score trong catalog.
 
 ## Xác thực và lỗi
 
 1. `GET /auth/csrf` → `{ "headerName": "X-CSRF-TOKEN", "token": "..." }`, giữ cookie JSESSIONID.
 2. Mọi POST/PUT/PATCH/DELETE gửi token qua header đó, kể cả đăng ký/đăng nhập. Token cần lấy lại sau login/logout; giao diện tải lại trang.
-3. `POST /auth/login` dùng **application/x-www-form-urlencoded**, trường `email`, `password`; thành công 200 `{ "authenticated": true, "role": "CUSTOMER" }` (role là `ADMIN` hoặc `CUSTOMER`; giao diện chuyển admin tới `/admin`, khách hàng tới `/profile`), sai/khóa 401. Không nhận JSON ở route này.
+3. `POST /auth/login` dùng **application/x-www-form-urlencoded**, trường `email` (nhận **email hoặc số điện thoại**) và `password`; thành công 200 `{ "authenticated": true, "role": "CUSTOMER" }` (role là `ADMIN` hoặc `CUSTOMER`; giao diện chuyển admin tới `/admin`, khách hàng tới `/profile`). Sai thông tin hoặc tài khoản khóa: 401. Mật khẩu đúng nhưng tài khoản chưa xác thực: 403 `{ "message": "...", "verificationRequired": true }`, phiên được đánh dấu chờ xác thực và giao diện chuyển tới `/verify`. Không nhận JSON ở route này.
 4. `POST /auth/logout` → 204, hủy phiên.
 
-`POST /auth/register` nhận JSON `{ "email": "a@example.test", "password": "StrongPass123!", "fullName": "A" }` → 201 với Account (id/email/fullName/role/status/trackingOptOut), role mặc định CUSTOMER; không tự đăng nhập. Email unique không phân biệt hoa thường; password tối thiểu 8 ký tự, tối đa 72 byte UTF-8. Body có trường lạ như role/userId bị từ chối.
+### Đăng ký và xác thực tài khoản
 
-- `GET /me`: id, email, fullName, role, status, trackingOptOut; không có password_hash.
-- `PATCH /me`: `{ "fullName": "A", "trackingOptOut": true }` → Account như GET. `trackingOptOut` bắt buộc; `fullName` tối đa 160 ký tự, bỏ hoặc NULL sẽ xóa tên hiện tại. Chưa có đổi email/mật khẩu.
+`POST /auth/register` nhận JSON `{ "email": "a@example.test", "phone": "0912345678", "password": "StrongPass123!", "fullName": "A" }` → 201 với Account, role mặc định CUSTOMER. Tài khoản **chưa được đăng nhập** cho tới khi xác thực **email hoặc số điện thoại** (người dùng chọn một trong hai); phiên được đánh dấu chờ xác thực. Email và số điện thoại đều bắt buộc, unique (email không phân biệt hoa thường): trùng thì 409. Số điện thoại là số di động Việt Nam, chấp nhận dấu cách/chấm/gạch và đầu `+84`/`84`, lưu dạng `0xxxxxxxxx` (10 chữ số, đầu 03/05/07/08/09); sai dạng: 400. Mật khẩu tối thiểu 8 ký tự, tối đa 72 byte UTF-8. Body có trường lạ như role/userId bị từ chối.
+
+Các route sau dùng tài khoản đang chờ trong phiên (sau đăng ký, hoặc sau lần đăng nhập bị 403 `verificationRequired`); phiên không có tài khoản chờ: 401 "Phiên xác thực đã hết…".
+
+- `GET /auth/verification` → `{ email, phone, emailVerified, phoneVerified, verified }`, email/số điện thoại đã che bớt (`cu***@example.test`, `091****678`).
+- `POST /auth/verification/send` `{ "channel": "EMAIL" | "SMS" }` → CodeSent `{ channel, target, expiresInSeconds: 600, resendInSeconds: 60, revealedCode? }`. Chỉ gửi khi người dùng bấm chọn kênh (trang không tự gửi). Kênh đã xác thực: 409.
+- `POST /auth/verification/confirm` `{ "channel": "EMAIL" | "SMS", "code": "123456" }` → `{ status, authenticated, role? }`. Đúng mã của **một** kênh là tài khoản đã xác thực; nếu ACTIVE, web **tự đăng nhập** (đổi mã phiên) và trả `authenticated: true` cùng role. Kênh còn lại xác thực sau ở trang cá nhân.
+
+Quy tắc mã (dùng chung cho xác thực, quên mật khẩu, đổi email/số điện thoại): 6 chữ số, hết hạn sau 10 phút, nhập sai tối đa 5 lần (sau đó phải gửi mã mới). Gửi lại phải chờ 60 giây và mỗi mục đích tối đa 5 mã/giờ: vượt thì 429. Mã gửi sau làm mã trước hết hiệu lực. Database chỉ lưu bản băm BCrypt (`app.verification_codes`). Mã sai: 400 "Mã không đúng. Còn N lần thử."; hết hạn hoặc chưa gửi: 400.
+
+**Email và SMS chưa gửi thật.** `CodeSender` hiện chỉ ghi log (`SimulatedCodeSender`); khi có dịch vụ gửi thật thì thay bằng một bean khác, không đổi API. Khi `app.verification.reveal-code=true` (biến môi trường `VERIFICATION_REVEAL_CODE`; mặc định `true` ở dev/local/test, `false` ở prod), response gửi mã có thêm `revealedCode` để giao diện hiện mã cho người thử. Khi có dịch vụ gửi thật phải tắt.
+
+### Quên mật khẩu
+
+- `POST /auth/password-reset/request` `{ "identifier": "email hoặc số điện thoại" }` → 200 luôn cùng một câu, có hay không có tài khoản, để không lộ email/số điện thoại nào đã đăng ký. Chỉ gửi mã khi tài khoản ACTIVE và kênh tương ứng **đã xác thực** (nhập email: gửi email; nhập số: gửi SMS); khi đã gửi thì có thêm `resendInSeconds` và (nếu bật) `revealedCode`.
+- `POST /auth/password-reset/confirm` `{ "identifier", "code", "newPassword", "confirmPassword" }` → 204. Mật khẩu mới 8–72 ký tự, nhập lại khớp; mã sai/hết hạn: 400. Sau đó đăng nhập bằng mật khẩu mới.
+
+### Tài khoản đang đăng nhập
+
+- `GET /me`: id, email, fullName, role, status, trackingOptOut, phone, emailVerified, phoneVerified; không có password_hash.
+- Xác thực nốt kênh còn lại (email hiện tại, hoặc số điện thoại hiện tại): `POST /me/verification/send` `{ "channel": "EMAIL" | "SMS" }` → CodeSent; `POST /me/verification/confirm` `{ "channel", "code" }` → Account. Kênh đã xác thực: 409; tài khoản chưa có số điện thoại mà chọn SMS: 400. Cùng quy tắc mã như trên.
+- `PATCH /me`: `{ "fullName": "A", "trackingOptOut": true }` → Account như GET. `trackingOptOut` bắt buộc; `fullName` tối đa 160 ký tự, bỏ hoặc NULL sẽ xóa tên hiện tại.
+- `PUT /me/password`: `{ "currentPassword": "...", "newPassword": "...", "confirmPassword": "..." }` → 204. Mật khẩu hiện tại sai, mật khẩu mới dưới 8 ký tự hoặc quá 72 byte UTF-8, nhập lại không khớp, hoặc trùng mật khẩu cũ: 400. Phiên đang dùng vẫn giữ; lần đăng nhập sau dùng mật khẩu mới.
+- Đổi email, hai bước: `PUT /me/email` `{ "email": "moi@example.test", "currentPassword": "..." }` → CodeSent (mã gửi tới **email mới**); `POST /me/email/confirm` `{ "code": "123456" }` → Account với email mới (chữ thường, đã xác thực). Email chỉ đổi khi nhập đúng mã. Mật khẩu sai hoặc email mới trùng email hiện tại: 400; email đã thuộc tài khoản khác: 409; hai tài khoản thử cố định (`admin@example.test`, `customer@example.test`) không đổi được email: 409. Phiên gắn với mã tài khoản nên vẫn giữ.
+- Thêm/đổi số điện thoại, hai bước: `PUT /me/phone` `{ "phone": "0987654321", "currentPassword": "..." }` → CodeSent (SMS tới **số mới**); `POST /me/phone/confirm` `{ "code": "123456" }` → Account với số mới, đã xác thực. Số sai dạng, trùng số hiện tại hoặc mật khẩu sai: 400; số đã thuộc tài khoản khác: 409.
+### Quyền và lỗi chung
+
 - Chưa đăng nhập: 401 API, chuyển `/login` đối với HTML riêng tư; thiếu quyền/CSRF: 403.
 - Tài khoản ADMIN chỉ xem cửa hàng: giỏ (`/cart/**`), hội thoại (`/conversations/**`), lịch sử đề xuất (`GET /recommendations/**`) chỉ dành cho CUSTOMER; `POST /recommendations` từ ADMIN trả 403 `{ "message": "Tài khoản quản trị chỉ dùng để xem cửa hàng; ..." }`. Sự kiện của ADMIN được nhận nhưng không lưu (`ignored: true`).
-- Validation: 400; không tồn tại hoặc không phải chủ sở hữu: 404; trùng email hoặc vi phạm ràng buộc DB: 409; cập nhật giỏ với offer tồn tại nhưng không khả dụng: 409. Một ID FK không tồn tại khi ghi có thể trả 409, không phải mọi trường hợp đều 404.
+- Validation: 400; không tồn tại hoặc không phải chủ sở hữu: 404; trùng email/số điện thoại hoặc vi phạm ràng buộc DB: 409; gửi mã quá nhanh hoặc quá nhiều: 429; cập nhật giỏ với offer tồn tại nhưng không khả dụng: 409. Một ID FK không tồn tại khi ghi có thể trả 409, không phải mọi trường hợp đều 404.
 - Lỗi controller trả `{ "status": 400, "message": "..." }`, có thể kèm path. Lỗi từ security filter có thể không có JSON; client không dựa vào body của 403.
 - Session timeout 30 phút, lưu trong bộ nhớ ứng dụng. Sau restart cần đăng nhập lại.
 
@@ -31,37 +56,39 @@ Catalog đọc từ schema `public` của pipeline (database dùng chung `web_ap
 | GET `/suppliers` | Nhà bán đang hoạt động: id, code (retailer_name của pipeline), name (tên hiển thị), website (suy ra từ link sản phẩm), listingCount. |
 | GET `/suppliers/{id}` | Một nhà bán. |
 | GET `/products?q=&category=&sort=featured&inStock=false&page=0&size=20` | `{items,page,size,total}`; size 1–100, page 0–100.000, q tối đa 200 ký tự; sort featured/price-asc/price-desc. `category`: mã danh mục con, mã nhóm lớn (gồm cả danh mục con) hoặc `none`. Item là thẻ sản phẩm: id, name, brand, categoryId, categoryName, icon, imageUrl, retailerCount, bestOffer; retailerCount và bestOffer tính trên cả model (các sản phẩm cùng `product_group_key`); mỗi model chỉ một item, `total` đếm theo model. featured: nhiều nhà bán trước, rồi còn hàng, có ảnh, mới cập nhật. |
-| GET `/products/{id}` | Sản phẩm: id, name, brand, categoryId, categoryName, icon, descriptionHtml (HTML đã làm sạch, chỉ còn thẻ định dạng), images (URL http(s), đã tách ô nhiều URL, tối đa 8), specs (`[{name,value}]`, đã bỏ trường kỹ thuật của trang gốc), offers (chào bán đang hiển thị của chính sản phẩm và mọi sản phẩm cùng model theo `product_group_key`; mỗi listing giữ nhà bán, URL và productId riêng; giá tăng dần, chưa có giá xếp cuối), bestOffer (tốt nhất của cả model), ownOffer (chào bán của chính sản phẩm/nhà bán đang xem; trang chi tiết hiện giá này ở khung đầu trang). |
+| GET `/products/{id}` | Sản phẩm: id, name, brand, categoryId, categoryName, icon, descriptionHtml (HTML đã làm sạch, chỉ còn thẻ định dạng), images (URL http(s), đã tách ô nhiều URL, tối đa 8), specs (`[{name,value}]`, đã bỏ trường kỹ thuật của trang gốc), offers (chào bán đang hiển thị của chính sản phẩm và mọi sản phẩm cùng model theo `product_group_key` và cùng cấu hình RAM/ổ cứng/CPU; mỗi listing giữ nhà bán, URL và productId riêng; giá tăng dần, chưa có giá xếp cuối), bestOffer (tốt nhất của cả model), ownOffer (chào bán của chính sản phẩm/nhà bán đang xem; trang chi tiết hiện giá này ở khung đầu trang). |
 | GET `/offers/{id}/history` | Mảng recordedAt, price, availability theo thời gian tăng dần (product_listing_snapshots); offer không tồn tại hoặc bị ẩn trả 404. |
 | GET `/offers/{id}/redirect` | 302 tới product_url HTTPS đã lưu của listing đang hiển thị; không nhận URL từ client. Không tự ghi outbound_click. |
 
 Offer (một dòng product_listings và lần ghi nhận dùng cho giá hiện tại: quan sát hiện hành `is_current` của bản Gold nếu có, không thì quan sát mới nhất) gồm id, productId, supplierId, supplierName, price, originalPrice, availability, sourceUrl, crawledAt (observed_at của lần ghi nhận đó, ISO-8601; NULL nếu chưa có), active (nhà bán đang bật, `retailers.is_active`; KHÔNG dựa vào `is_active` của products/listings vì đó là cờ chất lượng bản Gold). `availability`: IN_STOCK/LOW_STOCK/OUT_OF_STOCK/PRE_ORDER/UNKNOWN, lấy từ trường nghiệp vụ của snapshot (`is_pre_order`, `stock_status` + `stock_quantity`). bestOffer chọn chào bán có giá, còn hàng, rẻ nhất; nếu không có thì giá biết được rẻ nhất để tham khảo (không cho thêm giỏ); không có chào bán thì id/price NULL, active=false.
 
-Quy đổi dữ liệu pipeline (giả định, chờ nhóm dữ liệu xác nhận; nằm ở `CatalogRepository.PRICE/AVAILABILITY`): giá 0 hoặc `price_status=ZERO` là chưa có giá; `stock_status=REPORTED` với `stock_quantity > 0` là IN_STOCK, `= 0` là OUT_OF_STOCK; `UNKNOWN`/thiếu là UNKNOWN. Không mặc định UNKNOWN là còn hoặc hết hàng.
+Quy đổi dữ liệu pipeline (giả định, chờ nhóm dữ liệu xác nhận; nằm ở `CatalogRepository.PRICE/AVAILABILITY`): giá 0 hoặc `price_status=ZERO` là chưa có giá; `stock_status=REPORTED` với `stock_quantity > 0` là IN_STOCK, `= 0` là OUT_OF_STOCK; `IN_STOCK`/`LOW_STOCK`/`OUT_OF_STOCK` do pipeline ghi sẵn được giữ nguyên; `is_pre_order` là PRE_ORDER; `UNKNOWN`/thiếu là UNKNOWN. **Mua được** là IN_STOCK hoặc LOW_STOCK (sắp hết hàng vẫn là còn hàng) và có giá: cùng một quy tắc cho lọc "Chỉ còn hàng", chào bán tốt nhất, đề xuất và giỏ. Không mặc định UNKNOWN là còn hoặc hết hàng.
+
+So sánh giá chỉ giữa các tin **cùng cấu hình**: tin cùng `product_group_key` nhưng khác RAM, ổ cứng hoặc CPU (đọc từ thông số, thiếu thì từ tên) được tách thành thẻ riêng; tin không rõ cấu hình trong nhóm có nhiều cấu hình được hiển thị riêng. Sắp xếp theo giá dùng đúng giá trên thẻ (chào bán mua được rẻ nhất, không có thì giá thấp nhất).
 
 Tìm kiếm không dấu, khớp mọi từ không phụ thuộc thứ tự, xét tên, thương hiệu và tên danh mục. Tìm, lọc, sắp xếp và đếm chạy trên chỉ mục catalog trong bộ nhớ của web (làm mới mỗi `app.catalog-refresh`, mặc định 10 phút); dữ liệu mới của pipeline hiện trên web chậm tối đa bằng khoảng này. `/products` chưa có bộ lọc RAM/ngân sách riêng; các bộ lọc này thuộc API đề xuất.
 
 ## Giỏ theo tài khoản
 
-- `GET /cart` → `{ items, quantity, total, completeTotal, removedItems }`. Item: offerId, productId, productName, offer, quantity, subtotal. Listing đã bị pipeline xóa hẳn (nạp lại với mã mới) được bỏ khỏi giỏ ngay khi đọc; `removedItems` là số món vừa bỏ để giao diện báo cho khách (các lần đọc sau là 0).
+- `GET /cart` → `{ items, quantity, total, completeTotal, unavailableItems }`. Item: offerId, productId, productName, offer, quantity, subtotal, available. Các món mua được đứng trước, món **không khả dụng** (hết hàng, chưa có giá, nhà bán tạm ẩn, hoặc listing đã rời catalog sau lần nạp lại) xếp cuối với `available=false`, `subtotal=null`; listing đã rời catalog có `offer` và `productId` là null. Món không khả dụng **không bị xóa**: nhà bán có hàng lại hoặc listing xuất hiện lại thì tự mua được lại; khách tự xóa bằng DELETE. `unavailableItems` là số món không khả dụng.
 - `PUT /cart/items/{offerId}` với `{ "quantity": 3 }` → giỏ sau cập nhật. 1–99; đây là nhu cầu, không giới hạn theo stock số lượng. Từ chối offer inactive, thiếu giá, hết hoặc chưa rõ hàng.
 - `DELETE /cart/items/{offerId}` → giỏ sau xóa, idempotent.
 
-GET không tạo giỏ; giỏ được tạo khi PUT đầu tiên thành công. PUT đặt số lượng tuyệt đối, không cộng dồn ở server. Giỏ thuộc user từ phiên; không nhận userId/anonKey. Chào bán bị ẩn vẫn nằm trong giỏ với active=false. subtotal NULL khi chưa có giá; total chỉ cộng giá biết được, completeTotal=false để giao diện thông báo. `completeTotal` chỉ phản ánh đủ giá, không bảo đảm mọi món còn hàng; tổng vẫn cộng món ngừng hiển thị nếu còn giá. Không có merge giỏ khách, checkout hoặc giữ hàng.
+GET không tạo giỏ; giỏ được tạo khi PUT đầu tiên thành công. PUT đặt số lượng tuyệt đối, không cộng dồn ở server. Giỏ thuộc user từ phiên; không nhận userId/anonKey. `quantity` cộng số lượng của mọi món; `total` chỉ cộng các món mua được; `completeTotal=false` khi có món không khả dụng chưa được tính để giao diện ghi chú. Không có merge giỏ khách, checkout hoặc giữ hàng.
 
 ## Đề xuất
 
 `POST /recommendations` công khai, có CSRF:
 
 ```json
-{"categoryId":"laptop","maxBudget":"30000000.00","needsText":"Học tập","preferences":{"brand":"Dell","ram":"16GB","storage":"512GB"}}
+{"categoryId":"173","maxBudget":"30000000.00","needsText":"Học tập","preferences":{"brand":"Dell","ram":"16GB","storage":"512GB"}}
 ```
 
-categoryId/maxBudget/needsText có thể bỏ; preferences mặc định `{}`, chỉ nhận brand/ram/storage. categoryId tối đa 40 ký tự, phải là mã danh mục tồn tại (danh mục con hoặc nhóm lớn; nhóm lớn gồm cả danh mục con), không thì 400; dùng NULL/bỏ trường để lấy mọi danh mục, không dùng chuỗi rỗng. needsText tối đa 2000 ký tự. Mỗi giá trị preferences là chuỗi không NULL, tối đa 120 ký tự; brand so khớp đúng thương hiệu (không phân biệt hoa thường); ram/storage phải có dạng dung lượng như `16GB`, `1TB` (sai dạng thì 400) và khớp khi thông số tương ứng ("Dung lượng RAM", "laptop_ram", "Ổ cứng"...) chứa đúng dung lượng đó (16GB không khớp 116GB), hoặc tên sản phẩm chứa nó; với RAM, tên chỉ được tính khi dung lượng đứng cạnh chữ RAM/DDR hoặc nằm trong dãy cấu hình kiểu laptop "/ 16GB/", để thẻ nhớ 32GB không bị coi là RAM 32GB. Ngân sách ≥ 0, tối đa 17 chữ số nguyên và 2 số lẻ. Phản hồi: requestId UUID, status FALLBACK, modelVersion budget-filter-v1, personalized false, items (tối đa 10). Mỗi item: offerId, productId, productName, supplierId, supplierName, position, score NULL, reason, priceSnapshot. Sắp giá tăng dần rồi offerId, chỉ chào bán xác nhận còn hàng và trong ngân sách. Mỗi kết quả là một offer; cùng sản phẩm có thể xuất hiện nhiều lần từ các nhà cung cấp, không phải tối đa 10 sản phẩm khác nhau. Không khẳng định đã xử lý needsText hoặc cá nhân hóa.
+categoryId/maxBudget/needsText có thể bỏ; preferences mặc định `{}`, chỉ nhận brand/ram/storage. categoryId là mã danh mục dạng chuỗi chữ số lấy từ `GET /categories` (ví dụ `"173"`, không phải mã chữ như `"laptop"`), tối đa 40 ký tự, phải là mã danh mục tồn tại (danh mục con hoặc nhóm lớn; nhóm lớn gồm cả danh mục con), không thì 400; dùng NULL/bỏ trường để lấy mọi danh mục, không dùng chuỗi rỗng. needsText tối đa 2000 ký tự. Mỗi giá trị preferences là chuỗi không NULL, tối đa 120 ký tự; brand so khớp đúng thương hiệu (không phân biệt hoa thường); ram/storage phải có dạng dung lượng như `16GB`, `1TB` (sai dạng thì 400) và khớp đúng cấu hình đã đọc của tin: ưu tiên thông số của pipeline ("Dung lượng RAM", "laptop_ram", "Ổ cứng", "o_cung_laptop", "hdd_sdd"..., cùng bảng tên với trang chi tiết), thiếu thì đọc tên theo vị trí: dãy cấu hình kiểu laptop "(i5/ 16GB/ 512GB SSD)" có mục đầu là RAM, mục sau hoặc dung lượng đi với SSD/HDD là ổ cứng; dung lượng cạnh chữ RAM/DDR là RAM. Vì vậy RAM 16GB không khớp bộ lọc ổ cứng 16GB, thẻ nhớ 32GB không bị coi là RAM 32GB, 1TB = 1024GB. Tin không rõ dung lượng thì không khớp. Ngân sách ≥ 0, tối đa 17 chữ số nguyên và 2 số lẻ. Phản hồi: requestId UUID, status FALLBACK, modelVersion budget-filter-v1, personalized false, items (tối đa 10). Mỗi item: offerId, productId, productName, supplierId, supplierName, position, score NULL, reason, priceSnapshot. Sắp giá tăng dần rồi offerId, chỉ chào bán mua được (còn hàng hoặc sắp hết) và trong ngân sách. Mỗi kết quả là một offer; cùng sản phẩm có thể xuất hiện nhiều lần từ các nhà cung cấp, không phải tối đa 10 sản phẩm khác nhau. Không khẳng định đã xử lý needsText hoặc cá nhân hóa.
 
 Yêu cầu/kết quả được lưu transaction; guest user_id NULL. `GET /recommendations` trả tối đa 100 yêu cầu gần nhất của tài khoản; `GET /recommendations/{id}` trả `{request,items}` chỉ cho chủ sở hữu. Hai route lịch sử hiện trả tên cột snake_case (id, requested_at, max_budget, price_snapshot...); danh sách có thêm category_name, item_count, mỗi item chi tiết có thêm product_id, supplier_id, product_name, supplier_name (NULL nếu listing đã bị xóa). price_snapshot giữ nguyên khi catalog đổi giá; đây không phải snapshot đầy đủ catalog, tên trong lịch sử chi tiết được join từ listing hiện tại. Khách không truy cập lại request bằng ID đơn thuần. POST thành công trả 200, chưa có idempotency key: gửi lại tạo request mới. Hiện service chỉ lưu FALLBACK. Provider được gọi trước, ngoài transaction; provider lỗi thì không lưu gì, chưa lưu dòng FAILED.
 
-Form hiện có danh mục, ngân sách (bắt buộc trên UI), RAM và nhu cầu tự nhập; API còn hỗ trợ brand/storage. Lịch sử trên profile chỉ tải 100 yêu cầu gần nhất và chưa có nút tải thêm.
+Form hiện có danh mục, ngân sách (có lựa chọn "Không giới hạn", để trống là không giới hạn), RAM và nhu cầu tự nhập; API còn hỗ trợ brand/storage. Lịch sử trên profile chỉ tải 100 yêu cầu gần nhất và chưa có nút tải thêm.
 
 ## Hành vi
 

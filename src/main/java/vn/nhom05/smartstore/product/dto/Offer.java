@@ -23,7 +23,8 @@ public record Offer(
         String sourceUrl,
         String crawledAt,
         boolean active) {
-    private static final Set<String> BUYABLE = Set.of("IN_STOCK", "LOW_STOCK");
+    /** Tình trạng mua được (sắp hết hàng vẫn là còn hàng); SQL lọc còn hàng, đề xuất dùng cùng danh sách này. */
+    public static final Set<String> BUYABLE = Set.of("IN_STOCK", "LOW_STOCK");
 
     /** Rẻ trước (chưa có giá xếp cuối); cùng giá thì theo mã tin đăng để thứ tự luôn ổn định. */
     public static final Comparator<Offer> CHEAPEST = Comparator.comparing(

@@ -1,6 +1,6 @@
 # Kiến trúc Smart Store Web
 
-Đối chiếu code và cấu hình ngày **25/11/2026**.
+Đối chiếu code và cấu hình ngày **01/12/2026**.
 
 Backend hiện chạy trên Java 21, Spring Boot 3.5, Spring MVC/Thymeleaf, Spring Security, JDBC, Flyway và PostgreSQL 14+ (Compose dùng 16.6; lượt kiểm thử local dùng 14.19). Production đọc catalog thật trên database dùng chung Neon (database `web_app`, schema `public` của pipeline; chuyển từ Supabase ngày 24/11); dev/test dùng bản sao cùng cấu trúc với dữ liệu mẫu. AI vẫn là tích hợp đang chờ.
 
@@ -31,13 +31,15 @@ vn.nhom05.smartstore.<chức năng>
 | Chức năng | Trách nhiệm hiện tại |
 | --- | --- |
 | `home/controller` | Render trang Thymeleaf qua `CatalogService`. |
-| `product` | Catalog từ schema `public` của pipeline: chỉ mục tìm kiếm trong bộ nhớ (`CatalogIndex`), sản phẩm, chào bán, lịch sử giá, URL chuyển trang; không ghi catalog. |
+| `product` | So sánh thông số tối đa 3 sản phẩm (`CatalogService.compare`, trang `/compare`). Catalog từ schema `public` của pipeline: chỉ mục tìm kiếm trong bộ nhớ (`CatalogIndex`), sản phẩm, chào bán, lịch sử giá, URL chuyển trang; không ghi catalog. |
 | `user`, `config` | BCrypt, đăng nhập bằng email hoặc số điện thoại qua API, session, CSRF, role/status được đọc lại mỗi request. Xác thực tài khoản bằng mã 6 chữ số (`VerificationService`): đăng ký, quên mật khẩu, đổi email/số điện thoại; mã chỉ lưu bản băm. `CodeSender` là điểm gửi email/SMS, hiện `SimulatedCodeSender` chỉ ghi log. |
 | `cart` | Giỏ tài khoản, khóa dòng giỏ khi upsert, số lượng nhu cầu; không suy ra tồn kho số lượng. Món không khả dụng (hết hàng, chưa có giá, nhà bán ẩn, tin đã rời catalog) được giữ, xếp cuối, không tính vào tổng. |
 | `tracking` | Kiểm tra batch, đối chiếu product–offer, gắn user từ phiên, chống trùng bằng UUID. |
 | `recommendation` | Lọc theo danh mục/ngân sách/bộ lọc; gọi provider ngoài transaction rồi lưu request/result trong một transaction. Provider chưa nối AI. |
 | `chatbot` | Kiểm tra chủ sở hữu; lưu tin khách, gọi provider ngoài transaction, rồi lưu trả lời (khóa hội thoại khi ghi để đảm bảo sequence_no). Chỉ gắn thẻ cho mã sản phẩm đang bán. |
 | `admin` | Thống kê, quản lý quyền/trạng thái tài khoản, kiểm tra độ mới catalog. Không chỉnh giá. |
+| `favorite` | Sản phẩm yêu thích theo tài khoản (lưu, bỏ, xem lại; tối đa 500). Thẻ sản phẩm lấy qua `CatalogService.cardsOf`; mục đã rời catalog vẫn giữ để khách tự bỏ. |
+| `preference` | Hồ sơ sở thích (khảo sát 4 câu, Explicit Profile v1): lĩnh vực và ngân sách là danh sách cố định, danh mục và thương hiệu kiểm tra theo catalog (`CatalogService.categoryByCode`, `brands`). Lưu nguyên câu trả lời người dùng chọn, không suy đoán. API nội bộ cho AI xác thực bằng token dịch vụ, không dùng phiên. |
 | `common` | Định dạng lỗi API, `ApiException`, JSON, định dạng tiền/tìm kiếm, khóa phiên. |
 
 `ArchitectureTest` kiểm tra quy ước này mỗi lần `./mvnw verify`: chỉ repository dùng JdbcTemplate, controller không gọi thẳng repository, service không đọc HttpSession/request, mọi lớp nằm đúng thư mục lớp, không import `*`.
@@ -62,7 +64,7 @@ SQL dùng tham số; Flyway là nguồn DDL duy nhất. DTO catalog được dù
 
 ## Phiên và quyền
 
-Session JSESSIONID ở bộ nhớ ứng dụng; cookie HttpOnly, SameSite=Lax, Secure ở prod. Tài khoản chưa xác thực email lẫn số điện thoại không đăng nhập được (xác thực một trong hai là đủ, người dùng chọn): `DaoAuthenticationProvider` kiểm tra sau khi mật khẩu đúng (mật khẩu sai vẫn chỉ trả 401, không lộ trạng thái), ghi mã tài khoản vào phiên ở trạng thái chờ xác thực và trả 403 `verificationRequired`. Xác thực xong thì web tự đăng nhập và đổi mã phiên. Tài khoản tạo trước ngày 25/11 (V6) và hai tài khoản thử được coi là đã xác thực email. Trang HTML công khai theo GET, trừ `/cart`, `/profile` (cùng các trang đổi riêng `/profile/email`, `/profile/phone`, `/profile/password`, `/profile/verify`), `/admin`; đường dẫn lạ trả trang 404, tham số sai trả trang 4xx (`templates/error`). Vai trò/trạng thái tài khoản được đọc lại mỗi request, trừ CSS/JS/ảnh (mỗi trang ~10 tệp, database ở xa). Tất cả thao tác ghi, kể cả login và register, cần CSRF. Trang HTML riêng tư chuyển tới `/login`; API trả 401. Account ID lấy từ phiên, không nhận userId/role từ body đăng ký hoặc API cá nhân. Khóa hoặc hạ quyền được áp dụng cho phiên đang dùng. Phiên mất khi restart; dữ liệu nghiệp vụ vẫn lưu DB.
+Session JSESSIONID ở bộ nhớ ứng dụng; cookie HttpOnly, SameSite=Lax, Secure ở prod. Tài khoản chưa xác thực email lẫn số điện thoại không đăng nhập được (xác thực một trong hai là đủ, người dùng chọn): `DaoAuthenticationProvider` kiểm tra sau khi mật khẩu đúng (mật khẩu sai vẫn chỉ trả 401, không lộ trạng thái), ghi mã tài khoản vào phiên ở trạng thái chờ xác thực và trả 403 `verificationRequired`. Xác thực xong thì web tự đăng nhập và đổi mã phiên. Tài khoản tạo trước ngày 25/11 (V6) và hai tài khoản thử được coi là đã xác thực email. Trang HTML công khai theo GET, trừ `/cart`, `/profile` (cùng các trang đổi riêng `/profile/email`, `/profile/phone`, `/profile/password`, `/profile/verify`), `/admin`, cùng `/favorites`, `/onboarding` và `/profile/preferences` (khảo sát sở thích, chỉ khách hàng; khách hàng chưa làm khảo sát được giao diện đưa tới `/onboarding`); đường dẫn lạ trả trang 404, tham số sai trả trang 4xx (`templates/error`). Vai trò/trạng thái tài khoản được đọc lại mỗi request, trừ CSS/JS/ảnh (mỗi trang ~10 tệp, database ở xa). Tất cả thao tác ghi, kể cả login và register, cần CSRF. Trang HTML riêng tư chuyển tới `/login`; API trả 401. Account ID lấy từ phiên, không nhận userId/role từ body đăng ký hoặc API cá nhân. Khóa hoặc hạ quyền được áp dụng cho phiên đang dùng. Phiên mất khi restart; dữ liệu nghiệp vụ vẫn lưu DB.
 
 Quy tắc đọc/ghi hiện được thực hiện trong code, chưa cưỡng chế bằng credential riêng: catalog `public` chỉ được runtime đọc, dù role `webui_app` là chủ mọi bảng trong `web_app`; seed dev/test mô phỏng dữ liệu đầu ra pipeline. Schema `serving` trong V1 là thiết kế cũ, web không còn đọc. Ở local và trên Neon, cùng một tài khoản DB chạy Flyway và ứng dụng. Khi triển khai thật phải tách credential migration/pipeline/runtime và cấp SELECT cho runtime trên catalog `public`. Các bảng `public` chép từ Supabase còn bật RLS không policy (chủ bảng không bị chặn); không đưa password database vào frontend.
 

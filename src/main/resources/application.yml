@@ -38,3 +38,7 @@ app:
   # API trả kèm mã (demoCode) để màn hình demo hiển thị; tắt khi có dịch vụ email/SMS thật.
   verification:
     reveal-code: ${VERIFICATION_REVEAL_CODE:false}
+  # Hồ sơ sở thích (khảo sát 4 câu). Máy chủ AI đọc qua GET /api/v1/internal/subjects/{mã tài khoản}/explicit-profile với
+  # header Authorization: Bearer <token>. Để trống thì API nội bộ này tắt (404); token là chuỗi ngẫu nhiên ≥ 32 ký tự.
+  explicit-profile:
+    service-token: ${EXPLICIT_PROFILE_SERVICE_TOKEN:}

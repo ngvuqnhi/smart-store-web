@@ -11,3 +11,5 @@ app:
   demo-customer-password: DemoCustomer123!
   verification:
     reveal-code: true
+  explicit-profile:
+    service-token: test-explicit-profile-token-0123456789

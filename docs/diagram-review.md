@@ -1,6 +1,6 @@
 # Rà soát use case, ERD Chen và schema
 
-Cập nhật ngày **25/11/2026** theo code và catalog thật (Neon, database `web_app`, chép từ Supabase ngày 24/11). Các mục ký pháp/quy tắc bên dưới mô tả thiết kế; mức triển khai của từng chức năng nằm trong [bảng 25 use case](diagram-data-mapping.md).
+Cập nhật ngày **25/11/2026** theo code và catalog thật (Neon, database `web_app`, chép từ Supabase ngày 24/11). Các mục ký pháp/quy tắc bên dưới mô tả thiết kế; mức triển khai của từng chức năng nằm trong [bảng 28 use case](diagram-data-mapping.md).
 
 Use case chốt ngày **03/11/2026**; ERD Chen và schema vẽ lần đầu **04/11/2026** với catalog riêng của web (schema `serving`: sản phẩm → biến thể → chào bán). Từ 13/11 web chuyển sang đọc thẳng các bảng `public` do pipeline của nhóm dữ liệu ghi (dữ liệu thật từ 20/11), nên ngày **23/11/2026** ERD và schema được vẽ lại theo mô hình thật: **một sản phẩm cho mỗi trang nhà bán, cùng model gom bằng `product_group_key`, tin đăng là chào bán, snapshot là quan sát giá**. Rule nghiệp vụ giữ nguyên: dữ liệu sản phẩm/giá lấy từ website nhà bán qua crawler và pipeline; nhà bán không tự điều chỉnh giá trên Smart Store.
 
@@ -12,9 +12,9 @@ Bộ hiện hành gồm `erd-chen-final.drawio`, `schema-decimal.drawio`, `use-c
 
 | File | Sheet 1: tổng quan đầy đủ | Các sheet chi tiết |
 | --- | --- | --- |
-| [Use case](diagrams/use-case-final.drawio) | 25 use case, 4 actor; 38 association trực tiếp, 3 extend | 02 Khám phá và chức năng dùng chung; 03 Tài khoản và chức năng cá nhân; 04 Quản trị; 05 Nguồn dữ liệu |
-| [ERD Chen](diagrams/erd-chen-final.drawio) | 13 thực thể, 18 quan hệ, thuộc tính nghiệp vụ | 02 Catalog và giá; 03 Tài khoản, giỏ và hành vi; 04 Yêu cầu và kết quả đề xuất; 05 Hội thoại và thẻ |
-| [Schema quan hệ](diagrams/schema-decimal.drawio) | 17 bảng (7 catalog `public`, 10 `app`), 16 FK (nét liền) và 6 mã logic (nét đứt) | 02 Catalog đọc từ pipeline; 03 Tài khoản, giỏ và hành vi; 04 Yêu cầu và kết quả đề xuất; 05 Hội thoại và thẻ; 06 Khóa, ràng buộc và phạm vi; 07 Xác thực tài khoản |
+| [Use case](diagrams/use-case-final.drawio) | 28 use case, 4 actor; 42 association trực tiếp, 3 extend | 02 Khám phá và chức năng dùng chung; 03 Tài khoản và chức năng cá nhân; 04 Quản trị; 05 Nguồn dữ liệu |
+| [ERD Chen](diagrams/erd-chen-final.drawio) | 14 thực thể, 20 quan hệ, thuộc tính nghiệp vụ | 02 Catalog và giá; 03 Tài khoản, giỏ và hành vi; 04 Yêu cầu và kết quả đề xuất; 05 Hội thoại và thẻ; 06 Sở thích và yêu thích |
+| [Schema quan hệ](diagrams/schema-decimal.drawio) | 19 bảng (7 catalog `public`, 12 `app`), 18 FK (nét liền) và 7 mã logic (nét đứt) | 02 Catalog đọc từ pipeline; 03 Tài khoản, giỏ và hành vi; 04 Yêu cầu và kết quả đề xuất; 05 Hội thoại và thẻ; 06 Khóa, ràng buộc và phạm vi; 07 Xác thực tài khoản; 08 Sở thích và yêu thích |
 
 Cả ba file bắt đầu bằng **sheet 01 tổng quan**, có toàn bộ mô hình và đường liên kết. Trên tổng quan, mỗi bảng/thực thể chỉ xuất hiện một lần. Các đối tượng ghi “tham chiếu” ở trang chi tiết là cùng đối tượng, không phải bảng mới. Schema chỉ vẽ các cột catalog mà web đọc (bảng đầy đủ do pipeline quản lý); bảng `app` vẽ đủ mọi cột như migration (V1, V6).
 
@@ -107,11 +107,12 @@ Ví dụ: giá cũ là 20 triệu, website nhà bán đổi thành 19 triệu. S
 | Chat và thẻ sản phẩm | HỘI THOẠI, TIN NHẮN, NHẮC ĐẾN | app.chat_conversations, chat_messages, chat_message_products |
 | Dashboard/giám sát | Truy vấn dữ liệu đã có | Không cần thêm bảng dashboard |
 
-Chen có 13 thực thể, schema có 17 bảng: thuộc tính đa trị “thông số” thành `product_specifications`, và ba quan hệ N–N có thuộc tính thành bảng liên kết:
+Chen có 14 thực thể, schema có 19 bảng: thuộc tính đa trị “thông số” thành `product_specifications`, thực thể yếu HỒ SƠ SỞ THÍCH thành `explicit_profiles` (PK `user_id`; ba thuộc tính đa trị lưu dạng mảng jsonb giữ thứ tự chọn), và bốn quan hệ N–N có thuộc tính thành bảng liên kết:
 
 - CHỨA → `cart_items`, PK `(cart_id, listing_key)`.
 - ĐỀ XUẤT → `recommendation_results`, PK `(request_id, listing_key)`, UQ `(request_id, position)`.
 - NHẮC ĐẾN → `chat_message_products`, PK `(message_id, product_key)`, UQ `(message_id, position)`.
+- YÊU THÍCH → `favorites`, PK `(user_id, product_key)`, thuộc tính `created_at`.
 
 ## 6. Ký pháp và ràng buộc cần giữ
 
@@ -167,7 +168,8 @@ Căn cứ ký pháp: [OMG UML 2.5.1, chương 18](https://www.omg.org/spec/UML/2
 
 ## 8. Kiểm tra
 
-- `python3 scripts/check-schema.py`: 10 bảng `app` khớp V1 và V6 (cột, kiểu, NN/NULL, FK), 7 bảng catalog khớp bản sao `public` của dev, 16 FK và đủ 6 mã logic trên sheet tổng quan, mọi sheet nhất quán với tổng quan, nét đứt chỉ nối mã logic cùng tên cột. Chạy trong CI.
+- `python3 scripts/check-schema.py`: 12 bảng `app` khớp V1, V6, V7, V8 (cột, kiểu, NN/NULL, FK), 7 bảng catalog khớp bản sao `public` của dev, 18 FK và đủ 7 mã logic trên sheet tổng quan, mọi sheet nhất quán với tổng quan, nét đứt chỉ nối mã logic cùng tên cột. Chạy trong CI.
 - Bản vẽ được sinh lại bằng script và xuất bằng draw.io để kiểm tra trực quan (không đè đường lên bảng/thực thể); ảnh xem trước trong `docs/diagrams/previews/`.
+- Cập nhật ngày 01/12: use case 28 (thêm So sánh thông số nhiều sản phẩm, Lưu và xem sản phẩm yêu thích, Khảo sát sở thích mua sắm; 42 association), ERD 14 thực thể và 20 quan hệ (HỒ SƠ SỞ THÍCH là thực thể yếu qua CÓ HỒ SƠ; YÊU THÍCH nối NGƯỜI DÙNG và SẢN PHẨM; sheet 06), schema 19 bảng, 18 FK, 7 mã logic (V7 `explicit_profiles`, V8 `favorites`; sheet 08). Ảnh xem trước xuất lại bằng draw.io.
 - Kiểm tra lại ngày 28/11: 109 kiểm thử Java và 75 kiểm thử JavaScript đạt; đối chiếu Neon (chỉ đọc) thấy 110/110 cột khớp: 71 cột của 10 bảng `app` khớp migration V1, V6 và 39 cột catalog vẽ trên sơ đồ khớp kiểu và NN/NULL.
 - Kiểm thử ngày 23/11: 90 kiểm thử Java (PostgreSQL thật, gồm luật kiến trúc MVC) và 57 kiểm thử JavaScript đạt. Kiểm tra trên dữ liệu Supabase thật: 695 lượt gọi trang/API không lỗi; đi 31 bước như khách hàng và admin trên Chrome không có lỗi JavaScript. Ngày 24/11 sau khi chuyển sang Neon: 91 kiểm thử Java đạt; trên `web_app`, các trang catalog, đăng nhập khách/admin, thêm/xóa giỏ, thống kê và độ mới nguồn chạy đúng. Ngày 25/11 sau khi sửa theo lượt rà soát: 103 kiểm thử Java và 64 kiểm thử JavaScript đạt.

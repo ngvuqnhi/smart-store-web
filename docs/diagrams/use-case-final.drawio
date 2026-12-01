@@ -1,13 +1,13 @@
 <mxfile host="app.diagrams.net" modified="2026-11-25T00:00:00+07:00" agent="Smart Store UML - newly created final document" compressed="false" pages="5">
   <diagram name="01. Tổng quan đầy đủ" id="usecase-final-8c1829c3bd554790bcb6e16cd505a542">
-    <mxGraphModel dx="3300" dy="2280" grid="1" gridSize="10" page="1" pageScale="1" pageWidth="3300" pageHeight="2280" background="#FFFFFF">
+    <mxGraphModel dx="3300" dy="2380" grid="1" gridSize="10" page="1" pageScale="1" pageWidth="3300" pageHeight="2380" background="#FFFFFF">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
         <mxCell id="uc-8c1829c3bd554790bcb6e16cd505a542-2" value="SMART STORE WEB · Tổng quan đầy đủ" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontStyle=1;fontSize=27;fontColor=#24476A;">
           <mxGeometry x="40" y="28" width="3220" height="42" as="geometry" />
         </mxCell>
-        <mxCell id="uc-8c1829c3bd554790bcb6e16cd505a542-3" value="USE CASE UML · 25/11/2026 · Đường liền: actor tham gia chức năng. Nét đứt, mũi tên mở: «extend»." vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontSize=14;fontColor=#66788A;">
+        <mxCell id="uc-8c1829c3bd554790bcb6e16cd505a542-3" value="USE CASE UML · 01/12/2026 · Đường liền: actor tham gia chức năng. Nét đứt, mũi tên mở: «extend»." vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontSize=14;fontColor=#66788A;">
           <mxGeometry x="40" y="80" width="3220" height="62" as="geometry" />
         </mxCell>
         <mxCell id="uc-8c1829c3bd554790bcb6e16cd505a542-4" value="Khách chưa&#10;đăng ký" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;outlineConnect=0;fontSize=21;fontStyle=1;labelWidth=210;strokeColor=#1F2937;fillColor=#FFFFFF;">
@@ -229,8 +229,8 @@
         <mxCell id="uc-8c1829c3bd554790bcb6e16cd505a542-77" value="«extend»" edge="1" parent="1" source="uc-8c1829c3bd554790bcb6e16cd505a542-26" target="uc-8c1829c3bd554790bcb6e16cd505a542-27" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;rounded=0;strokeColor=#25364A;strokeWidth=1.5;dashed=1;dashPattern=7 5;endArrow=open;endFill=0;startArrow=none;fontSize=17;exitX=0.5;entryX=0.5;exitY=1;entryY=0;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="uc-8c1829c3bd554790bcb6e16cd505a542-78" value="&lt;b&gt;Phạm vi:&lt;/b&gt; 25 use case đang chạy, 4 actor. Chức năng dùng chung xuất hiện một lần. Nhà cung cấp là 6 nguồn crawl cố định, không có tài khoản thao tác trên web.&lt;br&gt;&lt;b&gt;Điều kiện extend:&lt;/b&gt; Lọc/Sắp xếp → Danh sách khi chọn tiêu chí/thứ tự; Thẻ sản phẩm → Chat khi câu trả lời có sản phẩm hợp lệ.&lt;br&gt;&lt;b&gt;Tài khoản:&lt;/b&gt; Đăng ký, Đăng nhập, Đăng xuất là ba mục tiêu độc lập; đăng ký xong phải Xác thực email hoặc số điện thoại (người dùng chọn, mã 6 chữ số) mới đăng nhập được. Đặt lại mật khẩu khi quên bằng mã gửi tới email/số điện thoại đã xác thực. Giỏ, hồ sơ, lịch sử và chat cần phiên đăng nhập. Không xử lý đơn hàng hoặc thanh toán.&lt;br&gt;Sheet 02–05: chi tiết quyền và điểm mở rộng. Toàn bộ use case thuộc Smart Store Web; pipeline Gold của nhóm dữ liệu là hệ thống bên ngoài. Đề xuất chạy bằng bộ lọc, chat theo kịch bản; cá nhân hóa và gửi sự kiện cho nhóm dữ liệu chưa làm nên chưa vẽ." vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;verticalAlign=top;fontSize=18;fontColor=#334155;">
-          <mxGeometry x="60" y="2070" width="3180" height="170" as="geometry" />
+        <mxCell id="uc-8c1829c3bd554790bcb6e16cd505a542-78" value="&lt;b&gt;Phạm vi:&lt;/b&gt; 28 use case đang chạy, 4 actor. Chức năng dùng chung xuất hiện một lần. Nhà cung cấp là 6 nguồn crawl cố định, không có tài khoản thao tác trên web.&lt;br&gt;&lt;b&gt;Điều kiện extend:&lt;/b&gt; Lọc/Sắp xếp → Danh sách khi chọn tiêu chí/thứ tự; Thẻ sản phẩm → Chat khi câu trả lời có sản phẩm hợp lệ.&lt;br&gt;&lt;b&gt;Tài khoản:&lt;/b&gt; Đăng ký, Đăng nhập, Đăng xuất là ba mục tiêu độc lập; đăng ký xong phải Xác thực email hoặc số điện thoại (người dùng chọn, mã 6 chữ số) mới đăng nhập được. Đặt lại mật khẩu khi quên bằng mã gửi tới email/số điện thoại đã xác thực. Tài khoản mới làm Khảo sát sở thích mua sắm một lần (4 câu: lĩnh vực, danh mục, thương hiệu, ngân sách), sửa lại ở hồ sơ. Giỏ, yêu thích, hồ sơ, lịch sử và chat cần phiên đăng nhập; So sánh thông số tối đa 3 sản phẩm cùng danh mục, ai cũng dùng được. Không xử lý đơn hàng hoặc thanh toán.&lt;br&gt;Sheet 02–05: chi tiết quyền và điểm mở rộng. Toàn bộ use case thuộc Smart Store Web; pipeline Gold của nhóm dữ liệu là hệ thống bên ngoài. Đề xuất chạy bằng bộ lọc, chat theo kịch bản; cá nhân hóa và gửi sự kiện cho nhóm dữ liệu chưa làm nên chưa vẽ." vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;verticalAlign=top;fontSize=18;fontColor=#334155;">
+          <mxGeometry x="60" y="2170" width="3180" height="170" as="geometry" />
         </mxCell>
         <mxCell id="uc-8c1829c3bd554790bcb6e16cd505a542-90" value="Xác thực email hoặc&#10;số điện thoại" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;fillColor=#EAF2FA;strokeColor=#6488AA;strokeWidth=1.4;fontSize=22;fontColor=#17212B;" parent="1" vertex="1">
           <mxGeometry x="500" y="1870" width="360" height="100" as="geometry" />
@@ -247,6 +247,27 @@
         <mxCell id="uc-8c1829c3bd554790bcb6e16cd505a542-94" value="" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;rounded=0;strokeColor=#526174;strokeWidth=1.4;startArrow=none;endArrow=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;jumpStyle=arc;jumpSize=5;" parent="1" edge="1" source="uc-8c1829c3bd554790bcb6e16cd505a542-5" target="uc-8c1829c3bd554790bcb6e16cd505a542-91">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
+        <mxCell id="uc-8c1829c3bd554790bcb6e16cd505a542-95" value="So sánh thông số&#10;nhiều sản phẩm" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;fillColor=#EAF2FA;strokeColor=#6488AA;strokeWidth=1.4;fontSize=22;fontColor=#17212B;" parent="1" vertex="1">
+          <mxGeometry x="500" y="2020" width="360" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-8c1829c3bd554790bcb6e16cd505a542-96" value="Lưu và xem sản phẩm&#10;yêu thích" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;fillColor=#EAF2FA;strokeColor=#6488AA;strokeWidth=1.4;fontSize=22;fontColor=#17212B;" parent="1" vertex="1">
+          <mxGeometry x="1650" y="1590" width="360" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-8c1829c3bd554790bcb6e16cd505a542-97" value="Khảo sát sở thích&#10;mua sắm" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;fillColor=#EAF2FA;strokeColor=#6488AA;strokeWidth=1.4;fontSize=22;fontColor=#17212B;" parent="1" vertex="1">
+          <mxGeometry x="1650" y="1740" width="360" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-8c1829c3bd554790bcb6e16cd505a542-98" value="" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;rounded=0;strokeColor=#526174;strokeWidth=1.4;startArrow=none;endArrow=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;jumpStyle=arc;jumpSize=5;" parent="1" edge="1" source="uc-8c1829c3bd554790bcb6e16cd505a542-4" target="uc-8c1829c3bd554790bcb6e16cd505a542-95">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-8c1829c3bd554790bcb6e16cd505a542-99" value="" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;rounded=0;strokeColor=#526174;strokeWidth=1.4;startArrow=none;endArrow=none;exitX=0;exitY=0.5;entryX=1;entryY=0.5;jumpStyle=arc;jumpSize=5;" parent="1" edge="1" source="uc-8c1829c3bd554790bcb6e16cd505a542-5" target="uc-8c1829c3bd554790bcb6e16cd505a542-95">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-8c1829c3bd554790bcb6e16cd505a542-100" value="" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;rounded=0;strokeColor=#526174;strokeWidth=1.4;startArrow=none;endArrow=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;jumpStyle=arc;jumpSize=5;" parent="1" edge="1" source="uc-8c1829c3bd554790bcb6e16cd505a542-5" target="uc-8c1829c3bd554790bcb6e16cd505a542-96">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-8c1829c3bd554790bcb6e16cd505a542-101" value="" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;rounded=0;strokeColor=#526174;strokeWidth=1.4;startArrow=none;endArrow=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;jumpStyle=arc;jumpSize=5;" parent="1" edge="1" source="uc-8c1829c3bd554790bcb6e16cd505a542-5" target="uc-8c1829c3bd554790bcb6e16cd505a542-97">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
       </root>
     </mxGraphModel>
   </diagram>
@@ -258,7 +279,7 @@
         <mxCell id="uc-ce826abd3316423b92ee25fd489736ef-2" value="SMART STORE WEB · Khám phá và chức năng dùng chung" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontStyle=1;fontSize=27;fontColor=#24476A;">
           <mxGeometry x="40" y="28" width="1840" height="42" as="geometry" />
         </mxCell>
-        <mxCell id="uc-ce826abd3316423b92ee25fd489736ef-3" value="USE CASE UML · 25/11/2026 · Đường liền: actor tham gia chức năng. Nét đứt, mũi tên mở: «extend»." vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontSize=14;fontColor=#66788A;">
+        <mxCell id="uc-ce826abd3316423b92ee25fd489736ef-3" value="USE CASE UML · 01/12/2026 · Đường liền: actor tham gia chức năng. Nét đứt, mũi tên mở: «extend»." vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontSize=14;fontColor=#66788A;">
           <mxGeometry x="40" y="80" width="1840" height="62" as="geometry" />
         </mxCell>
         <mxCell id="uc-ce826abd3316423b92ee25fd489736ef-4" value="Khách chưa&#10;đăng ký" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;outlineConnect=0;fontSize=21;fontStyle=1;labelWidth=210;strokeColor=#1F2937;fillColor=#FFFFFF;">
@@ -298,7 +319,7 @@
           <mxGeometry x="700" y="1530" width="360" height="100" as="geometry" />
         </mxCell>
         <mxCell id="uc-ce826abd3316423b92ee25fd489736ef-17" value="Đăng ký tài khoản" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;fillColor=#EAF2FA;strokeColor=#6488AA;strokeWidth=1.4;fontSize=22;fontColor=#17212B;">
-          <mxGeometry x="700" y="1770" width="360" height="100" as="geometry" />
+          <mxGeometry x="700" y="1830" width="360" height="100" as="geometry" />
         </mxCell>
         <mxCell id="uc-ce826abd3316423b92ee25fd489736ef-18" value="" edge="1" parent="1" source="uc-ce826abd3316423b92ee25fd489736ef-4" target="uc-ce826abd3316423b92ee25fd489736ef-7" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;rounded=0;strokeColor=#526174;strokeWidth=1.4;startArrow=none;endArrow=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;jumpStyle=arc;jumpSize=5;">
           <mxGeometry relative="1" as="geometry" />
@@ -379,21 +400,30 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="uc-ce826abd3316423b92ee25fd489736ef-42" value="&lt;b&gt;Dùng chung:&lt;/b&gt; hai nhóm khách hàng nối từ hai phía vào cùng chức năng. Chỉ khách chưa đăng ký có mục tiêu Đăng ký tài khoản.&lt;br&gt;&lt;b&gt;Điểm mở rộng:&lt;/b&gt; điều chỉnh kết quả của Xem danh sách sản phẩm. Lọc khi chọn bộ lọc; sắp xếp khi chọn thứ tự. Không chọn vẫn xem danh sách mặc định.&lt;br&gt;So sánh giá cùng cấu hình (các tin đăng cùng product_group_key và cùng RAM/ổ cứng/CPU ở nhiều nhà bán); đề xuất chọn sản phẩm/nhà cung cấp phù hợp bằng bộ lọc; link mua chuyển ra website nguồn." vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;verticalAlign=top;fontSize=18;fontColor=#334155;">
+        <mxCell id="uc-ce826abd3316423b92ee25fd489736ef-42" value="&lt;b&gt;Dùng chung:&lt;/b&gt; hai nhóm khách hàng nối từ hai phía vào cùng chức năng. Chỉ khách chưa đăng ký có mục tiêu Đăng ký tài khoản.&lt;br&gt;&lt;b&gt;Điểm mở rộng:&lt;/b&gt; điều chỉnh kết quả của Xem danh sách sản phẩm. Lọc khi chọn bộ lọc; sắp xếp khi chọn thứ tự. Không chọn vẫn xem danh sách mặc định.&lt;br&gt;So sánh giá cùng cấu hình (các tin đăng cùng product_group_key và cùng RAM/ổ cứng/CPU ở nhiều nhà bán); đề xuất chọn sản phẩm/nhà cung cấp phù hợp bằng bộ lọc; link mua chuyển ra website nguồn. So sánh thông số: như các web bán đồ điện tử, chọn tối đa 3 sản phẩm cùng danh mục (thêm ngay bằng ô tìm sản phẩm), thông số chia nhóm cạnh nhau, tô dòng khác nhau; không cần đăng nhập." vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;verticalAlign=top;fontSize=18;fontColor=#334155;">
           <mxGeometry x="60" y="1990" width="1800" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-ce826abd3316423b92ee25fd489736ef-43" value="So sánh thông số&#10;nhiều sản phẩm" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;fillColor=#EAF2FA;strokeColor=#6488AA;strokeWidth=1.4;fontSize=22;fontColor=#17212B;" parent="1" vertex="1">
+          <mxGeometry x="700" y="1680" width="360" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-ce826abd3316423b92ee25fd489736ef-44" value="" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;rounded=0;strokeColor=#526174;strokeWidth=1.4;startArrow=none;endArrow=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;jumpStyle=arc;jumpSize=5;" parent="1" edge="1" source="uc-ce826abd3316423b92ee25fd489736ef-4" target="uc-ce826abd3316423b92ee25fd489736ef-43">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-ce826abd3316423b92ee25fd489736ef-45" value="" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;rounded=0;strokeColor=#526174;strokeWidth=1.4;startArrow=none;endArrow=none;exitX=0;exitY=0.5;entryX=1;entryY=0.5;jumpStyle=arc;jumpSize=5;" parent="1" edge="1" source="uc-ce826abd3316423b92ee25fd489736ef-5" target="uc-ce826abd3316423b92ee25fd489736ef-43">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
   </diagram>
   <diagram name="03. Tài khoản và chức năng cá nhân" id="usecase-final-a60677a009354c72b621370ddbfbaaaa">
-    <mxGraphModel dx="2000" dy="2370" grid="1" gridSize="10" page="1" pageScale="1" pageWidth="2000" pageHeight="2370" background="#FFFFFF">
+    <mxGraphModel dx="2000" dy="2510" grid="1" gridSize="10" page="1" pageScale="1" pageWidth="2000" pageHeight="2510" background="#FFFFFF">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
         <mxCell id="uc-a60677a009354c72b621370ddbfbaaaa-2" value="SMART STORE WEB · Tài khoản và chức năng cá nhân" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontStyle=1;fontSize=27;fontColor=#24476A;">
           <mxGeometry x="40" y="28" width="1920" height="42" as="geometry" />
         </mxCell>
-        <mxCell id="uc-a60677a009354c72b621370ddbfbaaaa-3" value="USE CASE UML · 25/11/2026 · Đường liền: actor tham gia chức năng. Nét đứt, mũi tên mở: «extend»." vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontSize=14;fontColor=#66788A;">
+        <mxCell id="uc-a60677a009354c72b621370ddbfbaaaa-3" value="USE CASE UML · 01/12/2026 · Đường liền: actor tham gia chức năng. Nét đứt, mũi tên mở: «extend»." vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontSize=14;fontColor=#66788A;">
           <mxGeometry x="40" y="80" width="1920" height="62" as="geometry" />
         </mxCell>
         <mxCell id="uc-a60677a009354c72b621370ddbfbaaaa-4" value="Người dùng&#10;đã đăng ký" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;outlineConnect=0;fontSize=21;fontStyle=1;labelWidth=210;strokeColor=#1F2937;fillColor=#FFFFFF;">
@@ -477,8 +507,8 @@
         <mxCell id="uc-a60677a009354c72b621370ddbfbaaaa-37" value="«extend»" edge="1" parent="1" source="uc-a60677a009354c72b621370ddbfbaaaa-13" target="uc-a60677a009354c72b621370ddbfbaaaa-12" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;rounded=0;strokeColor=#25364A;strokeWidth=1.5;dashed=1;dashPattern=7 5;endArrow=open;endFill=0;startArrow=none;fontSize=17;exitX=0.5;entryX=0.5;exitY=0;entryY=1;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="uc-a60677a009354c72b621370ddbfbaaaa-38" value="&lt;b&gt;Tài khoản:&lt;/b&gt; đăng ký tạo tài khoản; đăng nhập tạo phiên; đăng xuất kết thúc phiên. Không nối ba use case bằng include/extend.&lt;br&gt;&lt;b&gt;Xác thực email hoặc số điện thoại:&lt;/b&gt; người dùng chọn nhận mã 6 chữ số qua email hoặc SMS, bắt buộc trước lần đăng nhập đầu, đúng mã thì tự đăng nhập; kênh còn lại xác thực sau ở hồ sơ; đổi email/số điện thoại cũng cần mã gửi tới địa chỉ mới. &lt;b&gt;Đặt lại mật khẩu khi quên:&lt;/b&gt; mã gửi tới email hoặc số điện thoại đã xác thực.&lt;br&gt;&lt;b&gt;Thẻ sản phẩm → Chat:&lt;/b&gt; mở rộng tại bước hiển thị câu trả lời (theo kịch bản) khi có mã sản phẩm hợp lệ. Chat vẫn hoàn thành nếu không có thẻ.&lt;br&gt;Dữ liệu cá nhân lưu database, chỉ tài khoản sở hữu được truy cập." vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;verticalAlign=top;fontSize=18;fontColor=#334155;">
-          <mxGeometry x="60" y="2160" width="1880" height="170" as="geometry" />
+        <mxCell id="uc-a60677a009354c72b621370ddbfbaaaa-38" value="&lt;b&gt;Tài khoản:&lt;/b&gt; đăng ký tạo tài khoản; đăng nhập tạo phiên; đăng xuất kết thúc phiên. Không nối ba use case bằng include/extend.&lt;br&gt;&lt;b&gt;Xác thực email hoặc số điện thoại:&lt;/b&gt; người dùng chọn nhận mã 6 chữ số qua email hoặc SMS, bắt buộc trước lần đăng nhập đầu, đúng mã thì tự đăng nhập; kênh còn lại xác thực sau ở hồ sơ; đổi email/số điện thoại cũng cần mã gửi tới địa chỉ mới. &lt;b&gt;Đặt lại mật khẩu khi quên:&lt;/b&gt; mã gửi tới email hoặc số điện thoại đã xác thực.&lt;br&gt;&lt;b&gt;Thẻ sản phẩm → Chat:&lt;/b&gt; mở rộng tại bước hiển thị câu trả lời (theo kịch bản) khi có mã sản phẩm hợp lệ. Chat vẫn hoàn thành nếu không có thẻ.&lt;br&gt;&lt;b&gt;Khảo sát sở thích mua sắm:&lt;/b&gt; bắt buộc một lần sau khi tạo tài khoản, sửa ở hồ sơ; chỉ là gợi ý mềm cho trợ lý. &lt;b&gt;Yêu thích:&lt;/b&gt; bấm ♡ để lưu sản phẩm, xem lại ở trang Yêu thích.&lt;br&gt;Dữ liệu cá nhân lưu database, chỉ tài khoản sở hữu được truy cập." vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;verticalAlign=top;fontSize=18;fontColor=#334155;">
+          <mxGeometry x="60" y="2300" width="1880" height="170" as="geometry" />
         </mxCell>
         <mxCell id="uc-a60677a009354c72b621370ddbfbaaaa-90" value="Xác thực email hoặc&#10;số điện thoại" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;fillColor=#EAF2FA;strokeColor=#6488AA;strokeWidth=1.4;fontSize=22;fontColor=#17212B;" parent="1" vertex="1">
           <mxGeometry x="780" y="1830" width="360" height="100" as="geometry" />
@@ -493,6 +523,18 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="uc-a60677a009354c72b621370ddbfbaaaa-94" value="" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;rounded=0;strokeColor=#526174;strokeWidth=1.4;startArrow=none;endArrow=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;jumpStyle=arc;jumpSize=5;" parent="1" edge="1" source="uc-a60677a009354c72b621370ddbfbaaaa-4" target="uc-a60677a009354c72b621370ddbfbaaaa-91">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-a60677a009354c72b621370ddbfbaaaa-95" value="Lưu và xem sản phẩm&#10;yêu thích" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;fillColor=#EAF2FA;strokeColor=#6488AA;strokeWidth=1.4;fontSize=22;fontColor=#17212B;" parent="1" vertex="1">
+          <mxGeometry x="780" y="1080" width="360" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-a60677a009354c72b621370ddbfbaaaa-96" value="Khảo sát sở thích&#10;mua sắm" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;fillColor=#EAF2FA;strokeColor=#6488AA;strokeWidth=1.4;fontSize=22;fontColor=#17212B;" parent="1" vertex="1">
+          <mxGeometry x="780" y="2130" width="360" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-a60677a009354c72b621370ddbfbaaaa-97" value="" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;rounded=0;strokeColor=#526174;strokeWidth=1.4;startArrow=none;endArrow=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;jumpStyle=arc;jumpSize=5;" parent="1" edge="1" source="uc-a60677a009354c72b621370ddbfbaaaa-4" target="uc-a60677a009354c72b621370ddbfbaaaa-95">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-a60677a009354c72b621370ddbfbaaaa-98" value="" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;rounded=0;strokeColor=#526174;strokeWidth=1.4;startArrow=none;endArrow=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;jumpStyle=arc;jumpSize=5;" parent="1" edge="1" source="uc-a60677a009354c72b621370ddbfbaaaa-4" target="uc-a60677a009354c72b621370ddbfbaaaa-96">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>

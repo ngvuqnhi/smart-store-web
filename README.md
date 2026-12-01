@@ -1,6 +1,6 @@
 # Smart Store Web
 
-Trạng thái đối chiếu code/tài liệu: **25/11/2026**.
+Trạng thái đối chiếu code/tài liệu: **01/12/2026**.
 
 Website tìm kiếm sản phẩm, so sánh giá cùng cấu hình giữa các nhà bán, gợi ý theo nhu cầu và chuyển sang nhà cung cấp. Production đọc trực tiếp catalog trên database dùng chung của nhóm (Neon, nhánh `develop`, database `web_app`; chuyển từ Supabase ngày 24/11) trong schema `public`: mỗi trang nhà bán là một sản phẩm với một `product_listings` (chào bán), các sản phẩm cùng model gom bằng `product_group_key`.
 
@@ -58,6 +58,9 @@ Bộ mẫu dev/test (`db/dev`, chỉ chạy trên máy): **8 danh mục, 14 sả
 - Hồ sơ, đổi email và mật khẩu (cần mật khẩu hiện tại), tùy chọn ngừng tracking; 7 loại sự kiện, UUID giữ nguyên khi gửi lại, lịch sử theo tài khoản.
 - Gợi ý bằng bộ lọc danh mục/ngân sách/brand/ram/storage; lưu đầu vào, kết quả và giá tại thời điểm đề xuất. Trả `FALLBACK`, `score=null`, `personalized=false`.
 - Chat trả lời theo kịch bản qua provider; lưu hội thoại/tin nhắn/thẻ sản phẩm và tiếp tục hội thoại theo chủ sở hữu.
+- Sản phẩm yêu thích: nút ♡ trên thẻ và trang chi tiết, trang `/favorites` giống danh sách "Đã thích" (sắp xếp, bỏ thích), lưu theo tài khoản.
+- So sánh thông số tối đa 3 sản phẩm cùng danh mục, như các web bán đồ điện tử: đánh dấu "So sánh" ở thẻ, trang chi tiết hoặc Yêu thích; thanh so sánh cuối màn hình có ô "+ Thêm sản phẩm" để tìm và thêm ngay; trang `/compare` ("So sánh A vs B") bày thông số theo nhóm (CPU, RAM, lưu trữ, màn hình, pin, kết nối...), giữ hàng tên sản phẩm khi cuộn, tô dòng khác nhau, "Chỉ xem điểm khác biệt".
+- Khảo sát sở thích 4 câu (lĩnh vực, danh mục, thương hiệu, ngân sách) dạng chọn thẻ: bắt buộc một lần sau khi tạo tài khoản (`/onboarding`), sửa ở trang cá nhân (`/profile/preferences`). Danh mục và thương hiệu lấy từ catalog. Máy chủ AI đọc hồ sơ qua API nội bộ khi đặt `EXPLICIT_PROFILE_SERVICE_TOKEN` (xem [api-contracts.md](docs/api-contracts.md)).
 - Admin xem thống kê, quản lý role/status tài khoản và kiểm tra thời điểm crawl/đồng bộ.
 
 Pipeline của nhóm dữ liệu đã ghi catalog thật; web chưa gửi events sang DE (`synced_at` vẫn NULL), chưa có AI thật/cá nhân hóa. Bộ lọc chưa diễn giải `needsText`; trường này chỉ được lưu. Session lưu trong bộ nhớ ứng dụng, hết hạn sau 30 phút; khởi động lại cần đăng nhập, dữ liệu cá nhân trong DB vẫn còn.
@@ -107,7 +110,7 @@ Có thể đặt `PG_BINDIR`, `TEST_PG_PORT`, `MAVEN_REPO_LOCAL` nếu cần. Th
 
 ## Migration và môi trường thật
 
-`V1__init_schema.sql` thay bản nháp chưa bật Flyway trước đây. **Từ lúc bắt đầu dùng Flyway, không sửa migration đã áp dụng**; thay đổi tiếp theo phải có migration mới. `db/dev` (chỉ dev/test) đã dùng V2–V5_4 cho dữ liệu mẫu nên migration chung thứ hai là **V6** (`V6__account_verification.sql`, 25/11: số điện thoại, thời điểm xác thực, bảng `verification_codes`; tài khoản có sẵn được coi là đã xác thực email); thay đổi tiếp theo dùng **V7**. Nếu đã tự chạy DDL cũ trước đó, dùng database local mới hoặc lập migration chuyển đổi riêng; không tự reset/baseline database cũ.
+`V1__init_schema.sql` thay bản nháp chưa bật Flyway trước đây. **Từ lúc bắt đầu dùng Flyway, không sửa migration đã áp dụng**; thay đổi tiếp theo phải có migration mới. `db/dev` (chỉ dev/test) đã dùng V2–V5_4 cho dữ liệu mẫu nên migration chung thứ hai là **V6** (`V6__account_verification.sql`, 25/11: số điện thoại, thời điểm xác thực, bảng `verification_codes`; tài khoản có sẵn được coi là đã xác thực email); **V7** (`V7__explicit_profiles.sql`, 01/12) thêm bảng `explicit_profiles` cho khảo sát sở thích; **V8** (`V8__favorites.sql`, 01/12) thêm bảng `favorites` cho sản phẩm yêu thích; thay đổi tiếp theo dùng **V9**. Nếu đã tự chạy DDL cũ trước đó, dùng database local mới hoặc lập migration chuyển đổi riêng; không tự reset/baseline database cũ.
 
 `db/dev/V2__sample_catalog.sql` chỉ nạp ở dev/test. Production chỉ đọc `db/migration`; không chuyển database đã nạp seed dev sang production. Chỉ bật profile `prod` khi triển khai thật, không bật kèm dev/test. Profile này yêu cầu SHARED_DB_URL/SHARED_DB_USERNAME/SHARED_DB_PASSWORD, cookie Secure và chỉ tạo tài khoản thử khi đặt `DEMO_ACCOUNTS=true`. Provision Admin thật qua quy trình vận hành riêng; chưa có luồng bootstrap Admin production. Trước khi mở công khai cần phân quyền DB riêng cho migration/pipeline/web, giới hạn tốc độ đăng nhập và chốt triển khai session nếu chạy nhiều instance.
 
@@ -148,7 +151,7 @@ Nếu lỡ chạy dữ liệu mẫu trên database dùng chung bằng cách khá
 - [Use case](docs/diagrams/use-case-final.drawio), [ERD Chen](docs/diagrams/erd-chen-final.drawio), [schema](docs/diagrams/schema-decimal.drawio).
 - [Đối chiếu use case → dữ liệu](docs/diagram-data-mapping.md), [quyết định thiết kế](docs/diagram-review.md).
 
-Đọc [bảng đối chiếu 25 use case](docs/diagram-data-mapping.md) để biết chức năng nào đã chạy và đang dùng bộ lọc/kịch bản mẫu. `api-contracts.md` mô tả hành vi code hiện tại; `gold-data-requirements.md` là hợp đồng còn cần thống nhất với DE/AI. Từ 25/11 các bản vẽ chỉ thể hiện chức năng đang chạy; AI, cá nhân hóa và gửi sự kiện cho nhóm dữ liệu để tính sau.
+Đọc [bảng đối chiếu 28 use case](docs/diagram-data-mapping.md) để biết chức năng nào đã chạy và đang dùng bộ lọc/kịch bản mẫu. `api-contracts.md` mô tả hành vi code hiện tại; `gold-data-requirements.md` là hợp đồng còn cần thống nhất với DE/AI. Từ 25/11 các bản vẽ chỉ thể hiện chức năng đang chạy; AI, cá nhân hóa và gửi sự kiện cho nhóm dữ liệu để tính sau.
 
 Java theo MVC, chia theo chức năng `user`, `product`, `cart`, `tracking`, `recommendation`, `chatbot`, `admin`; mỗi chức năng gồm `controller/` (nhận request), `service/` (nghiệp vụ), `repository/` (SQL), `dto/` (dữ liệu vào/ra), xem [docs/architecture.md](docs/architecture.md). `common` chứa JSON/lỗi dùng chung, `config` chứa bảo mật và cấu hình. Thymeleaf ở `templates`, JavaScript/CSS ở `static`. JDBC dùng SQL tham số hóa; không có Hibernate tự sửa schema. `RecommendationProvider` và `ChatProvider` là điểm thay thế khi nối service thật.
 

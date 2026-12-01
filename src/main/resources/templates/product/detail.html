@@ -23,6 +23,10 @@
         <a class="button" th:href="@{/api/v1/offers/{id}/redirect(id=${own.id})}" th:attr="data-outbound-offer=${own.id}" rel="nofollow noopener" target="_blank" th:text="${'Xem tại ' + own.supplierName}"></a>
       </div>
     </div>
+    <div class="detail-secondary-actions">
+      <button type="button" class="button favorite-button detail-favorite" aria-pressed="false" th:attr="data-favorite=${product.id}"><svg class="icon"><use th:href="@{/images/icons.svg#heart}"/></svg><span data-favorite-label>Yêu thích</span></button>
+      <button type="button" class="button compare-button" aria-pressed="false" th:attr="data-compare=${product.id},data-compare-name=${product.name},data-compare-image=${product.images.isEmpty() ? null : product.images[0]},data-compare-category=${product.topCategoryId},data-compare-category-name=${product.topCategoryName}"><svg class="icon"><use th:href="@{/images/icons.svg#compare}"/></svg><span>So sánh</span></button>
+    </div>
     <section class="spec-section" th:if="${!product.specs.isEmpty()}">
       <h2>Thông số kỹ thuật</h2>
       <p class="muted spec-source" th:if="${product.specsFrom != null}" th:text="${'Theo thông tin của ' + product.specsFrom + ' (cùng model)'}"></p>

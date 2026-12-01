@@ -88,6 +88,7 @@ public class CatalogIndex {
             List<Supplier> suppliers,
             Map<Long, List<Long>> groupMembers,
             Set<String> siteImages,
+            Map<String, Category> categoryByCode,
             Instant loadedAt) {
         /**
          * Các khóa danh mục mà mục này bao gồm: các danh mục cùng tên (gộp) và danh mục con của chúng. Khóa lạ: chính nó.
@@ -253,6 +254,10 @@ public class CatalogIndex {
                 members.computeIfAbsent(first, k -> new ArrayList<>()).add(key));
         Map<Long, Set<Long>> categoryKeys = new HashMap<>();
         Map<Long, Category> categories = new HashMap<>();
+        // Mã danh mục của pipeline (laptop, computer_monitors...) → mục đã gộp; mã ổn định hơn khóa (khóa đổi sau mỗi
+        // lần
+        // nạp lại) nên hồ sơ sở thích lưu mã.
+        Map<String, Category> categoryByCode = new HashMap<>();
         for (List<CategoryRow> same : byName.values()) {
             long first = canonical.get(same.getFirst().key());
             Set<Long> covered = new HashSet<>(members.get(first));
@@ -279,6 +284,7 @@ public class CatalogIndex {
             for (CategoryRow row : same) {
                 categories.put(row.key(), category);
                 categoryKeys.put(row.key(), frozen);
+                if (row.code() != null) categoryByCode.put(row.code(), category);
             }
         }
         List<Supplier> suppliers = catalog.retailers().stream()
@@ -298,6 +304,7 @@ public class CatalogIndex {
                 suppliers,
                 groupMembers,
                 siteImages,
+                categoryByCode,
                 Instant.now());
         log.info(
                 "Đã nạp chỉ mục catalog: {} sản phẩm, {} danh mục, {} nhà bán trong {} ms",

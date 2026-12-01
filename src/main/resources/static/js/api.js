@@ -49,6 +49,9 @@
         }
         // Tài khoản quản trị chỉ xem cửa hàng; CSS dựa vào class này để ẩn giỏ hàng, trợ lý, nút thêm vào giỏ.
         document.documentElement.classList.toggle('is-admin', isAdmin());
+        // Khảo sát sở thích bắt buộc một lần: khách hàng chưa làm được đưa tới trang khảo sát từ bất kỳ trang nào.
+        const surveyPending = state.user?.role === 'CUSTOMER' && state.user.explicitProfileCompleted === false;
+        if (surveyPending && location.pathname !== '/onboarding') window.storeApi.navigate('/onboarding');
         return state;
     })();
     ready.catch(error => window.storeToast?.(error.message));
@@ -57,5 +60,9 @@
     }
     // Chuyển trang qua một hàm riêng để test thay được (jsdom không hỗ trợ điều hướng thật).
     const navigate = url => window.location.assign(url);
-    window.storeApi = {state, request, money, element, ready, isAdmin, navigate};
+    // Trang sau khi đăng nhập hoặc xác thực xong: quản trị viên vào trang quản trị; khách hàng chưa làm khảo sát sở thích vào
+    // trang khảo sát, còn lại vào trang cá nhân.
+    const landing = result =>
+        result?.role === 'ADMIN' ? '/admin' : result?.explicitProfileCompleted === false ? '/onboarding' : '/profile';
+    window.storeApi = {state, request, money, element, ready, isAdmin, navigate, landing};
 })();

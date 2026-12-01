@@ -2,6 +2,7 @@ package vn.nhom05.smartstore.common;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
@@ -18,6 +19,16 @@ public class Json {
             return mapper.writeValueAsString(object);
         } catch (Exception e) {
             throw new IllegalArgumentException("Invalid JSON", e);
+        }
+    }
+
+    /** Mảng chuỗi JSON đã lưu (ví dụ ["education","gaming"]); null là mảng rỗng. */
+    public List<String> strings(String text) {
+        if (text == null) return List.of();
+        try {
+            return List.copyOf(mapper.readValue(text, new TypeReference<List<String>>() {}));
+        } catch (Exception e) {
+            throw new IllegalStateException("Invalid stored JSON", e);
         }
     }
 

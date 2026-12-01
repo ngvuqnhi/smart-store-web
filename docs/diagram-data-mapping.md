@@ -1,6 +1,6 @@
 # Đối chiếu use case → ERD → schema
 
-Đối chiếu code và dữ liệu thật ngày **25/11/2026** (database `web_app` trên Neon, chép nguyên từ Supabase ngày 24/11) theo [use-case-final.drawio](diagrams/use-case-final.drawio). Đối chiếu đủ **25 use case đang chạy**; không suy ra mỗi chức năng hoặc actor phải có một bảng riêng. Từ 25/11 sơ đồ chỉ vẽ chức năng đang chạy: “Cá nhân hóa đề xuất” và “Gửi sự kiện hành vi sang hệ thống DE” đã bỏ khỏi sơ đồ (chưa làm, để tính sau; cột `personalized`, `synced_at` vẫn có trong database).
+Đối chiếu code và dữ liệu thật ngày **25/11/2026** (thêm ba use case mới ngày 01/12/2026) (database `web_app` trên Neon, chép nguyên từ Supabase ngày 24/11) theo [use-case-final.drawio](diagrams/use-case-final.drawio). Đối chiếu đủ **28 use case đang chạy**; không suy ra mỗi chức năng hoặc actor phải có một bảng riêng. Từ 25/11 sơ đồ chỉ vẽ chức năng đang chạy: “Cá nhân hóa đề xuất” và “Gửi sự kiện hành vi sang hệ thống DE” đã bỏ khỏi sơ đồ (chưa làm, để tính sau; cột `personalized`, `synced_at` vẫn có trong database).
 
 Catalog (danh mục, sản phẩm, nhóm model, tin đăng, giá, nhà bán, thông số) là các bảng `public` do pipeline của nhóm dữ liệu ghi; web chỉ đọc. Dữ liệu phát sinh từ website nằm ở schema `app`. Cột “Trạng thái hiện tại” mô tả mức đã chạy trên dữ liệu thật.
 
@@ -21,6 +21,9 @@ Catalog (danh mục, sản phẩm, nhóm model, tin đăng, giá, nhà bán, th�
 | Đăng nhập | app.users; phiên ở tầng ứng dụng | Nhận email hoặc số điện thoại; kiểm tra tài khoản ACTIVE, đã xác thực và tạo phiên. Không biến Đăng nhập thành một thực thể nghiệp vụ riêng. | Đã có Spring Security session; tài khoản chưa xác thực được chuyển tới trang xác thực; có hai tài khoản thử cố định. |
 | Đặt lại mật khẩu khi quên | app.users.password_hash; app.verification_codes (RESET_PASSWORD) | Gửi mã tới email/số đã xác thực của tài khoản ACTIVE; mã đúng thì lưu mật khẩu mới. Luôn trả cùng một câu để không lộ email/số nào đã đăng ký. | Đã có (trang “Quên mật khẩu”). |
 | Đăng xuất | phiên ở tầng ứng dụng | Hủy phiên; không xóa users, carts hoặc lịch sử. | Đã có POST logout và CSRF. |
+| Khảo sát sở thích mua sắm | app.explicit_profiles; categories, products.brand | Mỗi tài khoản một hồ sơ do người dùng chọn: lĩnh vực 1–2 (mục đầu là chính), danh mục ≤ 4 và thương hiệu ≤ 3 lấy mã từ catalog, khoảng ngân sách; profile_version tăng mỗi lần lưu. Không phải bộ lọc. | Đã có (trang `/onboarding` bắt buộc một lần, sửa ở `/profile/preferences`; API nội bộ cho AI). |
+| Lưu và xem sản phẩm yêu thích | app.favorites; products, product_listings, snapshots | Một dòng cho mỗi (tài khoản, sản phẩm); product_key là mã logic tới catalog; giá và tình trạng lấy theo catalog hiện tại. | Đã có (nút ♡, trang `/favorites`, tối đa 500). |
+| So sánh thông số nhiều sản phẩm | products, product_specifications, product_listings, snapshots | Đọc catalog cho tối đa 3 sản phẩm cùng danh mục; RAM/ổ cứng theo cấu hình web đọc được, thông số nhà bán ghép theo tên và chia nhóm (CPU, RAM, lưu trữ, màn hình...). Không lưu database. | Đã có (trang `/compare`, thanh so sánh có ô thêm sản phẩm, ai cũng dùng được). |
 | Quản lý giỏ nhu cầu | app.carts, app.cart_items; product_listings | Giỏ theo tài khoản, lưu database; số lượng nhu cầu 1–99, không giữ hàng. listing_key là mã logic tới tin đăng. | Đã có; món hết hàng, chưa có giá hoặc tin đã rời catalog vẫn giữ, nằm ở mục “Sản phẩm không khả dụng” cuối giỏ (làm mờ, không tính vào tổng, xóa được), có hàng lại thì tự mua được lại. |
 | Xem lịch sử đã xem và lịch sử đề xuất | app.events, recommendation_requests, recommendation_results | Lịch sử theo user_id từ phiên xác thực; không xóa sau khi gửi nhóm dữ liệu. | Trang cá nhân hiện các sự kiện gần nhất và 100 yêu cầu đề xuất gần nhất. |
 | Xem lại và tiếp tục hội thoại | app.chat_conversations, chat_messages, chat_message_products | Chỉ tài khoản sở hữu xem/tiếp tục; giữ thứ tự tin nhắn. | Đã có lịch sử (100 hội thoại gần nhất) và tiếp tục hội thoại. |
@@ -34,7 +37,7 @@ Catalog (danh mục, sản phẩm, nhóm model, tin đăng, giá, nhà bán, th�
 
 ## Ánh xạ ERD Chen sang bảng
 
-ERD có **13 thực thể và 18 quan hệ** (thêm quan hệ đệ quy danh mục cha). Schema vẽ **17 bảng, 16 FK và 6 mã logic** (nét đứt, có cả trên sheet tổng quan): 7 bảng catalog `public` (chỉ các cột web dùng) với 7 FK do pipeline quản lý, 10 bảng `app` với 9 FK (8 trong V1, `verification_codes.user_id` trong V6). 6 tham chiếu từ app tới catalog là mã logic dạng chữ, không có FK vì pipeline cấp lại khóa khi nạp lại.
+ERD có **14 thực thể và 20 quan hệ** (thêm quan hệ đệ quy danh mục cha; HỒ SƠ SỞ THÍCH là thực thể yếu qua CÓ HỒ SƠ, YÊU THÍCH nối NGƯỜI DÙNG và SẢN PHẨM). Schema vẽ **19 bảng, 18 FK và 7 mã logic** (nét đứt, có cả trên sheet tổng quan): 7 bảng catalog `public` (chỉ các cột web dùng) với 7 FK do pipeline quản lý, 12 bảng `app` với 11 FK (8 trong V1, `verification_codes.user_id` trong V6, `explicit_profiles.user_id` trong V7, `favorites.user_id` trong V8). 7 tham chiếu từ app tới catalog là mã logic dạng chữ, không có FK vì pipeline cấp lại khóa khi nạp lại.
 
 | Thực thể Chen | Bảng |
 | --- | --- |
@@ -57,4 +60,4 @@ Ba quan hệ N–N có thuộc tính sinh thêm bảng liên kết:
 
 QUAN SÁT GIÁ là thực thể yếu: hai khóa bộ phận date_key và crawl_batch_key phân biệt lần quan sát trong một tin đăng; khóa duy nhất đầy đủ là (listing_key, date_key, crawl_batch_key), bảng có thêm khóa thay thế listing_observation_key. Các quan hệ 1–N ánh xạ FK vào phía N; một người có tối đa một giỏ dùng carts.user_id NOT NULL UNIQUE. Khách chưa đăng ký không có dòng users bắt buộc; events và recommendation_requests cho phép user_id NULL.
 
-[ERD Chen](diagrams/erd-chen-final.drawio) · [Schema](diagrams/schema-decimal.drawio) · `python3 scripts/check-schema.py` kiểm tra sơ đồ schema khớp V1, V6 và bản sao catalog, đủ 6 mã logic trên tổng quan. Đề xuất chọn bằng bộ lọc (FALLBACK, personalized=false), chat trả lời theo kịch bản; AI, cá nhân hóa và gửi sự kiện cho nhóm dữ liệu chưa triển khai.
+[ERD Chen](diagrams/erd-chen-final.drawio) · [Schema](diagrams/schema-decimal.drawio) · `python3 scripts/check-schema.py` kiểm tra sơ đồ schema khớp V1, V6, V7, V8 và bản sao catalog, đủ 7 mã logic trên tổng quan. Đề xuất chọn bằng bộ lọc (FALLBACK, personalized=false), chat trả lời theo kịch bản; AI, cá nhân hóa và gửi sự kiện cho nhóm dữ liệu chưa triển khai.

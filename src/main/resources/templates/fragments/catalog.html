@@ -17,6 +17,7 @@
 </div>
 
 <article th:fragment="card(p)" class="product-card">
+  <button type="button" class="favorite-button card-favorite" aria-pressed="false" th:attr="data-favorite=${p.id},aria-label=${'Lưu ' + p.name + ' vào Yêu thích'}"><svg class="icon"><use th:href="@{/images/icons.svg#heart}"/></svg></button>
   <a class="product-image-link" th:href="@{/products/{id}(id=${p.id})}" th:attr="aria-label=${'Xem ' + p.name}">
     <div th:replace="~{fragments/catalog :: media(${p.icon}, ${p.imageUrl})}"></div>
   </a>
@@ -28,6 +29,7 @@
     <h3><a th:href="@{/products/{id}(id=${p.id})}" th:text="${p.name}" th:title="${p.name}"></a></h3>
     <p class="product-supplier"><span th:if="${p.brand != null}" th:text="${p.brand}"></span><th:block th:if="${p.brand != null}"> · </th:block><span th:text="${p.bestOffer().supplierName}"></span></p>
     <div class="price-row"><strong class="price" th:text="${p.bestOffer().formattedPrice()}"></strong><span class="stock" th:classappend="${p.bestOffer().stockClass()}" th:text="${p.bestOffer().stockLabel()}"></span></div>
+    <label class="compare-check"><input type="checkbox" th:attr="data-compare=${p.id},data-compare-name=${p.name},data-compare-image=${p.imageUrl},data-compare-category=${p.topCategoryId},data-compare-category-name=${p.topCategoryName}"><span>So sánh</span></label>
     <div class="card-actions"><a class="button" th:href="@{/products/{id}(id=${p.id})}">Xem chi tiết</a><button type="button" class="button button-primary add-button" th:disabled="${!p.bestOffer().available()}" th:attr="data-add-cart=${p.bestOffer().id},aria-label=${'Thêm ' + p.name + ' vào giỏ'}"><svg class="icon"><use th:href="@{/images/icons.svg#plus}"/></svg></button></div>
   </div>
 </article>

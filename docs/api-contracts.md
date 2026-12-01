@@ -1,6 +1,6 @@
 # Hợp đồng API hiện hành
 
-Đối chiếu controller, service, Spring Security và JavaScript ngày **25/11/2026**.
+Đối chiếu controller, service, Spring Security và JavaScript ngày **01/12/2026**.
 
 Backend đã triển khai với PostgreSQL và dữ liệu mẫu. Các route dưới đây là hợp đồng hiện chạy; phần tích hợp Gold/AI vẫn chờ. Base path `/api/v1`. JSON UTF-8; mọi cột tiền trả **chuỗi decimal luôn đúng 2 số lẻ**, ví dụ `"25990000.00"` (kể cả tổng giỏ rỗng `"0.00"`), ánh xạ `BigDecimal` ↔ `NUMERIC`. Serializer áp dụng cho mọi `BigDecimal` (kể cả score nếu sau này có giá trị), làm tròn về 2 số lẻ và không dùng dạng mũ dù nguồn ghi bao nhiêu số lẻ. Trình duyệt cũng nhận được giá nhiều số lẻ (`"1690000.0000"`). UUID là chuỗi. Không có stock số lượng, rating giả hoặc score trong catalog.
 
@@ -104,6 +104,42 @@ Các route cần đăng nhập bằng tài khoản CUSTOMER và kiểm tra chủ
 - `POST /conversations/{id}/messages` với `{ "content": "Laptop dưới 20 triệu" }` → toàn bộ tin nhắn sau thêm cặp USER/ASSISTANT. content không được chỉ có khoảng trắng, tối đa 2000 ký tự; widget hiện giới hạn 200 ký tự.
 
 Provider hiện là kịch bản, tìm mã danh mục (như laptop) trong câu đã bỏ dấu để gắn tối đa 3 thẻ; không diễn giải ngân sách trong câu chat. Mỗi lần gửi: lưu tin USER (khóa dòng conversation, cấp sequence_no tiếp theo), gọi provider ngoài transaction, rồi lưu tin ASSISTANT trong transaction thứ hai. Provider lỗi hoặc trả lời rỗng: 502, tin USER vẫn được lưu. productIds trùng hoặc không có/đã ngừng bán trong catalog bị bỏ qua, không gây lỗi. Chưa có idempotency key cho gửi tin nhắn: client không tự retry POST. Có thể thêm mới hội thoại qua API; widget mở hội thoại mới nhất và trang profile cho tiếp tục hội thoại cũ. Widget có nút "+ Mới" để bắt đầu hội thoại mới. GET messages trả toàn bộ tin nhắn, chưa phân trang.
+
+## Sản phẩm yêu thích
+
+Chỉ khách hàng (CUSTOMER), mã tài khoản lấy từ phiên. Lưu theo sản phẩm (mã thẻ sản phẩm), tối đa 500 mục; giá và tình trạng luôn lấy theo catalog hiện tại.
+
+- `GET /favorites` → mảng `{productId, name, addedAt, product}` mới lưu trước; `product` là thẻ sản phẩm như trang danh sách (tên, hãng, danh mục, ảnh, số nơi bán, `bestOffer`), null khi sản phẩm đã rời catalog (mục vẫn giữ để khách tự bỏ).
+- `GET /favorites/ids` → mảng mã sản phẩm, để tô trái tim trên các trang danh sách.
+- `PUT /favorites/{productId}` (CSRF) → `{productId, favorite:true, count}`; lưu lại sản phẩm đã có không tạo dòng mới; sản phẩm không có trong catalog 404; quá 500 mục 409.
+- `DELETE /favorites/{productId}` (CSRF) → `{productId, favorite:false, count}`; bỏ được cả mục đã rời catalog.
+- Trang `/favorites` (chỉ khách hàng) vẽ danh sách bằng JS: sắp xếp theo mới lưu, giá, tên; bỏ thích; đánh dấu so sánh. Khách chưa đăng nhập bấm ♡ thì sang trang đăng nhập; admin không có nút ♡.
+
+## So sánh sản phẩm
+
+Làm theo cách các web bán đồ điện tử (CellphoneS, Thế Giới Di Động, FPT Shop) đang làm. Trang `/compare?ids=1,2,3` công khai (khách chưa đăng nhập cũng xem được), render phía máy chủ từ `CatalogService.compare`, tiêu đề trang dạng "So sánh A vs B". Tối đa 3 sản phẩm theo thứ tự chọn, bỏ mã trùng; mã không còn trong catalog bị bỏ và có ghi chú; quá 3 thì bỏ phần sau và có ghi chú; khác danh mục lớn (mở từ link cũ) thì cảnh báo.
+
+- Dòng "Giá và nơi bán": giá tốt nhất (cột rẻ nhất được tô), tình trạng, số nơi bán.
+- Dòng "Cấu hình chính": RAM và ổ cứng web đã đọc được (`ProductConfig`, cùng cách đọc với so giá cùng cấu hình), nên luôn so được kể cả khi nhà bán ghi thông số khác tên.
+- Thông số nhà bán chia nhóm như trang so sánh của các web bán đồ điện tử: Đồ họa (GPU), Bộ xử lý (CPU), RAM, Lưu trữ, Màn hình, Pin và sạc, Kết nối và cổng, Âm thanh và camera, Thiết kế và trọng lượng, Hệ điều hành, Thông tin khác (theo từ khóa trong tên thông số đã bỏ dấu). Tên thông số giống nhau được ghép một dòng; trong nhóm, thông số mọi sản phẩm cùng có xếp trước; ô thiếu hiện "—". Dòng có giá trị khác nhau (bỏ qua khoảng trắng, "16GB" = "16 GB") được tô nền; "Chỉ xem điểm khác biệt" ẩn dòng giống nhau và cả nhóm không có điểm khác.
+- Hàng tên, giá của các sản phẩm luôn hiện khi cuộn bảng; còn chỗ thì có cột "+ Thêm sản phẩm" mở hộp tìm sản phẩm cùng danh mục.
+- Chọn sản phẩm bằng ô "So sánh" trên thẻ sản phẩm, trang chi tiết, trang Yêu thích. **Chỉ so sánh sản phẩm cùng danh mục lớn, không bắt buộc cùng loại**: danh mục lớn là cấp cao nhất của cây danh mục (`CatalogService.topCategory`; thẻ và chi tiết sản phẩm có `topCategoryId`, `topCategoryName`). Laptop so được với máy tính để bàn (cùng "Máy tính"), CPU với card đồ họa (cùng "Linh kiện máy tính"); đang so sánh máy tính mà chọn màn hình thì bị chặn và nhắc "Xóa hết" để chọn danh mục khác. Thanh so sánh cuối màn hình có tiêu đề ("So sánh máy tính (2)"), các ô sản phẩm, ô "+ Thêm sản phẩm" (mở hộp tìm `GET /api/v1/products?q=&category=<danh mục lớn>`, gồm cả danh mục con), nút thu gọn, "So sánh ngay" (cần ít nhất 2) và "Xóa hết". Danh sách đang chọn là trạng thái tạm của trình duyệt (`localStorage`, khóa `smart-store.compare.v1`). Không có API hay bảng database riêng.
+
+## Hồ sơ sở thích (khảo sát 4 câu)
+
+Explicit Profile v1 theo đặc tả của nhóm AI. Khách hàng **bắt buộc làm một lần** sau khi tạo tài khoản và sửa lại ở trang cá nhân; admin không có hồ sơ. AI chỉ dùng hồ sơ làm ngữ cảnh mềm (cách hỏi, tiêu chí so sánh, ưu tiên nhẹ), không biến thành bộ lọc, và yêu cầu trong lượt chat luôn thắng hồ sơ. Khóa JSON của mục này là snake_case như đặc tả.
+
+| Route | Ai gọi | Kết quả |
+| --- | --- | --- |
+| `GET /me/explicit-profile/options` | CUSTOMER | `domains` (11 mã cố định, kèm `label`, `description`), `categories` (16 danh mục nhiều sản phẩm nhất của catalog: `code`, `label`, `product_count`, `icon`), `brands` (24 thương hiệu nhiều sản phẩm nhất của catalog, cuối danh sách là `other`), `budget_bands` (7 khoảng: `code`, `label`, `min_vnd`, `max_vnd`), `limits` (`min_domains` 1, `max_domains` 2, `max_brands` 3, `max_categories` 4) |
+| `GET /me/explicit-profile` | CUSTOMER | `{profile_version, completed, domains:[{code,label,priority}], preferred_brands:[{code,label}], preferred_categories:[{code,label}], budget_band:{code,label,min_vnd,max_vnd}, updated_at}`. Chưa làm khảo sát: `completed:false`, `profile_version` 0, mảng rỗng, `budget_band` null |
+| `PUT /me/explicit-profile` | CUSTOMER, có CSRF | Body `{domains, preferred_brands, preferred_categories, budget_band}` thay toàn bộ hồ sơ, `profile_version` tăng 1; trả như GET |
+| `GET /internal/subjects/{id}/explicit-profile` | Máy chủ AI, header `Authorization: Bearer <EXPLICIT_PROFILE_SERVICE_TOKEN>` | `{profile_version, generated_at, explicit_profile:{domains, preferred_brands, preferred_categories, budget_band:{code,min_vnd,max_vnd}}}`: chỉ mã, không nhãn, không dữ liệu tài khoản. Chưa có hồ sơ: 200 với `profile_version` 0 và giá trị rỗng |
+
+- **Kiểm tra khi lưu** (sai trả 400, không lưu gì): `domains` 1–2 mã trong 11 mã, mã đầu là chính; `preferred_brands` 0–3 mã có trong catalog hoặc `other`; `preferred_categories` 0–4 mã danh mục có trong catalog (mã của mục đã gộp được đổi về mã đại diện, chọn hai mã cùng một mục là trùng); `budget_band` null hoặc một trong `under_10m`, `10m_15m`, `15m_20m`, `20m_30m`, `30m_50m`, `over_50m`, `flexible`; không chọn trùng, không có trường lạ như `user_id`. Giao diện còn bắt chọn một khoảng ngân sách (có `flexible` cho người chưa chắc).
+- **Mã danh mục và thương hiệu** lấy từ catalog lúc lưu. Danh mục dùng mã của pipeline (ví dụ `laptop`), không dùng khóa vì khóa đổi sau mỗi lần nạp lại. Thương hiệu dùng tên bỏ dấu, chữ thường, nối bằng gạch ngang (`Lenovo` → `lenovo`, `Cooler Master` → `cooler-master`). Mã đã lưu mà không còn trong catalog vẫn được trả lại để người dùng tự bỏ chọn.
+- **Bắt buộc một lần**: `GET /me` và phản hồi đăng nhập, xác thực có thêm `explicitProfileCompleted`. Khách hàng có giá trị `false` được giao diện đưa tới `/onboarding` từ bất kỳ trang nào. Tài khoản có từ trước cũng làm khảo sát một lần ở lần đăng nhập sau.
+- **API nội bộ cho AI**: `id` là mã tài khoản (UUID) do web gửi kèm khi gọi AI. Token là chuỗi ngẫu nhiên ít nhất 32 ký tự đặt trong biến môi trường `EXPLICIT_PROFILE_SERVICE_TOKEN`; để trống thì route trả 404, sai token trả 401, phiên đăng nhập của khách không thay được token. AI đọc một lần ở đầu mỗi lượt chat, giữ `profile_version` cho cả lượt; lỗi hoặc hết giờ thì chạy như chưa cá nhân hóa.
 
 ## Quản trị
 

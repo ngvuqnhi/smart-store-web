@@ -343,7 +343,7 @@
                     });
                     sessionStorage.removeItem(key);
                     if (result.authenticated) {
-                        api.navigate(result.role === 'ADMIN' ? '/admin' : '/profile');
+                        api.navigate(api.landing(result));
                         return;
                     }
                     // Đã xác thực nhưng không đăng nhập được: tài khoản đang bị khóa.
@@ -427,8 +427,8 @@
                 }
                 throw error;
             }
-            // Quản trị viên vào thẳng trang quản trị; khách hàng vào trang cá nhân.
-            api.navigate(result?.role === 'ADMIN' ? '/admin' : '/profile');
+            // Quản trị viên vào thẳng trang quản trị; khách hàng vào trang cá nhân (hoặc khảo sát nếu chưa làm).
+            api.navigate(api.landing(result));
         });
         const loginForm = document.getElementById('login-form');
         if (loginForm && new URLSearchParams(location.search).has('registered')) {
@@ -493,6 +493,7 @@
                 password: 'Đã đổi mật khẩu. Lần đăng nhập sau dùng mật khẩu mới.',
                 'verified-email': 'Đã xác thực email.',
                 'verified-sms': 'Đã xác thực số điện thoại.',
+                preferences: 'Đã lưu sở thích mua sắm. Trợ lý dùng câu trả lời mới từ lượt tư vấn tiếp theo.',
             };
             const changed = new URLSearchParams(location.search).get('changed');
             if (Object.hasOwn(messages, changed)) {
@@ -640,7 +641,7 @@
             const shown = events.filter(
                 event =>
                     !duplicatePageView(event, events) &&
-                    !(event.type === 'page_view' && /^\/profile(\/|$)/.test(event.path)),
+                    !(event.type === 'page_view' && /^\/(profile|onboarding)(\/|$)/.test(event.path)),
             );
             for (const event of shown) {
                 const {text, href} = describeEvent(event);

@@ -1,8 +1,8 @@
 # Mô hình dữ liệu
 
-Cập nhật **25/11/2026** theo code và dữ liệu thật trên Neon (database `web_app`, chép nguyên từ Supabase ngày 24/11). Web đọc catalog từ các bảng `public` do pipeline của nhóm dữ liệu ghi, và chỉ ghi vào schema `app` của mình. Sơ đồ [schema-decimal.drawio](diagrams/schema-decimal.drawio) và [ERD Chen](diagrams/erd-chen-final.drawio) vẽ theo mô hình này (cập nhật 23/11); thiết kế ban đầu ngày 04/11 (catalog riêng trong schema `serving`: sản phẩm → biến thể → chào bán) và lý do thay đổi được ghi trong [diagram-review.md](diagram-review.md).
+Cập nhật **01/12/2026** theo code và dữ liệu thật trên Neon (database `web_app`, chép nguyên từ Supabase ngày 24/11). Web đọc catalog từ các bảng `public` do pipeline của nhóm dữ liệu ghi, và chỉ ghi vào schema `app` của mình. Sơ đồ [schema-decimal.drawio](diagrams/schema-decimal.drawio) và [ERD Chen](diagrams/erd-chen-final.drawio) vẽ theo mô hình này (cập nhật 23/11); thiết kế ban đầu ngày 04/11 (catalog riêng trong schema `serving`: sản phẩm → biến thể → chào bán) và lý do thay đổi được ghi trong [diagram-review.md](diagram-review.md).
 
-- [Đối chiếu 25 use case với dữ liệu](diagram-data-mapping.md), [dữ liệu cần từ nhóm dữ liệu](gold-data-requirements.md).
+- [Đối chiếu 28 use case với dữ liệu](diagram-data-mapping.md), [dữ liệu cần từ nhóm dữ liệu](gold-data-requirements.md).
 - Cách web đọc và hiển thị catalog: [architecture.md](architecture.md).
 
 ## Phạm vi và quyền ghi
@@ -10,7 +10,7 @@ Cập nhật **25/11/2026** theo code và dữ liệu thật trên Neon (databas
 | Schema | Bên ghi | Nội dung |
 | --- | --- | --- |
 | `public` | Pipeline (nhóm dữ liệu) | Catalog thật: danh mục, nhà bán, sản phẩm, tin đăng, lịch sử giá, thông số. **Web chỉ đọc.** Pipeline ghi vào đây khi còn ở Supabase; trên Neon chưa có bên cập nhật (xem dưới). |
-| `app` | Website (Flyway `db/migration`) | Tài khoản, giỏ nhu cầu, sự kiện, yêu cầu/kết quả đề xuất, hội thoại. |
+| `app` | Website (Flyway `db/migration`) | Tài khoản, giỏ nhu cầu, sự kiện, yêu cầu/kết quả đề xuất, hội thoại, hồ sơ sở thích, sản phẩm yêu thích. |
 | `serving` | Không ai | Còn sót từ thiết kế cũ do V1 tạo; trên database dùng chung 6 bảng đều trống và không bảng nào tham chiếu. Ở dev/test, `db/dev` V2–V4 vẫn nạp catalog mẫu vào đây rồi V5 chép sang bản sao `public`. |
 
 ## Database dùng chung (Neon)
@@ -61,6 +61,8 @@ Quy ước khi đọc (gom ở `CatalogRepository`):
 | `app.chat_conversations` | PK UUID `id`; `user_id`, tiêu đề, thời điểm tạo/cập nhật. |
 | `app.chat_messages` | PK UUID `id`; thứ tự `sequence_no` (UQ theo hội thoại), sender USER/ASSISTANT, nội dung, model, thời điểm. |
 | `app.chat_message_products` | PK `(message_id, product_key)`; vị trí thẻ (UQ theo tin nhắn). |
+| `app.favorites` | PK `(user_id, product_key)` (user_id FK, xóa theo tài khoản): sản phẩm yêu thích, mỗi sản phẩm một lần, tối đa 500 mục (kiểm tra ở service), thời điểm lưu (V8). `product_key` là mã logic tới `public.products`, không có FK. |
+| `app.explicit_profiles` | PK `user_id` (FK, xóa theo tài khoản): tối đa một hồ sơ sở thích mỗi tài khoản (V7). `domains` 1–2 mã (mục đầu là chính), `preferred_brands` ≤ 3, `preferred_categories` ≤ 4 là mảng jsonb giữ thứ tự chọn; `budget_band` một trong 7 khoảng hoặc NULL; `profile_version` tăng mỗi lần lưu. Chưa có dòng là chưa làm khảo sát. Mã danh mục/thương hiệu lấy từ catalog, không có FK sang `public`. |
 
 Chỉ mục trong V1: unique `lower(users.email)`; V6 thêm unique `users(phone) WHERE phone IS NOT NULL` và `verification_codes(user_id, purpose, created_at)`; chỉ mục cho các cột tham chiếu chưa nằm ở đầu PK/UQ (`listing_key`, `product_key`, `user_id`, `category_key`); `events(user_id, occurred_at)`, `events(session_key, occurred_at)`, `recommendation_requests(user_id, requested_at)` và partial index `events(received_at) WHERE synced_at IS NULL`.
 
@@ -80,7 +82,7 @@ Chỉ mục trong V1: unique `lower(users.email)`; V6 thêm unique `users(phone)
 
 ## Migration, dữ liệu mẫu và kiểm thử
 
-- `db/migration` chạy ở mọi môi trường và chỉ tạo/sửa schema của web. V1 đã áp dụng trên Supabase ngày 13/11 (lịch sử Flyway chép sang Neon cùng dữ liệu, web không chạy lại V1): không sửa V1. V6 (25/11) thêm số điện thoại, thời điểm xác thực và bảng `verification_codes`; thay đổi tiếp theo dùng V7.
+- `db/migration` chạy ở mọi môi trường và chỉ tạo/sửa schema của web. V1 đã áp dụng trên Supabase ngày 13/11 (lịch sử Flyway chép sang Neon cùng dữ liệu, web không chạy lại V1): không sửa V1. V6 (25/11) thêm số điện thoại, thời điểm xác thực và bảng `verification_codes`. V7 (01/12) thêm bảng `explicit_profiles` cho khảo sát sở thích, V8 (01/12) thêm bảng `favorites` cho sản phẩm yêu thích; cả hai đã áp dụng trên Neon (nhánh `develop`) ngày 01/12. Thay đổi tiếp theo dùng V9.
 - `db/dev` chỉ chạy ở dev/test (prod không nạp, `DevDatabaseGuard` chặn profile dev với database không nằm trên máy): V2 nạp catalog mẫu giả lập vào `serving` (link example.com), V3 đổi tên nguồn `nvt` thành Thuận Computer, V4 thêm cột tương thích cho catalog mẫu cũ, V5 dựng bản sao các bảng `public` từ dữ liệu mẫu, V5_1–V5_4 mô phỏng đặc điểm dữ liệu thật (trạng thái danh mục, nhóm cùng model, thông số dạng mã, tin trùng tên của Phong Vũ).
 - Hai tài khoản thử (`DemoAccounts`) bật sẵn ở dev/test; prod chỉ tạo khi `DEMO_ACCOUNTS=true` với mật khẩu riêng.
 - Test chạy PostgreSQL thật (không dùng H2), xem [README](../README.md). `python3 scripts/check-schema.py` đối chiếu sơ đồ schema với V1 và V6 (bảng `app`: cột, kiểu, NN/NULL, khóa ngoại) và với bản sao catalog `public` của dev/test.

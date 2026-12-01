@@ -1,5 +1,6 @@
 package vn.nhom05.smartstore.home.controller;
 
+import java.util.List;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -99,6 +100,31 @@ public class StorefrontController {
         return page(model, "Giỏ nhu cầu mua sắm", "cart", "cart/index");
     }
 
+    /** Sản phẩm yêu thích của khách hàng; danh sách do JS tải qua API sau khi trang mở. */
+    @GetMapping("/favorites")
+    String favorites(Model model) {
+        return page(model, "Sản phẩm yêu thích", "favorites", "user/favorites");
+    }
+
+    /** So sánh thông số các sản phẩm đã chọn: /compare?ids=1,2,3 (ai cũng xem được, tối đa 3 sản phẩm). */
+    @GetMapping("/compare")
+    String compare(@RequestParam(defaultValue = "") String ids, Model model) {
+        if (ids.length() > 600) ids = ids.substring(0, 600);
+        var comparison = catalog.compare(List.of(ids.split(",")));
+        model.addAttribute("comparison", comparison);
+        model.addAttribute("maxCompare", CatalogService.MAX_COMPARE);
+        // Tiêu đề như các web bán đồ điện tử: "So sánh A vs B".
+        String title = comparison.products().size() < 2
+                ? "So sánh sản phẩm"
+                : "So sánh "
+                        + String.join(
+                                " vs ",
+                                comparison.products().stream()
+                                        .map(c -> c.name())
+                                        .toList());
+        return page(model, title.length() > 160 ? title.substring(0, 157) + "…" : title, "products", "product/compare");
+    }
+
     @GetMapping("/recommendations")
     String recommendations(Model model) {
         model.addAttribute("categories", catalog.categories());
@@ -129,6 +155,20 @@ public class StorefrontController {
     @GetMapping("/profile")
     String profile(Model model) {
         return page(model, "Trang cá nhân", "profile", "user/profile");
+    }
+
+    /** Khảo sát sở thích 4 câu, bắt buộc một lần: giao diện tự chuyển khách hàng chưa làm tới đây. */
+    @GetMapping("/onboarding")
+    String onboarding(Model model) {
+        model.addAttribute("mode", "onboarding");
+        return page(model, "Khảo sát sở thích", "profile", "user/preferences");
+    }
+
+    /** Sửa câu trả lời khảo sát, mở từ trang cá nhân. */
+    @GetMapping("/profile/preferences")
+    String preferences(Model model) {
+        model.addAttribute("mode", "edit");
+        return page(model, "Sở thích mua sắm", "profile", "user/preferences");
     }
 
     /** Đổi email, số điện thoại, mật khẩu, xác thực nốt email/số điện thoại: mỗi việc một trang, mở từ trang cá nhân. */

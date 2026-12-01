@@ -22,7 +22,9 @@ import org.springframework.stereotype.Service;
 import vn.nhom05.smartstore.common.ApiException;
 import vn.nhom05.smartstore.common.CatalogLabels;
 import vn.nhom05.smartstore.common.Formats;
+import vn.nhom05.smartstore.product.dto.Brand;
 import vn.nhom05.smartstore.product.dto.Category;
+import vn.nhom05.smartstore.product.dto.Comparison;
 import vn.nhom05.smartstore.product.dto.ComparisonRow;
 import vn.nhom05.smartstore.product.dto.Offer;
 import vn.nhom05.smartstore.product.dto.PageResult;
@@ -111,6 +113,61 @@ public class CatalogService {
                 .filter(c -> !c.id().equals(CatalogLabels.UNCATEGORIZED_ID))
                 .limit(limit)
                 .toList();
+    }
+
+    /**
+     * Danh mục lớn (cấp cao nhất) chứa danh mục này, như các web bán đồ điện tử so sánh trong một danh mục: Laptop và Máy
+     * tính để bàn cùng thuộc "Máy tính", CPU và card đồ họa cùng thuộc "Linh kiện máy tính". Danh mục không có cha là chính
+     * nó; null nếu sản phẩm chưa phân loại.
+     */
+    Category topCategory(Category category) {
+        Map<Long, Category> byKey = index.get().categoryByKey();
+        Category current = category;
+        for (int depth = 0; current != null && current.parentId() != null && depth < 10; depth++) {
+            Long parent = CatalogRepository.key(current.parentId());
+            Category next = parent == null ? null : byKey.get(parent);
+            if (next == null || next.id().equals(current.id())) break;
+            current = next;
+        }
+        return current;
+    }
+
+    /** Danh mục theo mã của pipeline, kể cả mã của mục đã gộp vào mục cùng tên; dùng cho hồ sơ sở thích. */
+    public Optional<Category> categoryByCode(String code) {
+        return code == null
+                ? Optional.empty()
+                : Optional.ofNullable(index.get().categoryByCode().get(code));
+    }
+
+    /** Thương hiệu trong catalog, nhiều model trước (mã chuẩn và cách viết gặp nhiều nhất). */
+    public List<Brand> brands() {
+        Map<String, Long> counts = new HashMap<>();
+        Map<String, Map<String, Integer>> spellings = new HashMap<>();
+        for (Entry e : onePerModel(index.get().entries())) {
+            String code = brandCode(e.brand());
+            if (code.isEmpty()) continue;
+            counts.merge(code, 1L, Long::sum);
+            spellings
+                    .computeIfAbsent(code, k -> new HashMap<>())
+                    .merge(e.brand().trim(), 1, Integer::sum);
+        }
+        return counts.entrySet().stream()
+                .map(c -> new Brand(
+                        c.getKey(),
+                        spellings.get(c.getKey()).entrySet().stream()
+                                .max(Map.Entry.<String, Integer>comparingByValue()
+                                        .thenComparing(Map.Entry.comparingByKey(Comparator.reverseOrder())))
+                                .orElseThrow()
+                                .getKey(),
+                        c.getValue()))
+                .sorted(Comparator.comparingLong(Brand::productCount).reversed().thenComparing(Brand::code))
+                .toList();
+    }
+
+    /** Mã chuẩn của thương hiệu: "Lenovo", "LENOVO " đều là "lenovo"; "Cooler Master" là "cooler-master". */
+    public static String brandCode(String brand) {
+        if (brand == null) return "";
+        return Formats.normalize(brand.trim()).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
     }
 
     /** Tên hiển thị của danh mục (cả nhóm lớn); null nếu không có. */
@@ -304,6 +361,7 @@ public class CatalogService {
                 .map(e -> {
                     Category category =
                             e.categoryKey() == null ? null : s.categoryByKey().get(e.categoryKey());
+                    Category top = topCategory(category);
                     return new ProductCard(
                             e.id(),
                             e.name(),
@@ -317,7 +375,9 @@ public class CatalogService {
                                     .map(member -> bestOfProduct.get(Long.toString(member)))
                                     .filter(Objects::nonNull)
                                     .min(Offer.BEST)
-                                    .orElse(Offer.none(e.id())));
+                                    .orElse(Offer.none(e.id())),
+                            top == null ? CatalogLabels.UNCATEGORIZED_ID : top.id(),
+                            top == null ? CatalogLabels.UNCATEGORIZED_NAME : top.name());
                 })
                 .toList();
     }
@@ -355,6 +415,7 @@ public class CatalogService {
             String description = ProductContent.descriptionHtml(row.description(), row.name());
             if (description == null)
                 description = ProductContent.descriptionHtml(ProductContent.descriptionFromSpecs(specRows), row.name());
+            Category top = topCategory(category);
             return new Product(
                     Long.toString(row.key()),
                     row.name(),
@@ -366,7 +427,9 @@ public class CatalogService {
                     images(row),
                     specs,
                     specsFrom,
-                    offers);
+                    offers,
+                    top == null ? CatalogLabels.UNCATEGORIZED_ID : top.id(),
+                    top == null ? CatalogLabels.UNCATEGORIZED_NAME : top.name());
         });
     }
 
@@ -412,6 +475,156 @@ public class CatalogService {
     public boolean productExists(String id) {
         Long key = CatalogRepository.key(id);
         return key != null && index.get().byKey().containsKey(key);
+    }
+
+    /** Thẻ sản phẩm theo mã, giữ thứ tự mã truyền vào; mã không còn trong catalog bị bỏ qua (dùng cho Yêu thích). */
+    public Map<String, ProductCard> cardsOf(Collection<String> ids) {
+        Snapshot s = index.get();
+        List<Entry> entries = ids.stream()
+                .map(CatalogRepository::key)
+                .filter(Objects::nonNull)
+                .map(s.byKey()::get)
+                .filter(Objects::nonNull)
+                .toList();
+        return cards(entries).stream()
+                .collect(Collectors.toMap(ProductCard::id, Function.identity(), (a, b) -> a, LinkedHashMap::new));
+    }
+
+    /** Số sản phẩm so sánh tối đa cùng lúc, như các web bán đồ điện tử: bảng rộng hơn khó đọc, nhất là trên điện thoại. */
+    public static final int MAX_COMPARE = 3;
+
+    /**
+     * So sánh thông số nhiều sản phẩm (theo thứ tự chọn, bỏ mã trùng, tối đa {@link #MAX_COMPARE}). Dòng "Cấu hình chính"
+     * là RAM/ổ cứng web đã đọc được (cùng cách đọc với so giá); các dòng thông số ghép theo tên đã bỏ dấu vì mỗi nhà bán
+     * ghi một kiểu, thông số mọi sản phẩm cùng có xếp trước.
+     */
+    public Comparison compare(List<String> ids) {
+        List<String> unique = ids.stream()
+                .map(String::trim)
+                .filter(id -> !id.isEmpty())
+                .distinct()
+                .toList();
+        Snapshot s = index.get();
+        List<Product> products = new ArrayList<>();
+        List<String> missing = new ArrayList<>();
+        for (String id : unique.subList(0, Math.min(MAX_COMPARE, unique.size())))
+            find(id).ifPresentOrElse(products::add, () -> missing.add(id));
+        List<Comparison.Column> columns = products.stream()
+                .map(p -> new Comparison.Column(
+                        p.id(),
+                        p.name(),
+                        p.brand(),
+                        p.categoryName(),
+                        p.topCategoryId(),
+                        p.topCategoryName(),
+                        p.icon(),
+                        p.images().isEmpty() ? null : p.images().getFirst(),
+                        p.offers().size(),
+                        p.bestOffer(),
+                        p.specsFrom()))
+                .toList();
+        List<Comparison.Row> rows = new ArrayList<>();
+        List<ProductConfig> configs = products.stream()
+                .map(p -> {
+                    Long key = CatalogRepository.key(p.id());
+                    Entry entry = key == null ? null : s.byKey().get(key);
+                    return entry == null ? ProductConfig.UNKNOWN : entry.config();
+                })
+                .toList();
+        String main = "Cấu hình chính";
+        addRow(
+                rows,
+                main,
+                "RAM",
+                configs.stream().map(c -> gigabytes(c.ramGb())).toList());
+        addRow(
+                rows,
+                main,
+                "Ổ cứng / bộ nhớ trong",
+                configs.stream().map(c -> gigabytes(c.storageGb())).toList());
+        Map<String, String> labels = new LinkedHashMap<>();
+        List<Map<String, String>> byProduct = new ArrayList<>();
+        for (Product p : products) {
+            Map<String, String> values = new LinkedHashMap<>();
+            for (Spec spec : p.specs()) {
+                String key = specKey(spec.name());
+                if (key.isEmpty() || spec.value() == null || spec.value().isBlank()) continue;
+                labels.putIfAbsent(key, spec.name());
+                values.putIfAbsent(key, spec.value());
+            }
+            byProduct.add(values);
+        }
+        // Chia theo nhóm như trang so sánh của các web bán đồ điện tử; trong nhóm, thông số mọi sản phẩm cùng có lên
+        // trước.
+        List<String> keys = new ArrayList<>(labels.keySet());
+        keys.sort(Comparator.comparingInt(CatalogService::specGroup)
+                .thenComparing(Comparator.comparingLong((String k) ->
+                                byProduct.stream().filter(m -> m.containsKey(k)).count())
+                        .reversed()));
+        for (String key : keys)
+            addRow(
+                    rows,
+                    SPEC_GROUPS.get(specGroup(key)).name(),
+                    labels.get(key),
+                    byProduct.stream().map(m -> m.get(key)).toList());
+        boolean mixed = columns.stream()
+                        .map(Comparison.Column::topCategoryId)
+                        .distinct()
+                        .count()
+                > 1;
+        return new Comparison(columns, rows, missing, unique.size() > MAX_COMPARE, mixed);
+    }
+
+    /** Nhóm thông số và từ khóa (tên thông số đã bỏ dấu); nhóm đầu tiên có từ khóa khớp nguyên từ là nhóm của thông số. */
+    private record SpecGroup(String name, List<String> keywords) {}
+
+    private static final List<SpecGroup> SPEC_GROUPS = List.of(
+            new SpecGroup("Đồ họa (GPU)", List.of("card", "vga", "gpu", "do hoa")),
+            new SpecGroup(
+                    "Bộ xử lý (CPU)", List.of("cpu", "chip", "chipset", "vi xu ly", "bo xu ly", "so nhan", "so luong")),
+            new SpecGroup("RAM", List.of("ram", "bus")),
+            new SpecGroup(
+                    "Lưu trữ", List.of("o cung", "ssd", "hdd", "luu tru", "bo nho trong", "rom", "emmc", "the nho")),
+            new SpecGroup(
+                    "Màn hình",
+                    List.of("man hinh", "do phan giai", "tan so quet", "tam nen", "cam ung", "do sang", "inch")),
+            new SpecGroup("Pin và sạc", List.of("pin", "sac", "adapter", "nguon", "cong suat")),
+            new SpecGroup(
+                    "Kết nối và cổng",
+                    List.of("cong", "ket noi", "wifi", "wi fi", "bluetooth", "usb", "hdmi", "lan", "jack", "khe")),
+            new SpecGroup("Âm thanh và camera", List.of("am thanh", "loa", "micro", "camera", "webcam")),
+            new SpecGroup(
+                    "Thiết kế và trọng lượng",
+                    List.of("trong luong", "khoi luong", "kich thuoc", "chat lieu", "mau", "thiet ke", "day")),
+            new SpecGroup("Hệ điều hành", List.of("he dieu hanh", "windows", "phan mem")),
+            new SpecGroup("Thông tin khác", List.of()));
+
+    /** Chỉ số nhóm của thông số theo tên đã chuẩn hóa ({@link #specKey}); không khớp nhóm nào là "Thông tin khác". */
+    static int specGroup(String key) {
+        String padded = " " + key + " ";
+        for (int i = 0; i < SPEC_GROUPS.size() - 1; i++)
+            for (String keyword : SPEC_GROUPS.get(i).keywords()) if (padded.contains(" " + keyword + " ")) return i;
+        return SPEC_GROUPS.size() - 1;
+    }
+
+    private static void addRow(List<Comparison.Row> rows, String group, String name, List<String> values) {
+        if (values.stream().allMatch(Objects::isNull)) return;
+        // "16GB" và "16 GB" coi là giống nhau; thiếu thông số ở một sản phẩm cũng tính là khác.
+        long distinct = values.stream()
+                .map(v -> v == null ? "" : specKey(v).replace(" ", ""))
+                .distinct()
+                .count();
+        rows.add(new Comparison.Row(group, name, values, distinct > 1));
+    }
+
+    private static String gigabytes(Integer gb) {
+        if (gb == null) return null;
+        return gb >= 1024 && gb % 1024 == 0 ? gb / 1024 + " TB" : gb + " GB";
+    }
+
+    /** Khóa so khớp thông số giữa các nhà bán: bỏ dấu, chữ thường, ký tự đặc biệt thành khoảng trắng. */
+    private static String specKey(String text) {
+        return Formats.normalize(text).replaceAll("[^a-z0-9]+", " ").trim();
     }
 
     /** Giữ các mã là sản phẩm có trong catalog, theo thứ tự ban đầu (lọc mã do AI trả về). */

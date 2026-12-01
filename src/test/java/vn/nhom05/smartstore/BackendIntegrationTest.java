@@ -798,12 +798,13 @@ class BackendIntegrationTest {
 
     @Test
     void migrationsCreateAppTablesAndDevCatalogMirrorsProduction() {
-        // Flyway tạo 10 bảng của web trong app (9 bảng của V1 và verification_codes của V6); serving cũ vẫn còn nhưng
-        // web không đọc nữa.
+        // Flyway tạo 12 bảng của web trong app: 9 bảng của V1, verification_codes (V6), explicit_profiles (V7),
+        // favorites
+        // (V8). Schema serving cũ vẫn còn nhưng web không đọc nữa.
         assertThat(db.queryForObject(
                         "SELECT count(*) FROM information_schema.tables WHERE table_schema='app' AND table_type='BASE TABLE'",
                         Long.class))
-                .isEqualTo(10);
+                .isEqualTo(12);
         assertThat(db.queryForList(
                         "SELECT column_name FROM information_schema.columns WHERE table_schema='app' AND table_name='users'",
                         String.class))
@@ -825,6 +826,14 @@ class BackendIntegrationTest {
                 UUID.class,
                 UUID.randomUUID() + "@example.test");
         UUID cart = db.queryForObject("INSERT INTO app.carts(user_id) VALUES (?) RETURNING id", UUID.class, owner);
+        // Hồ sơ sở thích: database cũng chặn 0 hoặc 3 lĩnh vực và mã ngân sách lạ, phòng khi service bỏ sót.
+        for (String[] bad : new String[][] {{"[]", null}, {"[\"a\",\"b\",\"c\"]", null}, {"[\"gaming\"]", "free"}})
+            assertThatThrownBy(() -> db.update(
+                            "INSERT INTO app.explicit_profiles(user_id,domains,budget_band) VALUES (?,?::jsonb,?)",
+                            owner,
+                            bad[0],
+                            bad[1]))
+                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         assertThatThrownBy(() ->
                         db.update("INSERT INTO app.cart_items(cart_id,listing_key,quantity) VALUES (?,'1',0)", cart))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);

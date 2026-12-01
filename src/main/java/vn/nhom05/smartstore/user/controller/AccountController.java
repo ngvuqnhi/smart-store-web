@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import vn.nhom05.smartstore.common.ApiException;
+import vn.nhom05.smartstore.preference.service.ExplicitProfileService;
 import vn.nhom05.smartstore.user.dto.Account;
 import vn.nhom05.smartstore.user.dto.ChangeEmailRequest;
 import vn.nhom05.smartstore.user.dto.ChangePasswordRequest;
@@ -46,10 +47,12 @@ import vn.nhom05.smartstore.user.service.AccountService;
 @RequestMapping("/api/v1")
 public class AccountController {
     private final AccountService accounts;
+    private final ExplicitProfileService profiles;
     private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
-    public AccountController(AccountService accounts) {
+    public AccountController(AccountService accounts, ExplicitProfileService profiles) {
         this.accounts = accounts;
+        this.profiles = profiles;
     }
 
     @GetMapping("/auth/csrf")
@@ -92,6 +95,8 @@ public class AccountController {
                 signIn(account, request, response);
                 result.put("authenticated", true);
                 result.put("role", account.role());
+                // Tài khoản mới chưa làm khảo sát sở thích: giao diện chuyển sang /onboarding (bắt buộc một lần).
+                result.put("explicitProfileCompleted", profiles.completed(id));
             }
         }
         return result;
@@ -118,9 +123,11 @@ public class AccountController {
         accounts.resetPassword(body);
     }
 
+    /** Kèm explicitProfileCompleted để giao diện đưa khách hàng chưa làm khảo sát sở thích tới /onboarding. */
     @GetMapping("/me")
     public Account me() {
-        return accounts.byId(accounts.currentId());
+        UUID id = accounts.currentId();
+        return accounts.byId(id).withExplicitProfileCompleted(profiles.completed(id));
     }
 
     @PatchMapping("/me")

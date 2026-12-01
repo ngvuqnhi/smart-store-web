@@ -593,7 +593,16 @@ class StorefrontTest {
     @Test
     void privatePagesRequireLogin() throws Exception {
         for (String path : new String[] {
-            "/profile", "/profile/email", "/profile/phone", "/profile/password", "/profile/verify", "/cart", "/admin"
+            "/profile",
+            "/profile/email",
+            "/profile/phone",
+            "/profile/password",
+            "/profile/verify",
+            "/profile/preferences",
+            "/onboarding",
+            "/favorites",
+            "/cart",
+            "/admin"
         }) mvc.perform(get(path)).andExpect(status().is3xxRedirection());
     }
 

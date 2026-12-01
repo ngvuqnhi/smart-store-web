@@ -7,7 +7,7 @@
         <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-title" value="ERD CHEN · Tổng quan đầy đủ" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontStyle=1;fontSize=27;fontColor=#24476A;">
           <mxGeometry x="40" y="28" width="3420" height="42" as="geometry" />
         </mxCell>
-        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-subtitle" value="25/11/2026 · Catalog theo các bảng public do pipeline ghi, phần còn lại theo V1 (app) · Chữ nhật: thực thể · Thoi: quan hệ · Ellipse: thuộc tính (đôi: đa trị) · (min,max) cạnh thực thể." vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontSize=14;fontColor=#66788A;">
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-subtitle" value="01/12/2026 · Catalog theo các bảng public do pipeline ghi, phần còn lại theo migration của web (V1, V6, V7, V8) · Chữ nhật: thực thể · Thoi: quan hệ · Ellipse: thuộc tính (đôi: đa trị) · (min,max) cạnh thực thể." vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontSize=14;fontColor=#66788A;">
           <mxGeometry x="40" y="80" width="3420" height="62" as="geometry" />
         </mxCell>
         <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-categories" value="DANH MỤC" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;shape=rectangle;fillColor=#E8F2F5;strokeColor=#176B68;fontColor=#243447;fontStyle=1;fontSize=22;">
@@ -388,7 +388,7 @@
         <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-edge_48" value="" edge="1" parent="1" source="data-a417503c275b4ddea9ee76dd7b8efe2e-mentions" target="data-a417503c275b4ddea9ee76dd7b8efe2e-mentions_attr_0" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;strokeColor=#96A9B8;strokeWidth=1.1;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-legend" value="&lt;b&gt;Chen · Min–max&lt;/b&gt;&lt;br&gt;13 thực thể · 18 quan hệ; thuộc tính nghiệp vụ ở tổng quan, cột kỹ thuật/khóa ngoại ở schema. Gạch dưới: khóa; gạch dưới nét đứt: khóa bộ phận (QUAN SÁT GIÁ: date_key + crawl_batch_key trong một tin đăng). Khung đôi/thoi đôi: thực thể yếu/quan hệ định danh. Ellipse đôi: thuộc tính đa trị.&lt;br&gt;(min,max) cạnh thực thể = số lần mỗi bản thể tham gia quan hệ đó. Ví dụ NGƯỜI DÙNG — SỞ HỮU GIỎ: (0,1); GIỎ: (1,1).&lt;br&gt;Catalog do pipeline ghi: một SẢN PHẨM cho mỗi trang nhà bán, GOM MODEL ánh xạ product_group_key, TIN ĐĂNG là chào bán (product_listings), QUAN SÁT GIÁ là snapshot giá/tồn kho. CHỨA → cart_items; ĐỀ XUẤT → recommendation_results; NHẮC ĐẾN → chat_message_products. NHÀ BÁN là 6 nguồn crawl, không có tài khoản. MÃ XÁC THỰC: mã gửi qua email/SMS khi đăng ký, quên mật khẩu, đổi email/số điện thoại (verification_codes). CÓ DANH MỤC CON: danh mục con có tối đa một danh mục cha (0,1); danh mục cha có nhiều con (0,N)." vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=17;">
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-legend" value="&lt;b&gt;Chen · Min–max&lt;/b&gt;&lt;br&gt;14 thực thể · 20 quan hệ; thuộc tính nghiệp vụ ở tổng quan, cột kỹ thuật/khóa ngoại ở schema. Gạch dưới: khóa; gạch dưới nét đứt: khóa bộ phận (QUAN SÁT GIÁ: date_key + crawl_batch_key trong một tin đăng). Khung đôi/thoi đôi: thực thể yếu/quan hệ định danh. Ellipse đôi: thuộc tính đa trị.&lt;br&gt;(min,max) cạnh thực thể = số lần mỗi bản thể tham gia quan hệ đó. Ví dụ NGƯỜI DÙNG — SỞ HỮU GIỎ: (0,1); GIỎ: (1,1).&lt;br&gt;Catalog do pipeline ghi: một SẢN PHẨM cho mỗi trang nhà bán, GOM MODEL ánh xạ product_group_key, TIN ĐĂNG là chào bán (product_listings), QUAN SÁT GIÁ là snapshot giá/tồn kho. CHỨA → cart_items; ĐỀ XUẤT → recommendation_results; NHẮC ĐẾN → chat_message_products. NHÀ BÁN là 6 nguồn crawl, không có tài khoản. MÃ XÁC THỰC: mã gửi qua email/SMS khi đăng ký, quên mật khẩu, đổi email/số điện thoại (verification_codes). CÓ DANH MỤC CON: danh mục con có tối đa một danh mục cha (0,1); danh mục cha có nhiều con (0,N). YÊU THÍCH → favorites: người dùng lưu nhiều sản phẩm, mỗi sản phẩm một lần (created_at). HỒ SƠ SỞ THÍCH (thực thể yếu, explicit_profiles): mỗi NGƯỜI DÙNG có tối đa một hồ sơ do chính họ chọn trong khảo sát; lĩnh vực, thương hiệu, danh mục là thuộc tính đa trị giữ thứ tự chọn." vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=17;">
           <mxGeometry x="70" y="2250" width="3360" height="160" as="geometry" />
         </mxCell>
         <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-edge_49" value="" edge="1" parent="1" source="data-a417503c275b4ddea9ee76dd7b8efe2e-categories" target="data-a417503c275b4ddea9ee76dd7b8efe2e-catpro" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;exitX=1;exitY=0.41935483870967744;entryX=0;entryY=0.5;strokeColor=#526174;strokeWidth=1.5;jumpStyle=arc;jumpSize=7;">
@@ -875,6 +875,87 @@
         </mxCell>
         <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-edge_87_card" value="(1,1)" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;fontSize=15;fontStyle=1;fontColor=#8D4F16;fillColor=#FFFFFF;" parent="1" vertex="1">
           <mxGeometry x="1494" y="1958" width="61" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-favorites" value="YÊU THÍCH" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rhombus;fillColor=#FFF3D6;strokeColor=#B78C35;fontSize=18;">
+          <mxGeometry x="1080" y="560" width="190" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-favorites_attr_0" value="created_at" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;fillColor=#FFFFFF;strokeColor=#8DA4B6;fontSize=17;">
+          <mxGeometry x="1300" y="590" width="150" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-favorites_attr_edge" value="" edge="1" parent="1" source="data-a417503c275b4ddea9ee76dd7b8efe2e-favorites" target="data-a417503c275b4ddea9ee76dd7b8efe2e-favorites_attr_0" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;strokeColor=#96A9B8;strokeWidth=1.1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-favorites_edge_p" value="" edge="1" parent="1" source="data-a417503c275b4ddea9ee76dd7b8efe2e-products" target="data-a417503c275b4ddea9ee76dd7b8efe2e-favorites" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;exitX=0.8;exitY=1;entryX=0.5;entryY=0;strokeColor=#526174;strokeWidth=1.5;jumpStyle=arc;jumpSize=7;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-favorites_edge_p_card" value="(0,N)" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;fontSize=15;fontStyle=1;fontColor=#8D4F16;fillColor=#FFFFFF;">
+          <mxGeometry x="1185" y="392" width="61" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-favorites_edge_u" value="" edge="1" parent="1" source="data-a417503c275b4ddea9ee76dd7b8efe2e-users" target="data-a417503c275b4ddea9ee76dd7b8efe2e-favorites" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;exitX=0.8;exitY=0;entryX=0.5;entryY=1;strokeColor=#526174;strokeWidth=1.5;jumpStyle=arc;jumpSize=7;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-favorites_edge_u_card" value="(0,N)" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;fontSize=15;fontStyle=1;fontColor=#8D4F16;fillColor=#FFFFFF;">
+          <mxGeometry x="1185" y="866" width="61" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-hasprofile" value="CÓ HỒ SƠ" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rhombus;fillColor=#FFF3D6;strokeColor=#B78C35;fontSize=18;">
+          <mxGeometry x="2150" y="1930" width="190" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-hasprofile_inner" value="" vertex="1" parent="data-a417503c275b4ddea9ee76dd7b8efe2e-hasprofile" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rhombus;fillColor=none;strokeColor=#B78C35;pointerEvents=0;">
+          <mxGeometry x="10" y="10" width="170" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles" value="HỒ SƠ SỞ THÍCH" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;shape=rectangle;fillColor=#E8F2F5;strokeColor=#176B68;fontColor=#243447;fontStyle=1;fontSize=22;">
+          <mxGeometry x="2450" y="1923" width="300" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles_inner" value="" vertex="1" parent="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;fillColor=none;strokeColor=#176B68;pointerEvents=0;">
+          <mxGeometry x="7" y="7" width="286" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-hasprofile_edge_u" value="" edge="1" parent="1" source="data-a417503c275b4ddea9ee76dd7b8efe2e-users" target="data-a417503c275b4ddea9ee76dd7b8efe2e-hasprofile" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;exitX=1;exitY=0.95;entryX=0.5;entryY=0;strokeColor=#526174;strokeWidth=1.5;jumpStyle=arc;jumpSize=7;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1310" y="1012" />
+              <mxPoint x="1310" y="1880" />
+              <mxPoint x="2245" y="1880" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-hasprofile_edge_u_card" value="(0,1)" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;fontSize=15;fontStyle=1;fontColor=#8D4F16;fillColor=#FFFFFF;">
+          <mxGeometry x="1240" y="1024" width="61" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-hasprofile_edge_p" value="" edge="1" parent="1" source="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles" target="data-a417503c275b4ddea9ee76dd7b8efe2e-hasprofile" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;exitX=0;exitY=0.5;entryX=1;entryY=0.5;strokeColor=#526174;strokeWidth=1.5;jumpStyle=arc;jumpSize=7;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-hasprofile_edge_p_card" value="(1,1)" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;fontSize=15;fontStyle=1;fontColor=#8D4F16;fillColor=#FFFFFF;">
+          <mxGeometry x="2385" y="1958" width="61" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles_attr_0" value="domains" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;shape=doubleEllipse;fillColor=#FFFFFF;strokeColor=#8DA4B6;fontSize=17;">
+          <mxGeometry x="2330" y="1790" width="190" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles_attr_0_edge" value="" edge="1" parent="1" source="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles_attr_0" target="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;strokeColor=#96A9B8;strokeWidth=1.1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles_attr_1" value="preferred_brands" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;shape=doubleEllipse;fillColor=#FFFFFF;strokeColor=#8DA4B6;fontSize=17;">
+          <mxGeometry x="2530" y="1790" width="190" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles_attr_1_edge" value="" edge="1" parent="1" source="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles_attr_1" target="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;strokeColor=#96A9B8;strokeWidth=1.1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles_attr_2" value="preferred_categories" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;shape=doubleEllipse;fillColor=#FFFFFF;strokeColor=#8DA4B6;fontSize=17;">
+          <mxGeometry x="2730" y="1790" width="200" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles_attr_2_edge" value="" edge="1" parent="1" source="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles_attr_2" target="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;strokeColor=#96A9B8;strokeWidth=1.1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles_attr_3" value="budget_band" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;fillColor=#FFFFFF;strokeColor=#8DA4B6;fontSize=17;">
+          <mxGeometry x="2450" y="2110" width="170" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles_attr_3_edge" value="" edge="1" parent="1" source="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles_attr_3" target="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;strokeColor=#96A9B8;strokeWidth=1.1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles_attr_4" value="profile_version" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;fillColor=#FFFFFF;strokeColor=#8DA4B6;fontSize=17;">
+          <mxGeometry x="2640" y="2110" width="170" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles_attr_4_edge" value="" edge="1" parent="1" source="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles_attr_4" target="data-a417503c275b4ddea9ee76dd7b8efe2e-explicit_profiles" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;strokeColor=#96A9B8;strokeWidth=1.1;">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
@@ -1924,6 +2005,128 @@
         </mxCell>
         <mxCell id="data-da0f602a82ac40788eef190f38f09766-edge_21_card" value="(0,N)" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;fontSize=15;fontStyle=1;fontColor=#8D4F16;fillColor=#FFFFFF;">
           <mxGeometry x="2036" y="1215" width="61" height="20" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="06. Sở thích và yêu thích" id="data-erd06-preferences-favorites-page">
+    <mxGraphModel dx="1900" dy="1300" grid="1" gridSize="10" guides="1" page="1" pageScale="1" pageWidth="1900" pageHeight="1300" background="#FFFFFF">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="data-erd06-preferences-favorites-title" value="ERD CHEN · Sở thích và yêu thích" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontStyle=1;fontSize=27;fontColor=#24476A;">
+          <mxGeometry x="40" y="28" width="1820" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-subtitle" value="01/12/2026 · Theo migration V7 (explicit_profiles) và V8 (favorites) · Khung đôi/thoi đôi: thực thể yếu/quan hệ định danh · Ellipse đôi: thuộc tính đa trị · (min,max) cạnh thực thể." vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontSize=14;fontColor=#66788A;">
+          <mxGeometry x="40" y="80" width="1820" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-products" value="SẢN PHẨM" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;shape=rectangle;fillColor=#E8F2F5;strokeColor=#176B68;fontColor=#243447;fontStyle=1;fontSize=22;">
+          <mxGeometry x="200" y="250" width="300" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-products_attr_0" value="&lt;u&gt;product_key&lt;/u&gt;" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;fillColor=#FFFFFF;strokeColor=#8DA4B6;fontSize=17;">
+          <mxGeometry x="110" y="160" width="150" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-products_attr_0_edge" value="" edge="1" parent="1" source="data-erd06-preferences-favorites-products_attr_0" target="data-erd06-preferences-favorites-products" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;strokeColor=#96A9B8;strokeWidth=1.1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-products_attr_1" value="product_name" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;fillColor=#FFFFFF;strokeColor=#8DA4B6;fontSize=17;">
+          <mxGeometry x="280" y="160" width="150" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-products_attr_1_edge" value="" edge="1" parent="1" source="data-erd06-preferences-favorites-products_attr_1" target="data-erd06-preferences-favorites-products" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;strokeColor=#96A9B8;strokeWidth=1.1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-users" value="NGƯỜI DÙNG" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;shape=rectangle;fillColor=#E8F2F5;strokeColor=#176B68;fontColor=#243447;fontStyle=1;fontSize=22;">
+          <mxGeometry x="200" y="780" width="300" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-users_attr_0" value="&lt;u&gt;id&lt;/u&gt;" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;fillColor=#FFFFFF;strokeColor=#8DA4B6;fontSize=17;">
+          <mxGeometry x="110" y="970" width="150" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-users_attr_0_edge" value="" edge="1" parent="1" source="data-erd06-preferences-favorites-users_attr_0" target="data-erd06-preferences-favorites-users" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;strokeColor=#96A9B8;strokeWidth=1.1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-users_attr_1" value="email" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;fillColor=#FFFFFF;strokeColor=#8DA4B6;fontSize=17;">
+          <mxGeometry x="280" y="970" width="150" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-users_attr_1_edge" value="" edge="1" parent="1" source="data-erd06-preferences-favorites-users_attr_1" target="data-erd06-preferences-favorites-users" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;strokeColor=#96A9B8;strokeWidth=1.1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-favorites" value="YÊU THÍCH" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rhombus;fillColor=#FFF3D6;strokeColor=#B78C35;fontSize=18;">
+          <mxGeometry x="255" y="520" width="190" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-favorites_attr_0" value="created_at" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;fillColor=#FFFFFF;strokeColor=#8DA4B6;fontSize=17;">
+          <mxGeometry x="500" y="550" width="150" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-favorites_attr_edge" value="" edge="1" parent="1" source="data-erd06-preferences-favorites-favorites" target="data-erd06-preferences-favorites-favorites_attr_0" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;strokeColor=#96A9B8;strokeWidth=1.1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-favorites_edge_p" value="" edge="1" parent="1" source="data-erd06-preferences-favorites-products" target="data-erd06-preferences-favorites-favorites" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#526174;strokeWidth=1.5;jumpStyle=arc;jumpSize=7;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-favorites_edge_p_card" value="(0,N)" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;fontSize=15;fontStyle=1;fontColor=#8D4F16;fillColor=#FFFFFF;">
+          <mxGeometry x="360" y="380" width="61" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-favorites_edge_u" value="" edge="1" parent="1" source="data-erd06-preferences-favorites-users" target="data-erd06-preferences-favorites-favorites" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;exitX=0.5;exitY=0;entryX=0.5;entryY=1;strokeColor=#526174;strokeWidth=1.5;jumpStyle=arc;jumpSize=7;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-favorites_edge_u_card" value="(0,N)" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;fontSize=15;fontStyle=1;fontColor=#8D4F16;fillColor=#FFFFFF;">
+          <mxGeometry x="360" y="752" width="61" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-hasprofile" value="CÓ HỒ SƠ" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rhombus;fillColor=#FFF3D6;strokeColor=#B78C35;fontSize=18;">
+          <mxGeometry x="700" y="787" width="190" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-hasprofile_inner" value="" vertex="1" parent="data-erd06-preferences-favorites-hasprofile" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rhombus;fillColor=none;strokeColor=#B78C35;pointerEvents=0;">
+          <mxGeometry x="10" y="10" width="170" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-explicit_profiles" value="HỒ SƠ SỞ THÍCH" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;shape=rectangle;fillColor=#E8F2F5;strokeColor=#176B68;fontColor=#243447;fontStyle=1;fontSize=22;">
+          <mxGeometry x="1000" y="780" width="300" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-explicit_profiles_inner" value="" vertex="1" parent="data-erd06-preferences-favorites-explicit_profiles" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;fillColor=none;strokeColor=#176B68;pointerEvents=0;">
+          <mxGeometry x="7" y="7" width="286" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-hasprofile_edge_u" value="" edge="1" parent="1" source="data-erd06-preferences-favorites-users" target="data-erd06-preferences-favorites-hasprofile" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#526174;strokeWidth=1.5;jumpStyle=arc;jumpSize=7;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-hasprofile_edge_u_card" value="(0,1)" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;fontSize=15;fontStyle=1;fontColor=#8D4F16;fillColor=#FFFFFF;">
+          <mxGeometry x="510" y="815" width="61" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-hasprofile_edge_p" value="" edge="1" parent="1" source="data-erd06-preferences-favorites-explicit_profiles" target="data-erd06-preferences-favorites-hasprofile" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;exitX=0;exitY=0.5;entryX=1;entryY=0.5;strokeColor=#526174;strokeWidth=1.5;jumpStyle=arc;jumpSize=7;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-hasprofile_edge_p_card" value="(1,1)" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;fontSize=15;fontStyle=1;fontColor=#8D4F16;fillColor=#FFFFFF;">
+          <mxGeometry x="930" y="815" width="61" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-explicit_profiles_attr_0" value="domains" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;shape=doubleEllipse;fillColor=#FFFFFF;strokeColor=#8DA4B6;fontSize=17;">
+          <mxGeometry x="880" y="640" width="190" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-explicit_profiles_attr_0_edge" value="" edge="1" parent="1" source="data-erd06-preferences-favorites-explicit_profiles_attr_0" target="data-erd06-preferences-favorites-explicit_profiles" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;strokeColor=#96A9B8;strokeWidth=1.1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-explicit_profiles_attr_1" value="preferred_brands" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;shape=doubleEllipse;fillColor=#FFFFFF;strokeColor=#8DA4B6;fontSize=17;">
+          <mxGeometry x="1080" y="640" width="190" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-explicit_profiles_attr_1_edge" value="" edge="1" parent="1" source="data-erd06-preferences-favorites-explicit_profiles_attr_1" target="data-erd06-preferences-favorites-explicit_profiles" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;strokeColor=#96A9B8;strokeWidth=1.1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-explicit_profiles_attr_2" value="preferred_categories" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;shape=doubleEllipse;fillColor=#FFFFFF;strokeColor=#8DA4B6;fontSize=17;">
+          <mxGeometry x="1280" y="640" width="200" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-explicit_profiles_attr_2_edge" value="" edge="1" parent="1" source="data-erd06-preferences-favorites-explicit_profiles_attr_2" target="data-erd06-preferences-favorites-explicit_profiles" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;strokeColor=#96A9B8;strokeWidth=1.1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-explicit_profiles_attr_3" value="budget_band" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;fillColor=#FFFFFF;strokeColor=#8DA4B6;fontSize=17;">
+          <mxGeometry x="1000" y="960" width="170" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-explicit_profiles_attr_3_edge" value="" edge="1" parent="1" source="data-erd06-preferences-favorites-explicit_profiles_attr_3" target="data-erd06-preferences-favorites-explicit_profiles" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;strokeColor=#96A9B8;strokeWidth=1.1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-explicit_profiles_attr_4" value="profile_version" vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;ellipse;fillColor=#FFFFFF;strokeColor=#8DA4B6;fontSize=17;">
+          <mxGeometry x="1190" y="960" width="170" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-explicit_profiles_attr_4_edge" value="" edge="1" parent="1" source="data-erd06-preferences-favorites-explicit_profiles_attr_4" target="data-erd06-preferences-favorites-explicit_profiles" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;strokeColor=#96A9B8;strokeWidth=1.1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-erd06-preferences-favorites-legend" value="&lt;b&gt;Sở thích và yêu thích (01/12/2026)&lt;/b&gt;&lt;br&gt;YÊU THÍCH: một người dùng lưu nhiều sản phẩm (0,N), một sản phẩm được nhiều người lưu (0,N); created_at là thời điểm lưu. Bảng favorites, PK (user_id, product_key); product_key là mã logic tới catalog nên sản phẩm rời catalog vẫn còn trong danh sách để người dùng tự bỏ.&lt;br&gt;CÓ HỒ SƠ / HỒ SƠ SỞ THÍCH: hồ sơ không có khóa riêng, định danh bằng người dùng sở hữu (PK user_id); mỗi người dùng tối đa một hồ sơ (0,1), mỗi hồ sơ thuộc đúng một người (1,1). domains (1–2, mục đầu là chính), preferred_brands (≤ 3), preferred_categories (≤ 4) là thuộc tính đa trị; budget_band là khoảng ngân sách tham khảo; profile_version tăng mỗi lần lưu.&lt;br&gt;So sánh thông số sản phẩm không lưu dữ liệu nên không có thực thể." vertex="1" parent="1" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;">
+          <mxGeometry x="60" y="1080" width="1780" height="170" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

@@ -30,7 +30,8 @@ public class UserRepository {
             r.getBoolean("tracking_opt_out"),
             r.getString("phone"),
             r.getObject("email_verified_at") != null,
-            r.getObject("phone_verified_at") != null);
+            r.getObject("phone_verified_at") != null,
+            null);
     private static final String CREDENTIALS =
             "SELECT id,password_hash,role,status,(email_verified_at IS NOT NULL OR phone_verified_at IS NOT NULL) AS"
                     + " verified FROM app.users WHERE ";

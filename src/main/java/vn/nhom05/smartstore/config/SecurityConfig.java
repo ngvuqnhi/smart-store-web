@@ -27,6 +27,7 @@ import org.springframework.security.web.access.intercept.RequestAuthorizationCon
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.web.filter.OncePerRequestFilter;
+import vn.nhom05.smartstore.preference.service.ExplicitProfileService;
 import vn.nhom05.smartstore.user.dto.Account;
 import vn.nhom05.smartstore.user.dto.AccountUser;
 import vn.nhom05.smartstore.user.service.AccountService;
@@ -75,19 +76,28 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain chain(HttpSecurity http, AccountService accounts) throws Exception {
+    SecurityFilterChain chain(HttpSecurity http, AccountService accounts, ExplicitProfileService profiles)
+            throws Exception {
         // Khách chưa đăng nhập và khách hàng được dùng; tài khoản quản trị thì không.
         AuthorizationManager<RequestAuthorizationContext> notAdmin =
                 (auth, context) -> new AuthorizationDecision(!isAdmin(auth.get()));
         http.authorizeHttpRequests(a -> a.requestMatchers("/api/v1/admin/**", "/admin/**")
                 .hasRole("ADMIN")
                 // Chức năng mua sắm dành cho khách hàng; admin chỉ xem cửa hàng để kiểm tra catalog.
-                .requestMatchers("/api/v1/cart/**", "/api/v1/conversations/**", "/cart")
+                .requestMatchers(
+                        "/api/v1/cart/**", "/api/v1/conversations/**", "/api/v1/favorites/**", "/cart", "/favorites")
                 .hasRole("CUSTOMER")
                 .requestMatchers(HttpMethod.GET, "/api/v1/recommendations/**")
                 .hasRole("CUSTOMER")
                 .requestMatchers(HttpMethod.POST, "/api/v1/recommendations")
                 .access(notAdmin)
+                // Khảo sát sở thích dành cho khách hàng (admin không mua sắm nên không có hồ sơ sở thích).
+                .requestMatchers(
+                        "/api/v1/me/explicit-profile",
+                        "/api/v1/me/explicit-profile/**",
+                        "/onboarding",
+                        "/profile/preferences")
+                .hasRole("CUSTOMER")
                 .requestMatchers("/api/v1/me/**", "/profile", "/profile/**")
                 .authenticated()
                 .requestMatchers(
@@ -106,7 +116,9 @@ public class SecurityConfig {
                         "/api/v1/categories",
                         "/api/v1/suppliers/**",
                         "/api/v1/products/**",
-                        "/api/v1/offers/**")
+                        "/api/v1/offers/**",
+                        // Máy chủ AI đọc hồ sơ sở thích: không có phiên, service kiểm tra token dịch vụ.
+                        "/api/v1/internal/subjects/*/explicit-profile")
                 .permitAll()
                 .requestMatchers("/api/**")
                 .denyAll()
@@ -124,10 +136,13 @@ public class SecurityConfig {
                 .successHandler((req, res, auth) -> {
                     res.setCharacterEncoding("UTF-8");
                     res.setContentType("application/json");
-                    // Trả vai trò để giao diện chuyển admin tới /admin, khách hàng tới /profile.
+                    // Trả vai trò để giao diện chuyển admin tới /admin, khách hàng tới /profile; khách hàng chưa làm
+                    // khảo sát sở thích thì tới /onboarding.
+                    boolean admin = isAdmin(auth);
+                    boolean completed = admin || profiles.completed(UUID.fromString(auth.getName()));
                     res.getWriter()
-                            .write("{\"authenticated\":true,\"role\":\"" + (isAdmin(auth) ? "ADMIN" : "CUSTOMER")
-                                    + "\"}");
+                            .write("{\"authenticated\":true,\"role\":\"" + (admin ? "ADMIN" : "CUSTOMER")
+                                    + "\",\"explicitProfileCompleted\":" + completed + "}");
                 })
                 .failureHandler((req, res, e) -> {
                     res.setCharacterEncoding("UTF-8");

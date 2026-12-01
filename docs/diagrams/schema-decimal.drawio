@@ -7,7 +7,7 @@
         <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-title" value="SCHEMA QUAN HỆ · Tổng quan đầy đủ" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontStyle=1;fontSize=27;fontColor=#24476A;" parent="1" vertex="1">
           <mxGeometry x="40" y="28" width="3340" height="42" as="geometry" />
         </mxCell>
-        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-subtitle" value="25/11/2026 · Theo V1__init_schema.sql và catalog thật (Neon web_app) · Xanh lá: public do pipeline ghi, web chỉ đọc · Xanh dương: app do web ghi · PK: khóa chính · FK: khóa ngoại · UQ: duy nhất · NN: bắt buộc · NULL: cho phép thiếu." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontSize=14;fontColor=#66788A;" parent="1" vertex="1">
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-subtitle" value="01/12/2026 · Theo migration V1, V6, V7, V8 và catalog thật (Neon web_app) · Xanh lá: public do pipeline ghi, web chỉ đọc · Xanh dương: app do web ghi · PK: khóa chính · FK: khóa ngoại · UQ: duy nhất · NN: bắt buộc · NULL: cho phép thiếu." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontSize=14;fontColor=#66788A;" parent="1" vertex="1">
           <mxGeometry x="40" y="80" width="3340" height="62" as="geometry" />
         </mxCell>
         <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-public.categories" value="public.categories" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;swimlane;startSize=38;horizontal=1;collapsible=0;rounded=0;fillColor=#176B68;swimlaneFillColor=#FFFFFF;fontColor=#FFFFFF;strokeColor=#176B68;fontStyle=1;fontSize=16;fontSize=19;" parent="1" vertex="1">
@@ -442,6 +442,51 @@
         <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.verification_codes.rules" value="Mỗi lần gửi mã 6 chữ số qua EMAIL/SMS: xác thực khi đăng ký, đổi email/số điện thoại, đặt lại mật khẩu (purpose). Chỉ lưu code_hash (BCrypt); hết hạn sau 10 phút, tối đa 5 lần nhập sai (attempts), mã mới làm mã cũ hết hiệu lực (used_at). target là địa chỉ nhận mã." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;" parent="1" vertex="1">
           <mxGeometry x="70" y="2320" width="480" height="160" as="geometry" />
         </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.explicit_profiles" value="app.explicit_profiles" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;swimlane;startSize=38;horizontal=1;collapsible=0;rounded=0;fillColor=#24476A;swimlaneFillColor=#FFFFFF;fontColor=#FFFFFF;strokeColor=#24476A;fontStyle=1;fontSize=16;fontSize=19;" parent="1" vertex="1">
+          <mxGeometry x="740" y="2000" width="480" height="254" as="geometry" />
+        </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.explicit_profiles.user_id" value="&lt;b&gt;PK FK&lt;/b&gt;  user_id &lt;font color=&quot;#718096&quot;&gt;: uuid&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-b2644eb3ff4f910cde2b13076f6990b6-app.explicit_profiles" vertex="1">
+          <mxGeometry x="0" y="38" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.explicit_profiles.domains" value="&lt;b&gt;NN&lt;/b&gt;  domains &lt;font color=&quot;#718096&quot;&gt;: jsonb&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-b2644eb3ff4f910cde2b13076f6990b6-app.explicit_profiles" vertex="1">
+          <mxGeometry x="0" y="65" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.explicit_profiles.preferred_brands" value="&lt;b&gt;NN&lt;/b&gt;  preferred_brands &lt;font color=&quot;#718096&quot;&gt;: jsonb&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-b2644eb3ff4f910cde2b13076f6990b6-app.explicit_profiles" vertex="1">
+          <mxGeometry x="0" y="92" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.explicit_profiles.preferred_categories" value="&lt;b&gt;NN&lt;/b&gt;  preferred_categories &lt;font color=&quot;#718096&quot;&gt;: jsonb&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-b2644eb3ff4f910cde2b13076f6990b6-app.explicit_profiles" vertex="1">
+          <mxGeometry x="0" y="119" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.explicit_profiles.budget_band" value="&lt;b&gt;NULL&lt;/b&gt;  budget_band &lt;font color=&quot;#718096&quot;&gt;: varchar(20)&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-b2644eb3ff4f910cde2b13076f6990b6-app.explicit_profiles" vertex="1">
+          <mxGeometry x="0" y="146" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.explicit_profiles.profile_version" value="&lt;b&gt;NN&lt;/b&gt;  profile_version &lt;font color=&quot;#718096&quot;&gt;: integer&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-b2644eb3ff4f910cde2b13076f6990b6-app.explicit_profiles" vertex="1">
+          <mxGeometry x="0" y="173" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.explicit_profiles.created_at" value="&lt;b&gt;NN&lt;/b&gt;  created_at &lt;font color=&quot;#718096&quot;&gt;: timestamptz&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-b2644eb3ff4f910cde2b13076f6990b6-app.explicit_profiles" vertex="1">
+          <mxGeometry x="0" y="200" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.explicit_profiles.updated_at" value="&lt;b&gt;NN&lt;/b&gt;  updated_at &lt;font color=&quot;#718096&quot;&gt;: timestamptz&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-b2644eb3ff4f910cde2b13076f6990b6-app.explicit_profiles" vertex="1">
+          <mxGeometry x="0" y="227" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.explicit_profiles.rules" value="Hồ sơ sở thích do người dùng tự chọn: khảo sát 4 câu bắt buộc một lần sau khi tạo tài khoản, sửa lại ở trang cá nhân. Tối đa 1 hồ sơ mỗi tài khoản (PK user_id, xóa theo tài khoản). domains 1–2 mã (mục đầu là chính); preferred_brands ≤ 3 và preferred_categories ≤ 4 là mã lấy từ catalog lúc lưu; budget_band 1 trong 7 khoảng. profile_version tăng mỗi lần lưu. AI chỉ dùng làm ngữ cảnh mềm, không phải bộ lọc." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;" parent="1" vertex="1">
+          <mxGeometry x="740" y="2266" width="480" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.favorites" value="app.favorites" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;swimlane;startSize=38;horizontal=1;collapsible=0;rounded=0;fillColor=#24476A;swimlaneFillColor=#FFFFFF;fontColor=#FFFFFF;strokeColor=#24476A;fontStyle=1;fontSize=16;fontSize=19;" parent="1" vertex="1">
+          <mxGeometry x="1410" y="2000" width="480" height="119" as="geometry" />
+        </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.favorites.user_id" value="&lt;b&gt;PK FK&lt;/b&gt;  user_id &lt;font color=&quot;#718096&quot;&gt;: uuid&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-b2644eb3ff4f910cde2b13076f6990b6-app.favorites" vertex="1">
+          <mxGeometry x="0" y="38" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.favorites.product_key" value="&lt;b&gt;PK&lt;/b&gt;  product_key &lt;font color=&quot;#718096&quot;&gt;: varchar(120)&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-b2644eb3ff4f910cde2b13076f6990b6-app.favorites" vertex="1">
+          <mxGeometry x="0" y="65" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.favorites.created_at" value="&lt;b&gt;NN&lt;/b&gt;  created_at &lt;font color=&quot;#718096&quot;&gt;: timestamptz&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-b2644eb3ff4f910cde2b13076f6990b6-app.favorites" vertex="1">
+          <mxGeometry x="0" y="92" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.favorites.rules" value="Sản phẩm yêu thích (như mục &quot;Đã thích&quot;): khách hàng lưu sản phẩm để xem lại, mỗi sản phẩm một lần (PK user_id, product_key), tối đa 500 mục, xóa theo tài khoản. product_key là mã logic tới catalog (nét đứt): sản phẩm rời catalog vẫn giữ để khách tự bỏ. Giá và tình trạng luôn lấy theo catalog hiện tại." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;" parent="1" vertex="1">
+          <mxGeometry x="1410" y="2131" width="480" height="140" as="geometry" />
+        </mxCell>
         <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-edge_1" value="" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;startArrow=ERzeroToOne;endArrow=ERzeroToMany;startFill=0;endFill=0;exitX=0;exitY=0.5;entryX=0;entryY=0.5;jumpStyle=arc;jumpSize=6;" parent="1" edge="1" source="data-b2644eb3ff4f910cde2b13076f6990b6-public.categories.category_key" target="data-b2644eb3ff4f910cde2b13076f6990b6-public.categories.parent_category_key">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
@@ -624,7 +669,31 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-summary" value="&lt;b&gt;17 bảng · 16 khóa ngoại (nét liền) · 6 mã logic (nét đứt) · Tổng quan chứa toàn bộ cột của app và các cột catalog web dùng&lt;/b&gt;&lt;br&gt;Xanh lá: public do pipeline của nhóm dữ liệu ghi, web chỉ đọc (chỉ vẽ các cột web dùng; bảng đầy đủ do pipeline quản lý). Xanh dương: app do web ghi (Flyway V1, V6 thêm xác thực tài khoản). Một sản phẩm cho mỗi trang nhà bán; cùng model gom bằng product_group_key; tin đăng là chào bán; snapshot là quan sát giá/tồn kho.&lt;br&gt;Mã catalog trong app (listing_key, product_key, category_key) là mã logic dạng chữ, không có FK vì pipeline cấp lại khóa khi nạp lại (nét đứt, không tính là khóa ngoại). Schema serving của thiết kế 04/11 vẫn do V1 tạo nhưng trống và không dùng nên không vẽ. Tiền NUMERIC / Java BigDecimal, đơn vị VND. Sheet 02–06 phóng to từng phần." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;" parent="1" vertex="1">
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-edge_23" value="" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;startArrow=ERmandOne;endArrow=ERzeroToOne;startFill=0;endFill=0;exitX=0;exitY=0.5;entryX=0;entryY=0.5;jumpStyle=arc;jumpSize=6;" parent="1" edge="1" source="data-b2644eb3ff4f910cde2b13076f6990b6-app.users.id" target="data-b2644eb3ff4f910cde2b13076f6990b6-app.explicit_profiles.user_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="716" y="851.5" />
+              <mxPoint x="716" y="2051.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-edge_24" value="" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;startArrow=ERmandOne;endArrow=ERzeroToMany;startFill=0;endFill=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;jumpStyle=arc;jumpSize=6;" parent="1" edge="1" source="data-b2644eb3ff4f910cde2b13076f6990b6-app.users.id" target="data-b2644eb3ff4f910cde2b13076f6990b6-app.favorites.user_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1300" y="851.5" />
+              <mxPoint x="1300" y="2051.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-edge_25" value="" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#9AA8B8;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;startArrow=ERzeroToOne;endArrow=ERzeroToMany;startFill=0;endFill=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;jumpStyle=arc;jumpSize=6;dashed=1;dashPattern=6 4;" parent="1" edge="1" source="data-b2644eb3ff4f910cde2b13076f6990b6-public.products.product_key" target="data-b2644eb3ff4f910cde2b13076f6990b6-app.favorites.product_key">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1325" y="251.5" />
+              <mxPoint x="1325" y="2078.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-summary" value="&lt;b&gt;19 bảng · 18 khóa ngoại (nét liền) · 7 mã logic (nét đứt) · Tổng quan chứa toàn bộ cột của app và các cột catalog web dùng&lt;/b&gt;&lt;br&gt;Xanh lá: public do pipeline của nhóm dữ liệu ghi, web chỉ đọc (chỉ vẽ các cột web dùng; bảng đầy đủ do pipeline quản lý). Xanh dương: app do web ghi (Flyway V1, V6 thêm xác thực tài khoản, V7 thêm hồ sơ sở thích, V8 thêm sản phẩm yêu thích). Một sản phẩm cho mỗi trang nhà bán; cùng model gom bằng product_group_key; tin đăng là chào bán; snapshot là quan sát giá/tồn kho.&lt;br&gt;Mã catalog trong app (listing_key, product_key, category_key) là mã logic dạng chữ, không có FK vì pipeline cấp lại khóa khi nạp lại (nét đứt, không tính là khóa ngoại). Schema serving của thiết kế 04/11 vẫn do V1 tạo nhưng trống và không dùng nên không vẽ. Tiền NUMERIC / Java BigDecimal, đơn vị VND. Sheet 02–08 phóng to từng phần." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;" parent="1" vertex="1">
           <mxGeometry x="60" y="2540" width="3300" height="160" as="geometry" />
         </mxCell>
       </root>
@@ -1431,6 +1500,124 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="data-6794d1994538751be38ead2758d76d81-summary" value="&lt;b&gt;Đăng ký có xác thực / quên mật khẩu / đổi email, số điện thoại (V6)&lt;/b&gt;&lt;br&gt;Đăng ký bắt buộc email và số điện thoại; người dùng chọn xác thực một trong hai bằng mã 6 chữ số, đúng mã thì tự đăng nhập. Quên mật khẩu gửi mã tới email hoặc số điện thoại đã xác thực. Đổi email/số điện thoại gửi mã tới địa chỉ mới, chỉ lưu khi nhập đúng.&lt;br&gt;Email và SMS đang gửi giả lập (ghi log máy chủ); bộ gửi tách riêng để thay bằng dịch vụ thật. Tài khoản có trước V6 coi như đã xác thực email." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;" parent="1" vertex="1">
+          <mxGeometry x="60" y="1290" width="1980" height="160" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="08. Sở thích và yêu thích" id="data-39e684b8d8e0c03d7fd1ed902fa2c310-page">
+    <mxGraphModel dx="2100" dy="1500" grid="1" gridSize="10" guides="1" page="1" pageScale="1" pageWidth="2100" pageHeight="1500" background="#FFFFFF">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-title" value="SCHEMA QUAN HỆ · Sở thích và yêu thích" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontStyle=1;fontSize=27;fontColor=#24476A;" parent="1" vertex="1">
+          <mxGeometry x="40" y="28" width="2020" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-subtitle" value="01/12/2026 · Theo migration V7, V8 và catalog thật (Neon web_app) · Xanh lá: public do pipeline ghi, web chỉ đọc · Xanh dương: app do web ghi · PK: khóa chính · FK: khóa ngoại · UQ: duy nhất · NN: bắt buộc · NULL: cho phép thiếu." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontSize=14;fontColor=#66788A;" parent="1" vertex="1">
+          <mxGeometry x="40" y="80" width="2020" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users" value="app.users" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;swimlane;startSize=38;horizontal=1;collapsible=0;rounded=0;fillColor=#24476A;swimlaneFillColor=#FFFFFF;fontColor=#FFFFFF;strokeColor=#24476A;fontStyle=1;fontSize=16;fontSize=19;" parent="1" vertex="1">
+          <mxGeometry x="80" y="200" width="480" height="335" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users.id" value="&lt;b&gt;PK&lt;/b&gt;  id &lt;font color=&quot;#718096&quot;&gt;: uuid&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users" vertex="1">
+          <mxGeometry x="0" y="38" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users.email" value="&lt;b&gt;NN&lt;/b&gt;  email &lt;font color=&quot;#718096&quot;&gt;: varchar(160)&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users" vertex="1">
+          <mxGeometry x="0" y="65" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users.full_name" value="&lt;b&gt;NULL&lt;/b&gt;  full_name &lt;font color=&quot;#718096&quot;&gt;: varchar(160)&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users" vertex="1">
+          <mxGeometry x="0" y="92" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users.password_hash" value="&lt;b&gt;NN&lt;/b&gt;  password_hash &lt;font color=&quot;#718096&quot;&gt;: varchar(255)&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users" vertex="1">
+          <mxGeometry x="0" y="119" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users.role" value="&lt;b&gt;NN&lt;/b&gt;  role &lt;font color=&quot;#718096&quot;&gt;: varchar(20)&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users" vertex="1">
+          <mxGeometry x="0" y="146" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users.status" value="&lt;b&gt;NN&lt;/b&gt;  status &lt;font color=&quot;#718096&quot;&gt;: varchar(12)&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users" vertex="1">
+          <mxGeometry x="0" y="173" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users.tracking_opt_out" value="&lt;b&gt;NN&lt;/b&gt;  tracking_opt_out &lt;font color=&quot;#718096&quot;&gt;: boolean&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users" vertex="1">
+          <mxGeometry x="0" y="200" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users.created_at" value="&lt;b&gt;NN&lt;/b&gt;  created_at &lt;font color=&quot;#718096&quot;&gt;: timestamptz&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users" vertex="1">
+          <mxGeometry x="0" y="227" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users.phone" value="&lt;b&gt;NULL&lt;/b&gt;  phone &lt;font color=&quot;#718096&quot;&gt;: varchar(15)&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users" vertex="1">
+          <mxGeometry x="0" y="254" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users.email_verified_at" value="&lt;b&gt;NULL&lt;/b&gt;  email_verified_at &lt;font color=&quot;#718096&quot;&gt;: timestamptz&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users" vertex="1">
+          <mxGeometry x="0" y="281" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users.phone_verified_at" value="&lt;b&gt;NULL&lt;/b&gt;  phone_verified_at &lt;font color=&quot;#718096&quot;&gt;: timestamptz&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users" vertex="1">
+          <mxGeometry x="0" y="308" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users.rules" value="UQ(lower(email)); UQ(phone) khi có. CUSTOMER / ADMIN; ACTIVE / LOCKED. Tự đăng ký là CUSTOMER, phải xác thực email hoặc số điện thoại (email_verified_at, phone_verified_at) mới đăng nhập được; đăng nhập bằng email hoặc số điện thoại. tracking_opt_out dừng ghi nhận hành vi. Không có role nhà bán." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;" parent="1" vertex="1">
+          <mxGeometry x="80" y="547" width="480" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.explicit_profiles" value="app.explicit_profiles" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;swimlane;startSize=38;horizontal=1;collapsible=0;rounded=0;fillColor=#24476A;swimlaneFillColor=#FFFFFF;fontColor=#FFFFFF;strokeColor=#24476A;fontStyle=1;fontSize=16;fontSize=19;" parent="1" vertex="1">
+          <mxGeometry x="760" y="200" width="480" height="254" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.explicit_profiles.user_id" value="&lt;b&gt;PK FK&lt;/b&gt;  user_id &lt;font color=&quot;#718096&quot;&gt;: uuid&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.explicit_profiles" vertex="1">
+          <mxGeometry x="0" y="38" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.explicit_profiles.domains" value="&lt;b&gt;NN&lt;/b&gt;  domains &lt;font color=&quot;#718096&quot;&gt;: jsonb&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.explicit_profiles" vertex="1">
+          <mxGeometry x="0" y="65" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.explicit_profiles.preferred_brands" value="&lt;b&gt;NN&lt;/b&gt;  preferred_brands &lt;font color=&quot;#718096&quot;&gt;: jsonb&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.explicit_profiles" vertex="1">
+          <mxGeometry x="0" y="92" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.explicit_profiles.preferred_categories" value="&lt;b&gt;NN&lt;/b&gt;  preferred_categories &lt;font color=&quot;#718096&quot;&gt;: jsonb&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.explicit_profiles" vertex="1">
+          <mxGeometry x="0" y="119" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.explicit_profiles.budget_band" value="&lt;b&gt;NULL&lt;/b&gt;  budget_band &lt;font color=&quot;#718096&quot;&gt;: varchar(20)&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.explicit_profiles" vertex="1">
+          <mxGeometry x="0" y="146" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.explicit_profiles.profile_version" value="&lt;b&gt;NN&lt;/b&gt;  profile_version &lt;font color=&quot;#718096&quot;&gt;: integer&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.explicit_profiles" vertex="1">
+          <mxGeometry x="0" y="173" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.explicit_profiles.created_at" value="&lt;b&gt;NN&lt;/b&gt;  created_at &lt;font color=&quot;#718096&quot;&gt;: timestamptz&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.explicit_profiles" vertex="1">
+          <mxGeometry x="0" y="200" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.explicit_profiles.updated_at" value="&lt;b&gt;NN&lt;/b&gt;  updated_at &lt;font color=&quot;#718096&quot;&gt;: timestamptz&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.explicit_profiles" vertex="1">
+          <mxGeometry x="0" y="227" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.explicit_profiles.rules" value="Hồ sơ sở thích do người dùng tự chọn: khảo sát 4 câu bắt buộc một lần sau khi tạo tài khoản, sửa lại ở trang cá nhân. Tối đa 1 hồ sơ mỗi tài khoản (PK user_id, xóa theo tài khoản). domains 1–2 mã (mục đầu là chính); preferred_brands ≤ 3 và preferred_categories ≤ 4 là mã lấy từ catalog lúc lưu; budget_band 1 trong 7 khoảng. profile_version tăng mỗi lần lưu. AI chỉ dùng làm ngữ cảnh mềm, không phải bộ lọc." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;" parent="1" vertex="1">
+          <mxGeometry x="760" y="466" width="480" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-edge_1" value="" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;startArrow=ERmandOne;endArrow=ERzeroToOne;startFill=0;endFill=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;jumpStyle=arc;jumpSize=6;" parent="1" edge="1" source="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users.id" target="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.explicit_profiles.user_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="590" y="251.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.favorites" value="app.favorites" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;swimlane;startSize=38;horizontal=1;collapsible=0;rounded=0;fillColor=#24476A;swimlaneFillColor=#FFFFFF;fontColor=#FFFFFF;strokeColor=#24476A;fontStyle=1;fontSize=16;fontSize=19;" parent="1" vertex="1">
+          <mxGeometry x="1440" y="200" width="480" height="119" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.favorites.user_id" value="&lt;b&gt;PK FK&lt;/b&gt;  user_id &lt;font color=&quot;#718096&quot;&gt;: uuid&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.favorites" vertex="1">
+          <mxGeometry x="0" y="38" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.favorites.product_key" value="&lt;b&gt;PK&lt;/b&gt;  product_key &lt;font color=&quot;#718096&quot;&gt;: varchar(120)&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.favorites" vertex="1">
+          <mxGeometry x="0" y="65" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.favorites.created_at" value="&lt;b&gt;NN&lt;/b&gt;  created_at &lt;font color=&quot;#718096&quot;&gt;: timestamptz&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.favorites" vertex="1">
+          <mxGeometry x="0" y="92" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.favorites.rules" value="Sản phẩm yêu thích (như mục &quot;Đã thích&quot;): khách hàng lưu sản phẩm để xem lại, mỗi sản phẩm một lần (PK user_id, product_key), tối đa 500 mục, xóa theo tài khoản. product_key là mã logic tới catalog (nét đứt): sản phẩm rời catalog vẫn giữ để khách tự bỏ. Giá và tình trạng luôn lấy theo catalog hiện tại." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;" parent="1" vertex="1">
+          <mxGeometry x="1440" y="331" width="480" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-edge_2" value="" style="html=1;fontFamily=Helvetica;fontSize=12;strokeColor=#728399;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;edgeStyle=none;startArrow=ERmandOne;endArrow=ERzeroToMany;startFill=0;endFill=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;jumpStyle=arc;jumpSize=6;" parent="1" edge="1" source="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.users.id" target="data-39e684b8d8e0c03d7fd1ed902fa2c310-app.favorites.user_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="590" y="251.5" />
+              <mxPoint x="590" y="700" />
+              <mxPoint x="1400" y="700" />
+              <mxPoint x="1400" y="251.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="data-39e684b8d8e0c03d7fd1ed902fa2c310-summary" value="&lt;b&gt;Khảo sát sở thích 4 câu (V7)&lt;/b&gt;&lt;br&gt;Sau khi tạo tài khoản, khách hàng bắt buộc trả lời một lần: lĩnh vực (1–2, mục đầu là chính), danh mục (tối đa 4), thương hiệu (tối đa 3) và khoảng ngân sách. Danh sách lĩnh vực, ngân sách cố định; danh mục, thương hiệu lấy từ catalog. Sửa câu trả lời ở trang cá nhân, mỗi lần lưu tăng profile_version.&lt;br&gt;Máy chủ AI đọc hồ sơ qua API nội bộ có token dịch vụ, chỉ dùng làm ngữ cảnh mềm (cách hỏi, tiêu chí so sánh, ưu tiên nhẹ), không biến thành bộ lọc. Quản trị viên không có hồ sơ sở thích.&lt;br&gt;&lt;b&gt;Sản phẩm yêu thích (V8)&lt;/b&gt;: khách hàng bấm ♡ để lưu sản phẩm, xem lại ở trang Yêu thích; mỗi sản phẩm lưu một lần, tối đa 500 mục; mã sản phẩm là mã logic tới catalog (sơ đồ tổng quan vẽ nét đứt tới public.products)." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;" parent="1" vertex="1">
           <mxGeometry x="60" y="1290" width="1980" height="160" as="geometry" />
         </mxCell>
       </root>

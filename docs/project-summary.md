@@ -1,6 +1,6 @@
 # Tổng kết công việc và chức năng Smart Store Web
 
-Cập nhật ngày **25/11/2026** theo code, cấu hình, SQL, tài liệu trong repository và dữ liệu thật trên database dùng chung (Neon, database `web_app`; trước 24/11 là Supabase).
+Cập nhật ngày **01/12/2026** theo code, cấu hình, SQL, tài liệu trong repository và dữ liệu thật trên database dùng chung (Neon, database `web_app`; trước 24/11 là Supabase).
 
 Smart Store Web là website hỗ trợ tìm kiếm sản phẩm công nghệ, so sánh giá cùng cấu hình giữa các nhà cung cấp, nhận đề xuất và chuyển sang trang nhà cung cấp để mua. Web đã chạy trên **catalog thật do pipeline của nhóm dữ liệu ghi** (26.299 sản phẩm từ 6 nhà bán; ghi vào Supabase, chép nguyên sang Neon ngày 24/11). Tích hợp AI thật, cá nhân hóa và gửi sự kiện cho nhóm dữ liệu chưa hoàn thành.
 
@@ -23,9 +23,9 @@ Mỗi loại giữ một file chính; sheet đầu là tổng quan đầy đủ,
 
 | Sơ đồ | Nội dung hiện có | File |
 | --- | --- | --- |
-| Use case UML | 25 use case, 4 actor, 38 association trực tiếp và 3 extend trên sheet tổng quan; 5 sheet | [use-case-final.drawio](diagrams/use-case-final.drawio) |
-| ERD Chen | 13 thực thể, 18 quan hệ (catalog: danh mục, sản phẩm, nhóm model, tin đăng, nhà bán, quan sát giá; tài khoản có mã xác thực); 5 sheet | [erd-chen-final.drawio](diagrams/erd-chen-final.drawio) |
-| Schema quan hệ | 17 bảng (7 catalog `public` web đọc, 10 `app` web ghi), 16 khóa ngoại và 6 mã logic (nét đứt); 7 sheet | [schema-decimal.drawio](diagrams/schema-decimal.drawio) |
+| Use case UML | 28 use case, 4 actor, 42 association trực tiếp và 3 extend trên sheet tổng quan; 5 sheet | [use-case-final.drawio](diagrams/use-case-final.drawio) |
+| ERD Chen | 14 thực thể, 20 quan hệ (catalog: danh mục, sản phẩm, nhóm model, tin đăng, nhà bán, quan sát giá; tài khoản có mã xác thực, hồ sơ sở thích; người dùng yêu thích sản phẩm); 6 sheet | [erd-chen-final.drawio](diagrams/erd-chen-final.drawio) |
+| Schema quan hệ | 19 bảng (7 catalog `public` web đọc, 12 `app` web ghi), 18 khóa ngoại và 7 mã logic (nét đứt); 8 sheet | [schema-decimal.drawio](diagrams/schema-decimal.drawio) |
 
 `scripts/check-schema.py` đối chiếu sơ đồ schema với migration V1, V6 và bản sao catalog dùng cho dev/test; chạy trong CI. Thay đổi so với thiết kế 04/11 và lý do được ghi trong [diagram-review.md](diagram-review.md).
 
@@ -118,16 +118,16 @@ Worker gửi sự kiện cho nhóm dữ liệu chưa triển khai; `synced_at` v
 | [api-contracts.md](api-contracts.md) | Endpoint, quyền, request/response và giới hạn |
 | [tracking-events.md](tracking-events.md) | Loại sự kiện, ingest, retry, opt-out và lưu lịch sử |
 | [gold-data-requirements.md](gold-data-requirements.md) | Yêu cầu dữ liệu và các điểm còn mở với nhóm dữ liệu/AI |
-| [diagram-data-mapping.md](diagram-data-mapping.md) | Đối chiếu 25 use case với dữ liệu và trạng thái code |
+| [diagram-data-mapping.md](diagram-data-mapping.md) | Đối chiếu 28 use case với dữ liệu và trạng thái code |
 | [diagram-review.md](diagram-review.md) | Quyết định thiết kế, ký pháp, thay đổi sơ đồ |
 
 ### 1.10. Kiểm thử và kiểm tra
 
 | Kiểm tra | Kết quả |
 | --- | --- |
-| Java (PostgreSQL thật, không H2) | 109 kiểm thử đạt (25/11): giao diện, API, bảo mật, giỏ, tracking, đề xuất, chat, Admin, dữ liệu mô phỏng catalog thật, chặn profile dev trỏ database ngoài máy, luật kiến trúc; có kiểm thử theo quy tắc nghiệp vụ: cùng model khác RAM không so giá, sắp giá theo giá trên thẻ, sắp hết hàng là còn hàng, catalog vẫn nạp khi nhà bán bị tắt, giỏ giữ món không khả dụng, đổi email/mật khẩu, xác thực (định dạng và trùng số, chưa xác thực không đăng nhập được, chỉ cần một trong hai kênh, sai 5 lần, mã hết hạn, tự đăng nhập, xác thực nốt ở hồ sơ), quên mật khẩu qua email và số điện thoại, đổi số điện thoại |
-| JavaScript | 75 kiểm thử đạt (25/11): thêm giỏ gửi lần lượt khi phản hồi lệch thứ tự, mục không khả dụng, chat bấm “Mới” khi đang tải, biểu đồ giá, trang đổi email/số điện thoại/mật khẩu riêng, nút hiện/ẩn mật khẩu, đăng ký có số điện thoại, trang xác thực chọn email hoặc SMS, xác thực nốt ở hồ sơ, quên mật khẩu, giá nhiều số lẻ; ESLint và Prettier sạch |
-| Schema draw.io | Khớp V1, V6 và bản sao catalog; 16 khóa ngoại và đủ 6 mã logic trên tổng quan; ngày 28/11 đối chiếu Neon: 110/110 cột khớp (71 cột `app`, 39 cột catalog vẽ trên sơ đồ) |
+| Java (PostgreSQL thật, không H2) | 123 kiểm thử đạt (01/12; thêm yêu thích theo tài khoản, giới hạn 500, mục rời catalog; so sánh thông số tối đa 3 sản phẩm; khảo sát sở thích: bắt buộc một lần, sửa được, kiểm tra mã theo catalog, chỉ khách hàng, API nội bộ cần token): giao diện, API, bảo mật, giỏ, tracking, đề xuất, chat, Admin, dữ liệu mô phỏng catalog thật, chặn profile dev trỏ database ngoài máy, luật kiến trúc; có kiểm thử theo quy tắc nghiệp vụ: cùng model khác RAM không so giá, sắp giá theo giá trên thẻ, sắp hết hàng là còn hàng, catalog vẫn nạp khi nhà bán bị tắt, giỏ giữ món không khả dụng, đổi email/mật khẩu, xác thực (định dạng và trùng số, chưa xác thực không đăng nhập được, chỉ cần một trong hai kênh, sai 5 lần, mã hết hạn, tự đăng nhập, xác thực nốt ở hồ sơ), quên mật khẩu qua email và số điện thoại, đổi số điện thoại |
+| JavaScript | 94 kiểm thử đạt (01/12; thêm nút ♡ và trang Yêu thích, thanh so sánh tối đa 3 và chỉ cùng danh mục lớn, hộp tìm thêm sản phẩm, trang so sánh lọc dòng và nhóm khác nhau, chọn thẻ khảo sát, lĩnh vực chính/phụ, giới hạn số lựa chọn, chuyển tới /onboarding khi chưa làm): thêm giỏ gửi lần lượt khi phản hồi lệch thứ tự, mục không khả dụng, chat bấm “Mới” khi đang tải, biểu đồ giá, trang đổi email/số điện thoại/mật khẩu riêng, nút hiện/ẩn mật khẩu, đăng ký có số điện thoại, trang xác thực chọn email hoặc SMS, xác thực nốt ở hồ sơ, quên mật khẩu, giá nhiều số lẻ; ESLint và Prettier sạch |
+| Schema draw.io | Khớp V1, V6, V7, V8 và bản sao catalog; 18 khóa ngoại và đủ 7 mã logic trên tổng quan; ngày 28/11 đối chiếu Neon: 110/110 cột khớp (71 cột `app`, 39 cột catalog vẽ trên sơ đồ; V7, V8 áp dụng trên Neon ngày 01/12 sau lần đối chiếu này) |
 | Chuyển sang Neon (24/11) | 29 bảng khớp Supabase (số dòng, index, ràng buộc, sequence); trên `web_app`: Flyway không chạy lại V1, các trang catalog, đăng nhập khách/admin, thêm/xóa giỏ, thống kê, độ mới nguồn chạy đúng |
 | Dữ liệu thật (23/11, Supabase) | 695 lượt gọi trang/API không lỗi; đi 31 bước như khách hàng và admin trên Chrome không có lỗi JavaScript, ảnh hỏng hay tràn ngang; so ảnh chụp trước/sau khi dọn CSS |
 
@@ -139,12 +139,12 @@ Worker gửi sự kiện cho nhóm dữ liệu chưa triển khai; `synced_at` v
 
 | Đối tượng | Quyền hoặc vai trò |
 | --- | --- |
-| Khách chưa đăng nhập | Xem và tìm sản phẩm, lọc/sắp xếp, so sánh, xem lịch sử giá/nhà cung cấp, nhận đề xuất chung, mở link nguồn, đăng ký (email và số điện thoại) rồi xác thực một trong hai bằng mã, đặt lại mật khẩu khi quên |
-| Người dùng đã đăng nhập | Dùng chức năng công khai; thêm giỏ, xem lịch sử của mình, cập nhật hồ sơ, đổi email/số điện thoại/mật khẩu, dùng chat và tiếp tục hội thoại |
+| Khách chưa đăng nhập | Xem và tìm sản phẩm, lọc/sắp xếp, so sánh giá và so sánh thông số tối đa 3 sản phẩm, xem lịch sử giá/nhà cung cấp, nhận đề xuất chung, mở link nguồn, đăng ký (email và số điện thoại) rồi xác thực một trong hai bằng mã, đặt lại mật khẩu khi quên |
+| Người dùng đã đăng nhập | Dùng chức năng công khai; làm khảo sát sở thích một lần và sửa lại, thêm giỏ, lưu sản phẩm yêu thích, xem lịch sử của mình, cập nhật hồ sơ, đổi email/số điện thoại/mật khẩu, dùng chat và tiếp tục hội thoại |
 | Admin | Quản lý quyền/trạng thái tài khoản, xem thống kê và độ mới dữ liệu theo nhà bán; xem catalog, đổi email/mật khẩu; không sửa giá hoặc catalog, không dùng giỏ/chat/tạo đề xuất |
 | DE / Pipeline Gold | Công bố catalog/giá vào database dùng chung, web đọc (đã chạy trên Supabase; trên Neon hiện ghi vào `serving-db` của AI) |
 
-### 2.2. Danh sách 25 use case và trạng thái
+### 2.2. Danh sách 28 use case và trạng thái
 
 “Đã có” nghĩa là chức năng chạy trên catalog thật. Chi tiết dữ liệu từng chức năng ở [diagram-data-mapping.md](diagram-data-mapping.md). Cá nhân hóa đề xuất và gửi sự kiện hành vi cho nhóm dữ liệu chưa làm nên đã bỏ khỏi sơ đồ ngày 25/11 (để tính sau).
 
@@ -175,6 +175,9 @@ Worker gửi sự kiện cho nhóm dữ liệu chưa triển khai; `synced_at` v
 | 23 | Đọc catalog và giá do pipeline công bố | Web đọc trực tiếp các bảng `public`; trên Neon catalog là bản chép 24/11 (cách cập nhật do Minh Khôi quyết) |
 | 24 | Xác thực email hoặc số điện thoại | Người dùng chọn nhận mã 6 chữ số qua email hoặc SMS; hết hạn 10 phút, sai tối đa 5 lần, gửi lại sau 60 giây; đúng mã là tự đăng nhập. Kênh còn lại xác thực ở trang cá nhân. Email/SMS chưa gửi thật: mã ghi log và hiện trên trang khi bật `VERIFICATION_REVEAL_CODE` |
 | 25 | Đặt lại mật khẩu khi quên | Nhập email hoặc số điện thoại đã xác thực, nhận mã, đặt mật khẩu mới (8–72 ký tự, nhập lại khớp); luôn trả cùng một câu để không lộ tài khoản |
+| 26 | So sánh thông số nhiều sản phẩm | Như các web bán đồ điện tử: chỉ sản phẩm cùng danh mục lớn (không bắt buộc cùng loại), tối đa 3; thanh so sánh cuối màn hình có ô "+ Thêm sản phẩm" tìm ngay trong cùng danh mục; trang `/compare` ("So sánh A vs B") bày giá, tình trạng, RAM/ổ cứng đọc được và thông số nhà bán theo nhóm, giữ hàng tên sản phẩm khi cuộn, tô dòng khác nhau, "Chỉ xem điểm khác biệt"; không cần đăng nhập, không lưu database |
+| 27 | Lưu và xem sản phẩm yêu thích | Nút ♡ trên thẻ và trang chi tiết, số trên header; trang `/favorites` sắp xếp theo mới lưu/giá/tên, bỏ thích; lưu theo tài khoản, tối đa 500, mục rời catalog vẫn giữ để tự bỏ |
+| 28 | Khảo sát sở thích mua sắm | 4 câu chọn thẻ (lĩnh vực 1–2, danh mục ≤ 4, thương hiệu ≤ 3, ngân sách) bắt buộc một lần sau khi tạo tài khoản, sửa ở trang cá nhân; danh mục và thương hiệu lấy từ catalog; AI đọc qua API nội bộ có token, chỉ dùng làm gợi ý mềm |
 
 ### 2.3. Luồng sử dụng chính
 

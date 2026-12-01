@@ -45,19 +45,25 @@ class AgentState(TypedDict):
     requirements_confirmed: bool
     discovery_status: str | None
     comparison: dict | None
+    validation_failures: int
+    last_validation_error: str | None
 
 
 def build_graph(advisor):
     """Compile one graph; model, tools and limits are injected by Advisor."""
-    def fail(code, detail=None):
-        return {'response': advisor._failure(code, detail)}
+    def fail(code, detail=None, state=None):
+        response = advisor._failure(code, detail)
+        if state is not None:
+            recent = [c.get('name', '<unknown>') for c in state.get('calls') or []]
+            response['metadata']['tool_trace'] = recent[-6:]
+        return {'response': response}
 
     def agent(state):
         if state['steps'] >= advisor.max_steps:
             recent = [c.get('name', '<unknown>') for c in state.get('calls', [])]
-            return fail('step_limit', 'steps=%d recent_tools=%s' % (state['steps'], ','.join(recent)))
+            return fail('step_limit', 'steps=%d recent_tools=%s' % (state['steps'], ','.join(recent)), state=state)
         if len(json.dumps(state['messages'], ensure_ascii=False)) > advisor.max_history_chars:
-            return fail('context_limit')
+            return fail('context_limit', state=state)
         try:
             known = getattr(advisor.tools.repository, 'known_categories', []) or []
             mock_note = ('\nData source is_mock=true: mọi sản phẩm/giá/review là dữ liệu '
@@ -67,16 +73,27 @@ def build_graph(advisor):
                        + mock_note
                        + '\nBackend active requirements (data):\n'
                        + json.dumps(state['requirements'], ensure_ascii=False))
-            content = advisor.model.generate(deepcopy(state['messages']), TOOL_SCHEMAS + [UPDATE_REQUIREMENTS, FINISH_TOOL], context)
+            # Phase-specific declarations keep small local models focused. On
+            # a new turn they only parse/update requirements; discovery is a
+            # mandatory backend step. Once a pool exists, the model may inspect,
+            # compare, read offers, or finish, but cannot mutate discovery filters
+            # by bypassing the requirements state.
+            if not state['requirements_confirmed']:
+                declarations = [UPDATE_REQUIREMENTS]
+            else:
+                optional_names = {'inspect_products', 'compare_products', 'get_offers'}
+                declarations = [d for d in TOOL_SCHEMAS if d['name'] in optional_names]
+                declarations.append(FINISH_TOOL)
+            content = advisor.model.generate(deepcopy(state['messages']), declarations, context)
             if not isinstance(content, dict) or content.get('role') != 'model':
                 raise ValueError('Invalid model content')
             calls = [p['functionCall'] for p in content.get('parts', []) if 'functionCall' in p]
             if any(not isinstance(call, dict) for call in calls):
                 raise ValueError('Malformed function call')
             if not calls:
-                return fail('missing_tool_call')
+                return fail('missing_tool_call', state=state)
         except Exception as error:
-            return fail('model_unavailable', str(error))
+            return fail('model_unavailable', str(error), state=state)
         return {'messages': state['messages'] + [content], 'calls': calls, 'steps': state['steps'] + 1}
 
     def function_result(call, output):
@@ -100,7 +117,7 @@ def build_graph(advisor):
         for call in state['calls']:
             calls_used += 1
             if calls_used > advisor.max_calls:
-                return fail('tool_call_limit')
+                return fail('tool_call_limit', state=state)
             name, args = call.get('name'), call.get('args', {})
             try:
                 if name not in advisor.schemas:
@@ -119,6 +136,33 @@ def build_graph(advisor):
                     pool, evidence, discovery_status = {}, set(), None
                     output = dict(status='ok', requirements=deepcopy(requirements))
                     results.append(function_result(call, output))
+                    # Mode B: discovery is a mandatory backend step, not a
+                    # planning decision for the LLM. This keeps hard filters
+                    # authoritative while leaving inspect/compare/final prose
+                    # to the model.
+                    if requirements.get('category'):
+                        discovery_call = {
+                            'name': 'discover_products',
+                            'args': {
+                                'category': requirements['category'],
+                                'hard_constraints': deepcopy(requirements['hard_constraints']),
+                                'soft_intents': list(requirements['soft_intents']),
+                                'limit': 5,
+                            },
+                        }
+                        calls_used += 1
+                        if calls_used > advisor.max_calls:
+                            return fail('tool_call_limit', state=state)
+                        try:
+                            discovery_args = discovery_arguments(discovery_call['args'], requirements)
+                            discovery_output = getattr(advisor.tools, 'discover_products')(**discovery_args)
+                            pool = {p['product_id']: p for p in discovery_output['products']}
+                            discovery_status = discovery_output['status']
+                        except (ValueError, TypeError, KeyError) as error:
+                            discovery_output = invalid(str(error))
+                        except Exception:
+                            discovery_output = {'status': 'unavailable', 'error_code': 'TOOL_UNAVAILABLE'}
+                        results.append(function_result(discovery_call, discovery_output))
                     continue
                 if not confirmed:
                     raise ValueError('Call update_requirements at the start of this turn before using product tools')
@@ -163,20 +207,26 @@ def build_graph(advisor):
                                  'detail': update_failed.get('message')},
                 },
                 'completed': True,
+                'validation_failures': state.get('validation_failures', 0),
+                'last_validation_error': state.get('last_validation_error'),
                 'messages': state['messages'] + [{'role': 'user', 'parts': results}],
                 'pool': pool, 'evidence': evidence, 'calls_used': calls_used,
                 'requirements': requirements, 'requirements_confirmed': confirmed,
-                'discovery_status': discovery_status, 'comparison': comparison}
+                'discovery_status': discovery_status, 'comparison': comparison,
+                'validation_failures': state.get('validation_failures', 0),
+                'last_validation_error': state.get('last_validation_error')}
         return {'messages': state['messages'] + [{'role': 'user', 'parts': results}],
                 'pool': pool, 'evidence': evidence, 'calls_used': calls_used,
                 'requirements': requirements, 'requirements_confirmed': confirmed,
-                'discovery_status': discovery_status, 'comparison': comparison}
+                'discovery_status': discovery_status, 'comparison': comparison,
+                'validation_failures': state.get('validation_failures', 0),
+                'last_validation_error': state.get('last_validation_error')}
 
     def validate_response(state):
         call = state['calls'][0]
         calls_used = state['calls_used'] + 1
         if calls_used > advisor.max_calls:
-            return fail('tool_call_limit')
+            return fail('tool_call_limit', state=state)
         try:
             args = call.get('args', {})
             advisor._validate_final(args, state['pool'], state['evidence'], state['requirements'])
@@ -211,12 +261,27 @@ def build_graph(advisor):
             if state.get('comparison') is not None:
                 response['comparison'] = deepcopy(state['comparison'])
             response['metadata'] = dict(is_mock=advisor.tools.repository.is_mock,
-                source=advisor.tools.repository.name, tool_calls=calls_used - 1)
+                source=advisor.tools.repository.name, tool_calls=calls_used - 1,
+                tool_trace=[c.get('name', '<unknown>') for c in state.get('calls') or []][:30],
+                validation_retries=state.get('validation_failures', 0))
             if response['metadata']['is_mock']:
                 response['answer'] = '[DỮ LIỆU MẪU HƯ CẤU] ' + response['answer']
         except (ValueError, TypeError, KeyError) as error:
-            return {'calls_used': calls_used, 'messages': state['messages'] + [
-                {'role': 'user', 'parts': [function_result(call, invalid(str(error) if isinstance(error, ValueError) else None))]}]}
+            detail = str(error) if isinstance(error, (ValueError, TypeError, KeyError)) else 'final response validation failed'
+            failures = state.get('validation_failures', 0) + 1
+            if failures >= advisor.max_validation_retries:
+                return {
+                    'response': advisor._failure('validation_retry_limit', detail),
+                    'completed': True,
+                    'calls_used': calls_used,
+                    'validation_failures': failures,
+                    'last_validation_error': detail,
+                    'messages': state['messages'] + [{'role': 'user', 'parts': [function_result(call, invalid(detail))]}],
+                }
+            return {'calls_used': calls_used, 'validation_failures': failures,
+                    'last_validation_error': detail,
+                    'messages': state['messages'] + [
+                        {'role': 'user', 'parts': [function_result(call, invalid(detail))]}]}
         return {'response': response, 'completed': True, 'calls_used': calls_used,
                 'messages': state['messages'] + [{'role': 'user', 'parts': [function_result(call, {'status': 'accepted'})]}]}
 

@@ -1,0 +1,58 @@
+{
+  "decision": "PARTIAL_APPROVAL",
+  "batch_id": "rag-retailer-evidence-revision2-20261129",
+  "reviewed_at": "2026-11-29T00:00:00Z",
+  "method": "Offline revision2 review using DE mapping_action_report, duplicate_scope_report, warranty_exact_report and documents.jsonl. Exact segment match is treated as text-fidelity evidence only, not proof of warranty applicability. No active retrieval/chunking/embedding approval.",
+  "total_records_reviewed": 5733,
+  "review_decisions": {
+    "quarantine": 1181,
+    "curated": 4552
+  },
+  "scope_decisions": {
+    "product_scoped_candidate": 414,
+    "product": 4552,
+    "unresolved_shared_content": 694,
+    "retailer_policy": 53,
+    "product_claim": 13,
+    "insufficient_evidence": 6,
+    "promotion_or_campaign": 1
+  },
+  "warranty": {
+    "total": 73,
+    "exact_segments": 73,
+    "scopes": {
+      "retailer_policy": 53,
+      "product_claim": 13,
+      "insufficient_evidence": 6,
+      "promotion_or_campaign": 1
+    },
+    "curated": 0,
+    "quarantine": 73
+  },
+  "spec": {
+    "total": 5660,
+    "mapping_uncertain": 415,
+    "shared_unresolved": 797,
+    "curated_candidate": 4552,
+    "quarantine": 1108,
+    "mapping_uncertain_overlap_shared_content": 50
+  },
+  "license": {
+    "status": "PENDING",
+    "approved_domains": [],
+    "permitted_operations": {
+      "store_text": false,
+      "clean_text": false,
+      "chunk": false,
+      "embed": false,
+      "store_vector": false,
+      "cite_source": false,
+      "display_excerpt": false
+    }
+  },
+  "provenance": [
+    "gold_snapshot_id present",
+    "source_snapshot_id is explicitly not_applicable/derived from Gold snapshot; requires DE/lineage acceptance",
+    "all outputs retain original document_id/product_key; raw revision2 immutable"
+  ]
+}

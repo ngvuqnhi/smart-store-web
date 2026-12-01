@@ -19,7 +19,20 @@ class ProductToolsTest(unittest.TestCase):
         self.assertTrue(result['metadata']['is_mock'])
         json.dumps(result, allow_nan=False)
 
-    def test_relevance_is_applied_before_limit(self):
+    def test_weight_preference_stays_soft_and_mandatory_weight_is_hard(self):
+        # "Ưu tiên máy nhẹ dưới 1,6kg" phải là soft intent: không loại
+        # fixture-laptop-work (1,7kg). Chỉ khi user nói RÕ ràng "bắt buộc dưới
+        # 1,6kg" (hard constraint) thì backend mới loại Work — đây là test
+        # regression cho việc chatbot đã tự biến preference thành hard filter.
+        ids_soft = {p['product_id'] for p in self.tools.discover_products(
+            'laptop', {'max_price_vnd': 30000000}, ['ưu tiên máy nhẹ dưới 1,6kg'])['products']}
+        self.assertIn('fixture-laptop-work', ids_soft)
+        ids_hard = {p['product_id'] for p in self.tools.discover_products(
+            'laptop', {'max_price_vnd': 30000000, 'max_weight_kg': 1.6}, [])['products']}
+        self.assertNotIn('fixture-laptop-work', ids_hard)
+        self.assertIn('fixture-laptop-work', ids_soft - ids_hard)
+
+
         result = self.tools.discover_products('laptop', soft_intents=['sang trọng'], limit=1)
         self.assertEqual('fixture-laptop-business', result['products'][0]['product_id'])
         self.assertTrue(result['metadata']['truncated'])

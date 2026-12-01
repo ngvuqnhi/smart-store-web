@@ -74,6 +74,15 @@ class AdvisorTest(unittest.TestCase):
         self.assertEqual('step_limit', advisor.respond('20 triệu', session)['metadata']['error_code'])
         self.assertEqual(previous, session.messages)
 
+    def test_validation_retry_limit_surfaces_failure_detail(self):
+        bad = call('finish_response', status='recommended', answer='Đề xuất.',
+                    selected_products=[dict(product_id='invented', reason='r', evidence_ids=[], limitations=[])])
+        model = ScriptedModel(call('update_requirements', category='laptop'), bad, bad)
+        advisor = Advisor(model, self.tools(), max_validation_retries=1)
+        result = advisor.respond('Tư vấn')
+        self.assertEqual('validation_retry_limit', result['metadata']['error_code'])
+        self.assertIn('latest discovery pool', result['metadata']['detail'])
+
     def test_unknown_tool_and_calls_are_bounded(self):
         model = ScriptedModel(call('delete_everything'), call('delete_everything'))
         self.assertEqual('tool_call_limit', Advisor(model, self.tools(), max_calls=1).respond('Hi')['metadata']['error_code'])

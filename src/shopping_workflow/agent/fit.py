@@ -51,14 +51,29 @@ def score_product(product, requirements, assessments=None, evidence=None):
     by_name = {x.get('criterion'): x for x in criteria if x.get('criterion')}
     goals = requirements.get('goals') or requirements.get('soft_intents') or []
     goal_values = [STATUS_SCORE.get(by_name[g].get('status'), 0.0) for g in goals if g in by_name]
-    goal_score = sum(goal_values) / len(goal_values) if goal_values else (1.0 if not goals else 0.0)
+    if goal_values:
+        goal_score = sum(goal_values) / len(goal_values)
+    elif goals:
+        # The model often names criteria differently from the goal strings
+        # ("Pin tốt" vs. "laptop chạy mượt"); fall back to the mean status of
+        # everything it actually assessed instead of a hardcoded zero.
+        goal_score = (sum(STATUS_SCORE.get(x.get('status'), 0.0) for x in criteria)
+                      / len(criteria)) if criteria else 0.0
+    else:
+        goal_score = 1.0
     catalog_known = sum(_catalog_value(product, x.get('criterion')) is not None for x in criteria)
     evidence_count = sum(bool(x.get('evidence_ids')) for x in criteria)
     evidence_coverage = (catalog_known + evidence_count) / len(criteria) if criteria else (1.0 if not evidence else 0.0)
     evidence_coverage = min(1.0, evidence_coverage)
     priority = requirements.get('priority_order') or []
     priority_values = [STATUS_SCORE.get(by_name[p].get('status'), 0.0) for p in priority if p in by_name]
-    priority_score = sum(priority_values) / len(priority_values) if priority_values else 0.0
+    if priority_values:
+        priority_score = sum(priority_values) / len(priority_values)
+    elif priority:
+        priority_score = (sum(STATUS_SCORE.get(x.get('status'), 0.0) for x in criteria)
+                           / len(criteria)) if criteria else 0.0
+    else:
+        priority_score = 0.0
     unknown_penalty = (sum(x.get('status') == 'unknown' for x in criteria) / len(criteria)) * 0.15 if criteria else 0.0
     breakdown = {'hard_constraints': 1.0, 'goals': goal_score,
                  'evidence_coverage': evidence_coverage, 'priority_alignment': priority_score}
@@ -76,6 +91,10 @@ def confidence(assessments=None, requirements=None):
     unknown_ratio = unknown / total if total else 1.0
     assumptions = len((requirements or {}).get('assumptions') or [])
     value = coverage * 0.5 + (1 - unknown_ratio) * 0.4 + (0.1 if not assumptions else 0)
+    if unknown:
+        # An unresolved soft criterion (e.g. battery test missing) must keep
+        # confidence out of 'high' even when catalog facts cover everything.
+        value = min(value, 0.6)
     level = 'high' if value >= .75 else 'medium' if value >= .45 else 'low'
     reasons = []
     if coverage < 1: reasons.append('Một số tiêu chí chưa có catalog fact hoặc evidence trực tiếp.')

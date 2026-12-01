@@ -1,0 +1,31 @@
+{
+  "batch_id": "rag-retailer-evidence-curated-v1-20261129",
+  "source_batch_id": "rag-retailer-evidence-revision2-20261129",
+  "input_documents": 5733,
+  "reviewed_records": 5733,
+  "curated_candidates": 4552,
+  "excluded_records": 1181,
+  "document_type_counts": {
+    "spec_sheet": 4552
+  },
+  "scope_counts": {
+    "product": 4552
+  },
+  "review_decisions": {
+    "curated_candidate": 4552,
+    "quarantine": 1181
+  },
+  "retrieval_status": {
+    "quarantined": 4552
+  },
+  "license_status": "pending",
+  "approved_for_active_retrieval": 0,
+  "approved_for_chunking": 0,
+  "excluded_report": "excluded_quarantine.jsonl",
+  "limitations": [
+    "AI review was offline revision2 review",
+    "candidate only, not active retrieval",
+    "license pending",
+    "warranty candidates excluded from curated output"
+  ]
+}

@@ -25,13 +25,16 @@ class Conversation:
 
 
 class Advisor:
-    def __init__(self, model: Model, tools, max_steps=12, max_calls=16, max_history_chars=100000):
+    def __init__(self, model: Model, tools, max_steps=12, max_calls=16, max_history_chars=100000, max_validation_retries=3):
         if type(max_steps) is not int or not 1 <= max_steps <= 30:
             raise ValueError('max_steps must be 1–30')
         if type(max_calls) is not int or not 1 <= max_calls <= 50:
             raise ValueError('max_calls must be 1–50')
+        if type(max_validation_retries) is not int or not 1 <= max_validation_retries <= 10:
+            raise ValueError('max_validation_retries must be 1–10')
         self.model, self.tools = model, tools
         self.max_steps, self.max_calls = max_steps, max_calls
+        self.max_validation_retries = max_validation_retries
         self.max_history_chars = max_history_chars
         self.schemas = {d['name']: d['parameters'] for d in TOOL_SCHEMAS + [UPDATE_REQUIREMENTS]}
         self.graph = build_graph(self)

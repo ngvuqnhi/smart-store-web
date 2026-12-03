@@ -1,0 +1,205 @@
+{
+  "schema_version": 1,
+  "batch_id": "rag-full-current-products-20261127",
+  "total_requested": 500,
+  "total_sampled": 500,
+  "floor": 2,
+  "spec_docs_total": 5660,
+  "stratification": {
+    "key": "(source_name, category_code)",
+    "selection": "evenly spaced by product_key within stratum"
+  },
+  "strata": [
+    {
+      "source_name": "cellphones.com.vn",
+      "category_code": "accessories",
+      "stratum_size": 6,
+      "sampled": 2
+    },
+    {
+      "source_name": "cellphones.com.vn",
+      "category_code": "desktop_computers",
+      "stratum_size": 17,
+      "sampled": 2
+    },
+    {
+      "source_name": "cellphones.com.vn",
+      "category_code": "laptop",
+      "stratum_size": 602,
+      "sampled": 53
+    },
+    {
+      "source_name": "cellphones.com.vn",
+      "category_code": "mobile_devices",
+      "stratum_size": 40,
+      "sampled": 3
+    },
+    {
+      "source_name": "hoanghamobile.com",
+      "category_code": "audio_devices",
+      "stratum_size": 3,
+      "sampled": 2
+    },
+    {
+      "source_name": "hoanghamobile.com",
+      "category_code": "computer_components",
+      "stratum_size": 7,
+      "sampled": 2
+    },
+    {
+      "source_name": "hoanghamobile.com",
+      "category_code": "computer_monitors",
+      "stratum_size": 137,
+      "sampled": 12
+    },
+    {
+      "source_name": "hoanghamobile.com",
+      "category_code": "mobile_devices",
+      "stratum_size": 12,
+      "sampled": 2
+    },
+    {
+      "source_name": "thuancomputer.com",
+      "category_code": "computer_cases",
+      "stratum_size": 170,
+      "sampled": 15
+    },
+    {
+      "source_name": "thuancomputer.com",
+      "category_code": "computer_monitors",
+      "stratum_size": 13,
+      "sampled": 2
+    },
+    {
+      "source_name": "thuancomputer.com",
+      "category_code": "cpu_coolers",
+      "stratum_size": 107,
+      "sampled": 9
+    },
+    {
+      "source_name": "thuancomputer.com",
+      "category_code": "cpus",
+      "stratum_size": 87,
+      "sampled": 7
+    },
+    {
+      "source_name": "thuancomputer.com",
+      "category_code": "gaming_devices",
+      "stratum_size": 114,
+      "sampled": 10
+    },
+    {
+      "source_name": "thuancomputer.com",
+      "category_code": "graphics_cards",
+      "stratum_size": 66,
+      "sampled": 5
+    },
+    {
+      "source_name": "thuancomputer.com",
+      "category_code": "motherboards",
+      "stratum_size": 101,
+      "sampled": 8
+    },
+    {
+      "source_name": "thuancomputer.com",
+      "category_code": "power_supplies",
+      "stratum_size": 19,
+      "sampled": 2
+    },
+    {
+      "source_name": "thuancomputer.com",
+      "category_code": "ram",
+      "stratum_size": 85,
+      "sampled": 7
+    },
+    {
+      "source_name": "thuancomputer.com",
+      "category_code": "storage_devices",
+      "stratum_size": 47,
+      "sampled": 4
+    },
+    {
+      "source_name": "www.phucanh.vn",
+      "category_code": "accessories",
+      "stratum_size": 157,
+      "sampled": 13
+    },
+    {
+      "source_name": "www.phucanh.vn",
+      "category_code": "apple",
+      "stratum_size": 6,
+      "sampled": 2
+    },
+    {
+      "source_name": "www.phucanh.vn",
+      "category_code": "cameras",
+      "stratum_size": 212,
+      "sampled": 18
+    },
+    {
+      "source_name": "www.phucanh.vn",
+      "category_code": "computer_components",
+      "stratum_size": 755,
+      "sampled": 70
+    },
+    {
+      "source_name": "www.phucanh.vn",
+      "category_code": "computer_monitors",
+      "stratum_size": 565,
+      "sampled": 49
+    },
+    {
+      "source_name": "www.phucanh.vn",
+      "category_code": "desktop_computers",
+      "stratum_size": 175,
+      "sampled": 15
+    },
+    {
+      "source_name": "www.phucanh.vn",
+      "category_code": "gaming_devices",
+      "stratum_size": 713,
+      "sampled": 62
+    },
+    {
+      "source_name": "www.phucanh.vn",
+      "category_code": "laptop",
+      "stratum_size": 530,
+      "sampled": 46
+    },
+    {
+      "source_name": "www.phucanh.vn",
+      "category_code": "mobile_devices_and_tablets",
+      "stratum_size": 135,
+      "sampled": 11
+    },
+    {
+      "source_name": "www.phucanh.vn",
+      "category_code": "office_equipment",
+      "stratum_size": 540,
+      "sampled": 47
+    },
+    {
+      "source_name": "www.phucanh.vn",
+      "category_code": "projectors",
+      "stratum_size": 128,
+      "sampled": 11
+    },
+    {
+      "source_name": "www.phucanh.vn",
+      "category_code": "storage_devices",
+      "stratum_size": 111,
+      "sampled": 9
+    }
+  ],
+  "sample_sha256": "63333f9b108621b5ece0df7f51032a43f33e994a5d13ac8d78ce1cffd68fdb44",
+  "warranty_docs_total": 4087,
+  "warranty_group_counts": {
+    "promotion_only": 3128,
+    "mixed": 710,
+    "claim_dominant": 73,
+    "policy_only": 134,
+    "insufficient_evidence": 42
+  },
+  "warranty_candidates": 73,
+  "note": "All records keep retrieval_status=quarantined; license approval pending. Sample is for AI review only."
+}

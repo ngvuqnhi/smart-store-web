@@ -16,7 +16,7 @@ def main():
     parser.add_argument('--query', help='Run one turn instead of interactive chat')
     parser.add_argument('--json', action='store_true', help='Print full structured response')
     parser.add_argument('--evidence-file', help='Validated local JSON/JSONL passages matching the fixture catalog')
-    parser.add_argument('--model', help='Gemini model ID; otherwise use GEMINI_MODEL')
+    parser.add_argument('--model', help='Model ID; otherwise use provider environment setting')
     parser.add_argument('--retrieval', choices=['local', 'gemini'], default='local', help='Gemini sends passages/queries to the embedding API (may incur cost)')
     parser.add_argument('--embedding-cache', default='.cache/shopping/embeddings.sqlite3')
     parser.add_argument('--repository', choices=['fixture', 'gold'], default='fixture',

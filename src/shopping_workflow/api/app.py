@@ -14,7 +14,7 @@ from ..agent import Advisor
 from ..config import load_env
 from ..evidence.factory import build_evidence_search
 from ..evidence.ingest import DocumentFileRepository
-from ..integrations.gemini import GeminiModel
+from ..integrations.provider import build_model
 from ..tools import FixtureCatalogRepository, ProductTools
 from .store import SessionConflict, SessionNotFound, SessionStore, TurnLease
 
@@ -106,7 +106,7 @@ def create_app(*, store_path='.cache/shopping/sessions.sqlite3', advisor_factory
             repo = FixtureCatalogRepository()
         if evidence_file:
             repo = DocumentFileRepository(repo, evidence_file)
-        return Advisor(GeminiModel(), ProductTools(repo, build_evidence_search(retrieval)))
+        return Advisor(build_model(), ProductTools(repo, build_evidence_search(retrieval)))
 
     factory = advisor_factory or default_advisor
 

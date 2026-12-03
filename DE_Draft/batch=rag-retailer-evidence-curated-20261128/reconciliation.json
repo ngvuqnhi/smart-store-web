@@ -1,0 +1,29 @@
+{
+  "batch_id": "rag-retailer-evidence-curated-20261128",
+  "source_batch_id": "rag-full-current-products-20261127",
+  "input_documents": 9747,
+  "output_documents": 5733,
+  "document_types": {
+    "spec_sheet": 5660,
+    "warranty_claim": 73
+  },
+  "scope_counts": {
+    "product_claim": 5733
+  },
+  "warranty_groups": {
+    "spec_sheet_candidate": 5660,
+    "promotion_only": 3128,
+    "mixed": 710,
+    "claim_dominant": 73,
+    "policy_only": 134,
+    "insufficient_evidence": 42
+  },
+  "duplicate_document_ids": 0,
+  "duplicate_hash_groups": 345,
+  "unique_content_hashes": 5277,
+  "retrieval_status": {
+    "quarantined": 5733
+  },
+  "license_status": "pending",
+  "exclusions": "promotion_only, mixed, policy_only, insufficient_evidence warranty records excluded"
+}

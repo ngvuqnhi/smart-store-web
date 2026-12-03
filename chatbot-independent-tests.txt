@@ -1,0 +1,846 @@
+# Quota plan: ~4 model calls/query, pause 21s giữa query (limit 15/phút, 500/ngày)
+
+================================================================================
+query-1-basic-hard-constraints
+================================================================================
+QUERY: Tôi cần một laptop để lập trình Python, chạy Docker và VS Code. Ngân sách tối đa 30 triệu đồng, RAM tối thiểu 16GB, SSD tối thiểu 512GB. Tôi ưu tiên máy nhẹ dưới 1,6kg và pin tốt. Hãy tư vấn 2–3 lựa chọn, nêu rõ điểm mạnh, điểm yếu và tiêu chí nào mỗi máy đáp ứng hoặc chưa đáp ứng.
+
+{
+  "status": "source_unavailable",
+  "answer": "Chưa thể hoàn tất tư vấn. Bạn có thể thử lại hoặc bắt đầu phiên mới.",
+  "selected_products": [],
+  "metadata": {
+    "error_code": "step_limit",
+    "detail": "steps=12 recent_tools=finish_response"
+  }
+}
+
+
+EXIT_CODE: 0
+
+================================================================================
+query-2-no-match-tradeoff
+================================================================================
+QUERY: Tôi cần laptop dưới 15 triệu đồng nhưng muốn máy có GPU rời mạnh để chơi game AAA ở thiết lập cao, RAM 32GB, SSD 1TB, màn hình 2.5K 165Hz và pin dùng cả ngày. Hãy tìm sản phẩm phù hợp nhất.
+
+{
+  "status": "clarification_needed",
+  "answer": "[DỮ LIỆU MẪU HƯ CẤU] (Lưu ý: Dữ liệu sử dụng trong hệ thống là dữ liệu mẫu hư cấu `is_mock=true`, không phải sản phẩm hay giá thực tế).\n\nYêu cầu của bạn hiện có sự chênh lệch rất lớn giữa ngân sách dưới 15 triệu đồng và các tính năng cao cấp mong muốn:\n- **Ngân sách:** Tối đa 15 triệu đồng.\n- **Nhu cầu:** GPU rời mạnh để chơi game AAA thiết lập cao, RAM 32GB, SSD 1TB, màn hình 2.5K 165Hz và pin dùng cả ngày.\n\nTrong phân khúc giá dưới 15 triệu đồng, hiện tại hệ thống chỉ ghi nhận các dòng laptop phổ thông/học tập cơ bản (ví dụ: RAM 8GB, SSD 256GB), hoàn toàn không đáp ứng được các tiêu chí cấu hình mạnh mẽ để chơi game AAA, RAM 32GB hay màn hình 2.5K 165Hz.\n\nBạn có sẵn lòng nới lỏng ngân sách hoặc điều chỉnh các yêu cầu cao này để phù hợp hơn với thực tế không?",
+  "selected_products": [],
+  "deliberation": {
+    "evidence_ids": [
+      "fixture-laptop-study-review"
+    ],
+    "product_id": "fixture-laptop-study",
+    "unknowns": [
+      {
+        "field": "display_size_inch",
+        "product_id": "fixture-laptop-study"
+      },
+      {
+        "product_id": "fixture-laptop-study",
+        "field": "battery_wh"
+      }
+    ],
+    "confidence_notes": [
+      "Khoảng cách giữa yêu cầu cấu hình cao và ngân sách quá lớn, không tìm được sản phẩm phù hợp."
+    ],
+    "matched_facts": [
+      {
+        "product_id": "fixture-laptop-study",
+        "value": "12000000",
+        "field": "price_vnd"
+      },
+      {
+        "field": "ram_gb",
+        "product_id": "fixture-laptop-study",
+        "value": "8"
+      },
+      {
+        "field": "storage_gb",
+        "product_id": "fixture-laptop-study",
+        "value": "256"
+      }
+    ],
+    "trade_offs": [
+      {
+        "product_id": "fixture-laptop-study",
+        "text": "Giá rẻ dưới 15 triệu nhưng cấu hình thấp, không chơi được game AAA hay đạt RAM 32GB, màn hình 2.5K 165Hz."
+      }
+    ]
+  },
+  "criteria_assessments": [],
+  "requirements": {
+    "category": "laptop",
+    "hard_constraints": {
+      "max_price_vnd": 15000000
+    },
+    "soft_intents": [
+      "Chơi game AAA thiết lập cao",
+      "RAM 32GB",
+      "SSD 1TB",
+      "Màn hình 2.5K 165Hz",
+      "Pin dùng cả ngày"
+    ],
+    "goals": [],
+    "priority_order": [],
+    "assumptions": [],
+    "open_questions": [
+      "Bạn có sẵn lòng nới lỏng ngân sách hoặc điều chỉnh các yêu cầu cao (như GPU rời mạnh, RAM 32GB, màn hình 2.5K 165Hz) để phù hợp hơn với mức giá dưới 15 triệu đồng không?"
+    ],
+    "revision": 1
+  },
+  "product_cards": [],
+  "fit_results": [],
+  "metadata": {
+    "is_mock": true,
+    "source": "fixtures",
+    "tool_calls": 4
+  }
+}
+
+
+EXIT_CODE: 0
+
+================================================================================
+query-3-soft-intents
+================================================================================
+QUERY: Tôi muốn một laptop để học đại học và làm văn phòng, ưu tiên thiết kế đẹp, mỏng nhẹ và dùng yên tĩnh. Tôi không có yêu cầu cụ thể về GPU. Ngân sách khoảng 20 triệu đồng. Hãy đề xuất một vài lựa chọn và giải thích sự đánh đổi giữa hiệu năng, trọng lượng và thời lượng pin.
+
+{
+  "answer": "[DỮ LIỆU MẪU HƯ CẤU] Chào bạn, dựa trên ngân sách dưới 20 triệu đồng và nhu cầu học tập, làm văn phòng, ưu tiên mỏng nhẹ và thiết kế, dưới đây là các lựa chọn máy tính xách tay (lưu ý: đây là dữ liệu mẫu hư cấu, không phải sản phẩm thực tế):\n\n1. **[FIXTURE] Code** (Giá tham khảo: 18.000.000 VND)\n   - **Thông số chính:** RAM 16GB, ổ cứng 512GB, trọng lượng 1.3 kg, chất liệu nhôm.\n   - **Đánh giá & Đánh đổi:** Mang lại sự cân bằng tốt giữa hiệu năng đa nhiệm (16GB RAM) và không gian lưu trữ với mức giá vừa vặn trong ngân sách. Vỏ nhôm đem lại cảm giác chắc chắn. Tuy nhiên, trọng lượng nặng hơn một chút so với dòng chuyên di chuyển và chưa có thông tin kiểm thử pin chi tiết từ tài liệu.\n\n2. **[FIXTURE] Travel** (Giá tham khảo: 19.000.000 VND)\n   - **Thông số chính:** RAM 16GB, ổ cứng 512GB, trọng lượng 1.1 kg, chất liệu hợp kim magie.\n   - **Đánh giá & Đánh đổi:** Tối ưu hóa mạnh về trọng lượng (chỉ 1.1 kg) và cấu hình cao (16GB RAM, 512GB SSD) trong vỏ magie mỏng nhẹ. Đánh đổi là giá sát trần ngân sách 20 triệu đồng và tài liệu chưa cung cấp đủ đánh giá thực tế về thời lượng pin hay độ ồn khi hoạt động.\n\n3. **[FIXTURE] Study** (Giá tham khảo: 12.000.000 VND)\n   - **Thông số chính:** RAM 8GB, ổ cứng 256GB, trọng lượng 1.4 kg, chất liệu nhựa.\n   - **Đánh giá & Đánh đổi:** Tiết kiệm chi phí đáng kể. Tuy nhiên, máy có cấu hình thấp hơn (RAM 8GB) và sử dụng chất liệu nhựa cùng trọng lượng 1.4 kg nặng hơn hai lựa chọn trên, đổi lại mức giá rất dễ tiếp cận.\n\n*Lưu ý chung:* Tài liệu hiện tại chưa có thông tin chính thức về độ ồn (tính năng dùng yên tĩnh) cũng như thiết kế cụ thể của từng mã, do đó bạn nên cân nhắc thêm các yếu tố này khi mua sắm thực tế.",
+  "selected_products": [
+    {
+      "reason": "Cân bằng tốt giữa giá, cấu hình RAM 16GB và trọng lượng 1.3 kg trong phân khúc dưới 20 triệu.",
+      "product_id": "fixture-laptop-code",
+      "evidence_ids": [
+        "fixture-laptop-code-description"
+      ],
+      "limitations": [
+        "Chưa có bằng chứng cụ thể về độ ồn và thời lượng pin thực tế."
+      ]
+    },
+    {
+      "limitations": [
+        "Chưa có bằng chứng cụ thể về độ ồn và thời lượng pin thực tế."
+      ],
+      "evidence_ids": [
+        "fixture-laptop-travel-description"
+      ],
+      "product_id": "fixture-laptop-travel",
+      "reason": "Trọng lượng nhẹ nhất (1.1 kg) với vỏ magie và cấu hình mạnh, sát ngưỡng ngân sách."
+    },
+    {
+      "evidence_ids": [
+        "fixture-laptop-study-description"
+      ],
+      "limitations": [
+        "Cấu hình thấp hơn với RAM 8GB, trọng lượng nặng hơn."
+      ],
+      "product_id": "fixture-laptop-study",
+      "reason": "Lựa chọn tiết kiệm chi phí đáng kể dưới ngân sách."
+    }
+  ],
+  "criteria_assessments": [
+    {
+      "criteria_assessment": [
+        {
+          "criterion": "Ngân sách khoảng 20 triệu đồng",
+          "status": "satisfied",
+          "evidence_ids": [
+            "fixture-laptop-code-description"
+          ],
+          "reason": "Giá 18.000.000 VND nằm trong giới hạn ngân sách.",
+          "value": "18.000.000 VND"
+        },
+        {
+          "status": "satisfied",
+          "criterion": "Thiết kế mỏng nhẹ",
+          "value": "1.3 kg",
+          "evidence_ids": [
+            "fixture-laptop-code-description"
+          ],
+          "reason": "Trọng lượng 1.3 kg và vỏ nhôm phù hợp tiêu chí mỏng nhẹ."
+        }
+      ],
+      "product_id": "fixture-laptop-code"
+    },
+    {
+      "product_id": "fixture-laptop-study",
+      "criteria_assessment": [
+        {
+          "criterion": "Ngân sách khoảng 20 triệu đồng",
+          "reason": "Giá 12.000.000 VND nằm trong giới hạn ngân sách.",
+          "evidence_ids": [
+            "fixture-laptop-study-description"
+          ],
+          "value": "12.000.000 VND",
+          "status": "satisfied"
+        },
+        {
+          "status": "partially_met",
+          "value": "1.4 kg",
+          "reason": "Trọng lượng 1.4 kg.",
+          "evidence_ids": [
+            "fixture-laptop-study-description"
+          ],
+          "criterion": "Thiết kế mỏng nhẹ"
+        }
+      ]
+    },
+    {
+      "criteria_assessment": [
+        {
+          "status": "satisfied",
+          "reason": "Giá 19.000.000 VND nằm trong giới hạn ngân sách.",
+          "evidence_ids": [
+            "fixture-laptop-travel-description"
+          ],
+          "value": "19.000.000 VND",
+          "criterion": "Ngân sách khoảng 20 triệu đồng"
+        },
+        {
+          "value": "1.1 kg",
+          "criterion": "Thiết kế mỏng nhẹ",
+          "reason": "Trọng lượng tối ưu 1.1 kg với chất liệu magie.",
+          "status": "satisfied",
+          "evidence_ids": [
+            "fixture-laptop-travel-description"
+          ]
+        }
+      ],
+      "product_id": "fixture-laptop-travel"
+    }
+  ],
+  "rationale": {
+    "trade_offs": [
+      {
+        "text": "Cân bằng tốt giữa giá, hiệu năng và trọng lượng.",
+        "product_id": "fixture-laptop-code"
+      },
+      {
+        "text": "Trọng lượng nhẹ nhất nhưng giá cao hơn Code.",
+        "product_id": "fixture-laptop-travel"
+      },
+      {
+        "text": "Giá thấp nhất nhưng cấu hình thấp và nặng hơn.",
+        "product_id": "fixture-laptop-study"
+      }
+    ],
+    "matched_facts": [
+      {
+        "field": "price_vnd",
+        "value": "18000000",
+        "product_id": "fixture-laptop-code"
+      },
+      {
+        "product_id": "fixture-laptop-study",
+        "field": "price_vnd",
+        "value": "12000000"
+      },
+      {
+        "value": "19000000",
+        "product_id": "fixture-laptop-travel",
+        "field": "price_vnd"
+      }
+    ],
+    "unknowns": [
+      {
+        "field": "dùng yên tĩnh",
+        "product_id": "fixture-laptop-code"
+      },
+      {
+        "product_id": "fixture-laptop-study",
+        "field": "dùng yên tĩnh"
+      },
+      {
+        "field": "dùng yên tĩnh",
+        "product_id": "fixture-laptop-travel"
+      }
+    ]
+  },
+  "status": "recommended",
+  "comparison": {
+    "category": "laptop",
+    "fields": [
+      "ram_gb",
+      "storage_gb",
+      "weight_kg",
+      "material"
+    ],
+    "products": [
+      {
+        "product_id": "fixture-laptop-code",
+        "name": "[FIXTURE] Code",
+        "values": {
+          "ram_gb": 16,
+          "storage_gb": 512,
+          "weight_kg": 1.3,
+          "material": "aluminum"
+        },
+        "unknown_fields": []
+      },
+      {
+        "product_id": "fixture-laptop-study",
+        "name": "[FIXTURE] Study",
+        "values": {
+          "ram_gb": 8,
+          "storage_gb": 256,
+          "weight_kg": 1.4,
+          "material": "plastic"
+        },
+        "unknown_fields": []
+      },
+      {
+        "product_id": "fixture-laptop-travel",
+        "name": "[FIXTURE] Travel",
+        "values": {
+          "ram_gb": 16,
+          "storage_gb": 512,
+          "weight_kg": 1.1,
+          "material": "magnesium"
+        },
+        "unknown_fields": []
+      }
+    ]
+  },
+  "deliberation": {
+    "evidence_ids": [
+      "fixture-laptop-code-description"
+    ],
+    "confidence_notes": [
+      "Các sản phẩm đều là fixture mẫu.",
+      "Thiếu thông tin chi tiết về độ ồn và đánh giá thiết kế đẹp trong tài liệu."
+    ],
+    "product_id": "fixture-laptop-code",
+    "trade_offs": [
+      {
+        "text": "Cấu hình tốt (16GB RAM, 512GB SSD) với giá 18 triệu đồng, nhưng trọng lượng 1.3 kg nặng hơn Travel (1.1 kg).",
+        "product_id": "fixture-laptop-code"
+      },
+      {
+        "product_id": "fixture-laptop-travel",
+        "text": "Siêu nhẹ 1.1 kg với cấu hình mạnh, nhưng giá sát trần ngân sách (19 triệu đồng)."
+      },
+      {
+        "text": "Giá rẻ (12 triệu đồng), nhưng cấu hình thấp hơn (8GB RAM, 256GB SSD) và nặng hơn (1.4 kg).",
+        "product_id": "fixture-laptop-study"
+      }
+    ],
+    "matched_facts": [
+      {
+        "product_id": "fixture-laptop-code",
+        "value": "18000000",
+        "field": "price_vnd"
+      },
+      {
+        "value": "12000000",
+        "product_id": "fixture-laptop-study",
+        "field": "price_vnd"
+      },
+      {
+        "field": "price_vnd",
+        "product_id": "fixture-laptop-travel",
+        "value": "19000000"
+      }
+    ],
+    "unknowns": [
+      {
+        "product_id": "fixture-laptop-code",
+        "field": "dùng yên tĩnh"
+      },
+      {
+        "product_id": "fixture-laptop-study",
+        "field": "dùng yên tĩnh"
+      },
+      {
+        "product_id": "fixture-laptop-travel",
+        "field": "dùng yên tĩnh"
+      }
+    ]
+  },
+  "requirements": {
+    "category": "laptop",
+    "hard_constraints": {
+      "max_price_vnd": 20000000
+    },
+    "soft_intents": [
+      "thiết kế đẹp",
+      "mỏng nhẹ",
+      "dùng yên tĩnh",
+      "học đại học và làm văn phòng",
+      "cân bằng hiệu năng, trọng lượng và thời lượng pin"
+    ],
+    "goals": [],
+    "priority_order": [],
+    "assumptions": [],
+    "open_questions": [],
+    "revision": 1
+  },
+  "product_cards": [
+    {
+      "product_id": "fixture-laptop-code",
+      "name": "[FIXTURE] Code",
+      "brand": "Demo",
+      "offer": {
+        "offer_id": "fixture-laptop-code-offer",
+        "supplier_id": "fixture-supplier",
+        "price_vnd": 18000000,
+        "currency": "VND",
+        "stock_quantity": 5,
+        "availability_status": "IN_STOCK",
+        "observed_at": "2026-10-23T00:00:00+00:00"
+      },
+      "attributes": {
+        "ram_gb": 16,
+        "storage_gb": 512,
+        "weight_kg": 1.3,
+        "material": "aluminum"
+      },
+      "is_mock": true
+    },
+    {
+      "product_id": "fixture-laptop-travel",
+      "name": "[FIXTURE] Travel",
+      "brand": "Demo",
+      "offer": {
+        "offer_id": "fixture-laptop-travel-offer",
+        "supplier_id": "fixture-supplier",
+        "price_vnd": 19000000,
+        "currency": "VND",
+        "stock_quantity": 5,
+        "availability_status": "IN_STOCK",
+        "observed_at": "2026-10-23T00:00:00+00:00"
+      },
+      "attributes": {
+        "ram_gb": 16,
+        "storage_gb": 512,
+        "weight_kg": 1.1,
+        "material": "magnesium"
+      },
+      "is_mock": true
+    },
+    {
+      "product_id": "fixture-laptop-study",
+      "name": "[FIXTURE] Study",
+      "brand": "Demo",
+      "offer": {
+        "offer_id": "fixture-laptop-study-offer",
+        "supplier_id": "fixture-supplier",
+        "price_vnd": 12000000,
+        "currency": "VND",
+        "stock_quantity": 5,
+        "availability_status": "IN_STOCK",
+        "observed_at": "2026-10-23T00:00:00+00:00"
+      },
+      "attributes": {
+        "ram_gb": 8,
+        "storage_gb": 256,
+        "weight_kg": 1.4,
+        "material": "plastic"
+      },
+      "is_mock": true
+    }
+  ],
+  "fit_results": [
+    {
+      "product_id": "fixture-laptop-code",
+      "eligible": true,
+      "session_fit_score": 55,
+      "fit_label": "phù hợp một phần trong pool hiện tại",
+      "fit_breakdown": {
+        "hard_constraints": 1.0,
+        "goals": 0.0,
+        "evidence_coverage": 1.0,
+        "priority_alignment": 0.0
+      },
+      "unknown_penalty": 0.0
+    },
+    {
+      "product_id": "fixture-laptop-travel",
+      "eligible": true,
+      "session_fit_score": 55,
+      "fit_label": "phù hợp một phần trong pool hiện tại",
+      "fit_breakdown": {
+        "hard_constraints": 1.0,
+        "goals": 0.0,
+        "evidence_coverage": 1.0,
+        "priority_alignment": 0.0
+      },
+      "unknown_penalty": 0.0
+    },
+    {
+      "product_id": "fixture-laptop-study",
+      "eligible": true,
+      "session_fit_score": 55,
+      "fit_label": "phù hợp một phần trong pool hiện tại",
+      "fit_breakdown": {
+        "hard_constraints": 1.0,
+        "goals": 0.0,
+        "evidence_coverage": 1.0,
+        "priority_alignment": 0.0
+      },
+      "unknown_penalty": 0.0
+    }
+  ],
+  "confidence_level": "high",
+  "confidence_reasons": [
+    "Các tiêu chí chính có căn cứ phù hợp."
+  ],
+  "evidence_coverage": 1.0,
+  "metadata": {
+    "is_mock": true,
+    "source": "fixtures",
+    "tool_calls": 7
+  }
+}
+
+
+EXIT_CODE: 0
+
+================================================================================
+query-4-evidence
+================================================================================
+QUERY: Hãy giới thiệu chi tiết mẫu laptop phù hợp nhất cho lập trình trong danh sách hiện có. Tôi muốn biết máy phù hợp với việc chạy IDE, Docker và nhiều tab trình duyệt như thế nào, có những hạn chế gì, và các nhận xét đó dựa trên tài liệu hoặc review nào. Không cần đề xuất thêm mẫu khác nếu chưa có đủ bằng chứng.
+
+{
+  "selected_products": [],
+  "criteria_assessments": [],
+  "answer": "[DỮ LIỆU MẪU HƯ CẤU] Để tư vấn chính xác hơn, bạn cho mình biết thêm: Mức RAM hoặc ổ cứng tối thiểu cho lập trình (chạy IDE, Docker, nhiều tab trình duyệt)?",
+  "status": "clarification_needed",
+  "requirements": {
+    "category": "laptop",
+    "hard_constraints": {},
+    "soft_intents": [
+      "Lập trình (chạy IDE, Docker, nhiều tab trình duyệt)"
+    ],
+    "goals": [],
+    "priority_order": [],
+    "assumptions": [],
+    "open_questions": [
+      "Mức RAM hoặc ổ cứng tối thiểu cho lập trình (chạy IDE, Docker, nhiều tab trình duyệt)?"
+    ],
+    "revision": 1
+  },
+  "product_cards": [],
+  "fit_results": [],
+  "metadata": {
+    "is_mock": true,
+    "source": "fixtures",
+    "tool_calls": 3
+  }
+}
+
+
+EXIT_CODE: 0
+
+================================================================================
+query-5-current-requirements
+================================================================================
+QUERY: Tôi cần một laptop để lập trình và chạy máy ảo, ngân sách tối đa 25 triệu đồng. Hãy đề xuất một vài mẫu. Sau đó, hãy nói rõ các yêu cầu hard và soft mà bạn đã hiểu.
+
+{
+  "answer": "[DỮ LIỆU MẪU HƯ CẤU] Chào bạn, tất cả sản phẩm, giá và thông tin dưới đây đều là dữ liệu mẫu (mock data) mang tính giả định.\n\nCác yêu cầu đã được ghi nhận:\n- **Hard constraints (Ngân sách tối đa):** 25.000.000 VND\n- **Soft intents (Nhu cầu mềm):** Lập trình, chạy máy ảo\n- **Goals / Assumptions / Open questions:** Trống\n\nCác mẫu laptop đề xuất:\n\n1. **[FIXTURE] Work** (Giá: 22.000.000 VND)\n   - **Thông số:** RAM 32GB, SSD 1024GB, trọng lượng 1.7 kg.\n   - **Đánh giá & Đánh đổi:** Trang bị RAM 32GB và SSD 1TB phù hợp chạy máy ảo và lập trình, đổi lại máy nặng hơn các dòng siêu nhẹ (1.7 kg).\n   - **Bằng chứng:** Tài liệu mô tả phục vụ lập trình nhiều máy ảo (document_id: `fixture-laptop-work-description`).\n\n2. **[FIXTURE] Code** (Giá: 18.000.000 VND)\n   - **Thông số:** RAM 16GB, SSD 512GB, trọng lượng 1.3 kg.\n   - **Đánh giá & Đánh đổi:** Nhẹ hơn và giá thấp hơn, thích hợp lập trình web; tuy nhiên RAM 16GB hạn chế hơn khi chạy nhiều máy ảo cùng lúc.\n   - **Bằng chứng:** Tài liệu mô tả lập trình web, mang đi học (document_id: `fixture-laptop-code-description`).\n\n3. **[FIXTURE] Travel** (Giá: 19.000.000 VND)\n   - **Thông số:** RAM 16GB, SSD 512GB, trọng lượng 1.1 kg.\n   - **Đánh giá & Đánh đổi:** Gọn nhẹ nhất (1.1 kg), nhưng tài liệu thiếu xác nhận chuyên lập trình.\n   - **Bằng chứng:** Tài liệu mô tả máy nhẹ, gọn để di chuyển và gặp đối tác (document_id: `fixture-laptop-travel-description`).",
+  "criteria_assessments": [
+    {
+      "criteria_assessment": [
+        {
+          "criterion": "Ngân sách tối đa 25 triệu VND",
+          "status": "satisfied",
+          "evidence_ids": [
+            "fixture-laptop-work-description"
+          ],
+          "reason": "Giá sản phẩm là 22.000.000 VND, thỏa mãn giới hạn dưới 25 triệu đồng.",
+          "value": "22.000.000 VND"
+        },
+        {
+          "evidence_ids": [
+            "fixture-laptop-work-description"
+          ],
+          "status": "satisfied",
+          "criterion": "Phục vụ lập trình và chạy máy ảo",
+          "reason": "Trang bị RAM 32GB và tài liệu mô tả phù hợp lập trình nhiều máy ảo.",
+          "value": "RAM 32GB, SSD 1TB"
+        }
+      ],
+      "product_id": "fixture-laptop-work"
+    },
+    {
+      "product_id": "fixture-laptop-code",
+      "criteria_assessment": [
+        {
+          "reason": "Giá sản phẩm là 18.000.000 VND, thỏa mãn giới hạn dưới 25 triệu đồng.",
+          "value": "18.000.000 VND",
+          "status": "satisfied",
+          "criterion": "Ngân sách tối đa 25 triệu VND",
+          "evidence_ids": [
+            "fixture-laptop-code-description"
+          ]
+        },
+        {
+          "criterion": "Phục vụ lập trình và chạy máy ảo",
+          "value": "RAM 16GB, SSD 512GB",
+          "status": "partially_met",
+          "evidence_ids": [
+            "fixture-laptop-code-description"
+          ],
+          "reason": "Trang bị RAM 16GB, phù hợp lập trình web nhưng RAM thấp hơn cho nhiều máy ảo nặng."
+        }
+      ]
+    },
+    {
+      "criteria_assessment": [
+        {
+          "criterion": "Ngân sách tối đa 25 triệu VND",
+          "value": "19.000.000 VND",
+          "status": "satisfied",
+          "evidence_ids": [
+            "fixture-laptop-travel-description"
+          ],
+          "reason": "Giá sản phẩm là 19.000.000 VND, thỏa mãn giới hạn dưới 25 triệu đồng."
+        },
+        {
+          "value": "RAM 16GB, SSD 512GB",
+          "evidence_ids": [
+            "fixture-laptop-travel-description"
+          ],
+          "status": "partially_met",
+          "criterion": "Phục vụ lập trình và chạy máy ảo",
+          "reason": "RAM 16GB nhưng thiếu bằng chứng trực tiếp về lập trình trong tài liệu."
+        }
+      ],
+      "product_id": "fixture-laptop-travel"
+    }
+  ],
+  "deliberation": {
+    "matched_facts": [
+      {
+        "field": "price_vnd",
+        "value": "22000000",
+        "product_id": "fixture-laptop-work"
+      },
+      {
+        "field": "ram_gb",
+        "product_id": "fixture-laptop-work",
+        "value": "32"
+      }
+    ],
+    "unknowns": [
+      {
+        "product_id": "fixture-laptop-work",
+        "field": "battery_wh"
+      },
+      {
+        "product_id": "fixture-laptop-work",
+        "field": "display_size_inch"
+      }
+    ],
+    "evidence_ids": [
+      "fixture-laptop-work-description"
+    ],
+    "product_id": "fixture-laptop-work",
+    "trade_offs": [
+      {
+        "product_id": "fixture-laptop-work",
+        "text": "RAM 32GB và SSD 1TB mạnh mẽ cho máy ảo nhưng trọng lượng lớn hơn (1.7 kg)."
+      },
+      {
+        "product_id": "fixture-laptop-code",
+        "text": "Giá tốt và nhẹ hơn nhưng RAM 16GB hạn chế hơn khi chạy nhiều máy ảo cùng lúc."
+      },
+      {
+        "text": "Siêu nhẹ (1.1 kg) nhưng tài liệu thiếu xác nhận chuyên lập trình.",
+        "product_id": "fixture-laptop-travel"
+      }
+    ]
+  },
+  "selected_products": [
+    {
+      "limitations": [
+        "Trọng lượng lớn hơn các mẫu siêu nhẹ"
+      ],
+      "evidence_ids": [
+        "fixture-laptop-work-description"
+      ],
+      "product_id": "fixture-laptop-work",
+      "reason": "Đáp ứng tốt nhất nhu cầu lập trình và chạy máy ảo với RAM 32GB và nằm trong ngân sách 25 triệu đồng."
+    },
+    {
+      "evidence_ids": [
+        "fixture-laptop-code-description"
+      ],
+      "limitations": [
+        "RAM 16GB thấp hơn mẫu Work cho việc chạy nhiều máy ảo song song"
+      ],
+      "reason": "Lựa chọn tiết kiệm hơn với RAM 16GB và trọng lượng nhẹ, phù hợp lập trình cơ bản.",
+      "product_id": "fixture-laptop-code"
+    },
+    {
+      "product_id": "fixture-laptop-travel",
+      "reason": "Thiết kế siêu nhẹ (1.1 kg) trong khoảng ngân sách.",
+      "evidence_ids": [
+        "fixture-laptop-travel-description"
+      ],
+      "limitations": [
+        "Thiếu bằng chứng xác nhận chuyên lập trình trong tài liệu"
+      ]
+    }
+  ],
+  "comparison": {
+    "fields": [
+      "ram_gb",
+      "storage_gb",
+      "weight_kg"
+    ],
+    "products": [
+      {
+        "name": "[FIXTURE] Work",
+        "values": {},
+        "product_id": "fixture-laptop-work",
+        "unknown_fields": []
+      },
+      {
+        "values": {},
+        "product_id": "fixture-laptop-code",
+        "unknown_fields": [],
+        "name": "[FIXTURE] Code"
+      }
+    ],
+    "category": "laptop"
+  },
+  "status": "recommended",
+  "requirements": {
+    "category": "laptop",
+    "hard_constraints": {
+      "max_price_vnd": 25000000
+    },
+    "soft_intents": [
+      "lập trình",
+      "chạy máy ảo"
+    ],
+    "goals": [],
+    "priority_order": [],
+    "assumptions": [],
+    "open_questions": [],
+    "revision": 1
+  },
+  "product_cards": [
+    {
+      "product_id": "fixture-laptop-work",
+      "name": "[FIXTURE] Work",
+      "brand": "Demo",
+      "offer": {
+        "offer_id": "fixture-laptop-work-offer",
+        "supplier_id": "fixture-supplier",
+        "price_vnd": 22000000,
+        "currency": "VND",
+        "stock_quantity": 5,
+        "availability_status": "IN_STOCK",
+        "observed_at": "2026-10-23T00:00:00+00:00"
+      },
+      "attributes": {
+        "ram_gb": 32,
+        "storage_gb": 1024,
+        "weight_kg": 1.7,
+        "material": "aluminum"
+      },
+      "is_mock": true
+    },
+    {
+      "product_id": "fixture-laptop-code",
+      "name": "[FIXTURE] Code",
+      "brand": "Demo",
+      "offer": {
+        "offer_id": "fixture-laptop-code-offer",
+        "supplier_id": "fixture-supplier",
+        "price_vnd": 18000000,
+        "currency": "VND",
+        "stock_quantity": 5,
+        "availability_status": "IN_STOCK",
+        "observed_at": "2026-10-23T00:00:00+00:00"
+      },
+      "attributes": {
+        "ram_gb": 16,
+        "storage_gb": 512,
+        "weight_kg": 1.3,
+        "material": "aluminum"
+      },
+      "is_mock": true
+    },
+    {
+      "product_id": "fixture-laptop-travel",
+      "name": "[FIXTURE] Travel",
+      "brand": "Demo",
+      "offer": {
+        "offer_id": "fixture-laptop-travel-offer",
+        "supplier_id": "fixture-supplier",
+        "price_vnd": 19000000,
+        "currency": "VND",
+        "stock_quantity": 5,
+        "availability_status": "IN_STOCK",
+        "observed_at": "2026-10-23T00:00:00+00:00"
+      },
+      "attributes": {
+        "ram_gb": 16,
+        "storage_gb": 512,
+        "weight_kg": 1.1,
+        "material": "magnesium"
+      },
+      "is_mock": true
+    }
+  ],
+  "fit_results": [
+    {
+      "product_id": "fixture-laptop-work",
+      "eligible": true,
+      "session_fit_score": 55,
+      "fit_label": "phù hợp một phần trong pool hiện tại",
+      "fit_breakdown": {
+        "hard_constraints": 1.0,
+        "goals": 0.0,
+        "evidence_coverage": 1.0,
+        "priority_alignment": 0.0
+      },
+      "unknown_penalty": 0.0
+    },
+    {
+      "product_id": "fixture-laptop-code",
+      "eligible": true,
+      "session_fit_score": 55,
+      "fit_label": "phù hợp một phần trong pool hiện tại",
+      "fit_breakdown": {
+        "hard_constraints": 1.0,
+        "goals": 0.0,
+        "evidence_coverage": 1.0,
+        "priority_alignment": 0.0
+      },
+      "unknown_penalty": 0.0
+    },
+    {
+      "product_id": "fixture-laptop-travel",
+      "eligible": true,
+      "session_fit_score": 55,
+      "fit_label": "phù hợp một phần trong pool hiện tại",
+      "fit_breakdown": {
+        "hard_constraints": 1.0,
+        "goals": 0.0,
+        "evidence_coverage": 1.0,
+        "priority_alignment": 0.0
+      },
+      "unknown_penalty": 0.0
+    }
+  ],
+  "confidence_level": "high",
+  "confidence_reasons": [
+    "Các tiêu chí chính có căn cứ phù hợp."
+  ],
+  "evidence_coverage": 1.0,
+  "metadata": {
+    "is_mock": true,
+    "source": "fixtures",
+    "tool_calls": 5
+  }
+}
+
+
+EXIT_CODE: 0

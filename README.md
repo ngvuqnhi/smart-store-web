@@ -88,8 +88,8 @@ và `--input` như trên. Các tài liệu/ảnh mô tả kiến trúc cũ đã 
 
 ## Chạy agent hội thoại
 
-Gemini dùng REST, không cần SDK Gemini. Agent cần LangGraph theo `pyproject.toml`.
-Copy `.env.example` thành `.env`, điền `GEMINI_API_KEY` và `GEMINI_MODEL`; nếu
+Gemini dùng REST, không cần SDK Gemini. OpenRouter dùng REST API tương thích OpenAI và được chọn bằng `LLM_PROVIDER=openrouter`; workflow giữ nguyên định dạng nội bộ. Agent cần LangGraph theo `pyproject.toml`.
+Copy `.env.example` thành `.env`, điền `GEMINI_API_KEY`/`GEMINI_MODEL` hoặc `OPENROUTER_API_KEY`/`OPENROUTER_MODEL`; nếu
 dùng Gold, thêm `GOLD_PG_DSN` với DSN PostgreSQL hợp lệ. CLI tự đọc `.env` trong
 thư mục làm việc; biến môi trường đã export có ưu tiên cao hơn.
 Không commit key trong `.env.example`. Chọn model hỗ trợ function calling.

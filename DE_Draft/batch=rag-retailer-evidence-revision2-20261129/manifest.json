@@ -1,0 +1,36 @@
+{
+  "batch_id": "rag-retailer-evidence-revision2-20261129",
+  "source_batch_id": "rag-retailer-evidence-curated-20261128",
+  "input_documents": 5733,
+  "output_documents": 5733,
+  "document_type_counts": {
+    "spec_sheet": 5660,
+    "warranty_claim": 73
+  },
+  "scope_counts": {
+    "product_scoped_candidate": 5660,
+    "claim_dominant_candidate": 73
+  },
+  "mapping_validation": {
+    "uncertain": 415,
+    "matched": 5318
+  },
+  "duplicate_scope": {
+    "product_specific": 4932,
+    "unresolved_shared_content": 797,
+    "retailer_policy_or_promotion": 4
+  },
+  "duplicate_hash_groups": 345,
+  "warranty_segment_status": {
+    "exact_match": 73
+  },
+  "review_decisions": {
+    "quarantine": 5733
+  },
+  "retrieval_status": {
+    "quarantined": 5733
+  },
+  "license_status": "pending",
+  "gold_snapshot_id": 5582750431266143111,
+  "source_snapshot_id": "not_applicable: source Batch B null; derived from Gold snapshot"
+}

@@ -1,0 +1,132 @@
+{
+  "batch_id": "rag-retailer-evidence-licensed-chunks-v1-20261129",
+  "source_batch_id": "rag-retailer-evidence-licensed-v1-20261129",
+  "pilot_only": true,
+  "license_gate": {
+    "operation": "chunk",
+    "allowed": true,
+    "reason": "explicit_license_approval"
+  },
+  "input_documents": 4552,
+  "chunks": 4552,
+  "chunks_per_document": {
+    "min": 1
+  },
+  "retrieval_status": {
+    "quarantined": 4552
+  },
+  "license_status": "approved",
+  "approved_domains": [
+    "cellphones.com.vn",
+    "hoanghamobile.com",
+    "thuancomputer.com",
+    "www.phucanh.vn"
+  ],
+  "permitted_operations": {
+    "store_text": true,
+    "clean_text": true,
+    "chunk": true,
+    "embed": true,
+    "store_vector": true,
+    "cite_source": true,
+    "display_excerpt": true
+  },
+  "license_approval_reference": null,
+  "approved_for_active_retrieval": 0,
+  "approved_for_embedding": 0,
+  "lexical_benchmark": {
+    "benchmark": "lexical_bm25_pilot",
+    "corpus_kind": "quarantine_pilot_chunks",
+    "queries": 200,
+    "indexed_chunks": 4552,
+    "k_list": [
+      1,
+      3,
+      5
+    ],
+    "hit_at_k": {
+      "hit@1": 0.96,
+      "hit@3": 1.0,
+      "hit@5": 1.0
+    },
+    "examples": [
+      {
+        "document_id": "spec_sheet-00509296dc4063334b7c263f|www.phucanh.vn",
+        "query": "Bàn phím cơ Aula 3 MODE H108 Vàng Tím Silent Cotton Candy Switch (Bluetooth/Wireless/ PBT)",
+        "expected": "spec_sheet-00509296dc4063334b7c263f|www.phucanh.vn",
+        "top1": "spec_sheet-00509296dc4063334b7c263f|www.phucanh.vn",
+        "top1_hit": true
+      },
+      {
+        "document_id": "spec_sheet-005d0df75a0179718d47c590|www.phucanh.vn",
+        "query": "Màn hình gaming AOC Q27G4S (27Inch/ 2K/ 0,3ms/ 320Hz/ 350cd/m2/ IPS)",
+        "expected": "spec_sheet-005d0df75a0179718d47c590|www.phucanh.vn",
+        "top1": "spec_sheet-005d0df75a0179718d47c590|www.phucanh.vn",
+        "top1_hit": true
+      },
+      {
+        "document_id": "spec_sheet-00665d5f083ab9a63dec0855|www.phucanh.vn",
+        "query": "Cạc màn hình Gigabyte GeForce RTX 5060 WINDFORCE MAX OC 8G GDDR7 (N5060WF2MAX OC-8GD)",
+        "expected": "spec_sheet-00665d5f083ab9a63dec0855|www.phucanh.vn",
+        "top1": "spec_sheet-00665d5f083ab9a63dec0855|www.phucanh.vn",
+        "top1_hit": true
+      },
+      {
+        "document_id": "spec_sheet-0070d15c34344904f3edd0fe|www.phucanh.vn",
+        "query": "Máy hủy tài liệu công nghiệp Silicon PS-3500C (Hủy sợi/ 40 Tờ/lần/ A3/A4)",
+        "expected": "spec_sheet-0070d15c34344904f3edd0fe|www.phucanh.vn",
+        "top1": "spec_sheet-0070d15c34344904f3edd0fe|www.phucanh.vn",
+        "top1_hit": true
+      },
+      {
+        "document_id": "spec_sheet-00761889e127e181ef82b16e|cellphones.com.vn",
+        "query": "Apple MacBook Pro 14 M6 12 CPU 12 GPU 24GB 1TB 2026",
+        "expected": "spec_sheet-00761889e127e181ef82b16e|cellphones.com.vn",
+        "top1": "spec_sheet-00761889e127e181ef82b16e|cellphones.com.vn",
+        "top1_hit": true
+      },
+      {
+        "document_id": "spec_sheet-008340891ca01137ae22768e|www.phucanh.vn",
+        "query": "Laptop Asus ExpertBook P3406CCAP-U516W (Ultra 5 225H/ 16GB/ 512GB SSD/ 14 inch WUXGA/ Win11/ Grey)",
+        "expected": "spec_sheet-008340891ca01137ae22768e|www.phucanh.vn",
+        "top1": "spec_sheet-008340891ca01137ae22768e|www.phucanh.vn",
+        "top1_hit": true
+      },
+      {
+        "document_id": "spec_sheet-00867e48f6f33d1a6f5a8d1a|thuancomputer.com",
+        "query": "Mainboard Gigabyte B760M-D DDR4",
+        "expected": "spec_sheet-00867e48f6f33d1a6f5a8d1a|thuancomputer.com",
+        "top1": "spec_sheet-00867e48f6f33d1a6f5a8d1a|thuancomputer.com",
+        "top1_hit": true
+      },
+      {
+        "document_id": "spec_sheet-008ddbd6c566e7540c86df83|www.phucanh.vn",
+        "query": "Màn hình gaming Viewsonic VX2758A-2k-PRO-3 (27.0Inch/ QHD (2560x1440)/ 1ms/ 240Hz/ 300 cd/m2/ IPS)",
+        "expected": "spec_sheet-008ddbd6c566e7540c86df83|www.phucanh.vn",
+        "top1": "spec_sheet-008ddbd6c566e7540c86df83|www.phucanh.vn",
+        "top1_hit": true
+      },
+      {
+        "document_id": "spec_sheet-00a1e5b6ab2862c5cf58d147|thuancomputer.com",
+        "query": "Tản Nhiệt Nước AIO Thermaltake MINECUBE 360 Ultra ARGB Sync Snow Edition CL-W482-PL12SW-A",
+        "expected": "spec_sheet-00a1e5b6ab2862c5cf58d147|thuancomputer.com",
+        "top1": "spec_sheet-00a1e5b6ab2862c5cf58d147|thuancomputer.com",
+        "top1_hit": true
+      },
+      {
+        "document_id": "spec_sheet-00a2f0550344f78370982c61|thuancomputer.com",
+        "query": "Tản nhiệt khí CPU Aigo ICE200 Pro RGB (Pink/Hồng)",
+        "expected": "spec_sheet-00a2f0550344f78370982c61|thuancomputer.com",
+        "top1": "spec_sheet-00a2f0550344f78370982c61|thuancomputer.com",
+        "top1_hit": true
+      }
+    ],
+    "note": "Lexical benchmark only; not a relevance or retrieval-quality certification. All records remain quarantined."
+  },
+  "limitations": [
+    "Quarantine-only pilot; not a production index.",
+    "No embedding or vector store was created.",
+    "Lexical scores are a benchmark, not a relevance certification.",
+    "Active retrieval remains blocked until a separate activation decision."
+  ]
+}

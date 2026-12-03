@@ -15,7 +15,10 @@ def validate_selected_weights(selected, pool):
         weights = re.findall(r'(?<![\w.,])(\d+(?:[.,]\d+)?)\s*kg\b', item['reason'], flags=re.I)
         for weight in weights:
             if actual is None or not math.isclose(float(weight.replace(',', '.')), actual, abs_tol=0.001):
-                raise ValueError('Weight in reason differs from catalog; omit numeric specs or copy correctly')
+                raise ValueError(
+                    f"Weight in reason for {item['product_id']} says {weight} kg but the catalog "
+                    f"weight is {actual} kg; the number must match that product exactly. "
+                    'Omit numeric weight specs from the reason or copy the catalog value.')
 
 
 def product_cards(selected, pool):

@@ -1,0 +1,184 @@
+{
+  "decision": "PARTIAL_APPROVAL",
+  "reviewed_at": "2026-11-29T00:00:00Z",
+  "method": "Offline heuristic review only: Batch B reconciliation, title-vs-URL token alignment, content-hash duplication, claim-segment integrity, and promotion/template markers. No live source fetch or authoritative product reference. All spec fidelity and contamination decisions are uncertain unless a deterministic issue was found; no record is approved.",
+  "spec": {
+    "total_reviewed": 500,
+    "approved": 0,
+    "quarantine": 500,
+    "rejected": 0,
+    "mapping_failures": 153,
+    "mapping_uncertain": 347,
+    "fidelity_failures": 0,
+    "contamination_count": 67,
+    "fidelity_uncertain": 500,
+    "contamination_uncertain": 433
+  },
+  "warranty": {
+    "total_reviewed": 73,
+    "product_claim": 18,
+    "model_family_claim": 0,
+    "retailer_policy": 47,
+    "promotion_or_campaign": 1,
+    "insufficient_evidence": 7,
+    "approved": 0,
+    "quarantine": 73,
+    "rejected": 0,
+    "claim_pass": 56,
+    "claim_uncertain": 7,
+    "claim_fail": 10
+  },
+  "reconciliation": {
+    "missing_document_ids": 0,
+    "duplicate_document_ids": 0,
+    "records_not_in_sample": 0,
+    "provenance_issues": [
+      "source URLs not independently fetched in this review",
+      "source_snapshot_id null for all Batch B records",
+      "license pending"
+    ],
+    "sample_vs_batch_mismatches": []
+  },
+  "license": {
+    "approved_domains": [],
+    "status": "PENDING",
+    "permitted_operations": {
+      "store_text": false,
+      "clean_text": false,
+      "chunk": false,
+      "embed": false,
+      "store_vector": false,
+      "cite_source": false,
+      "display_excerpt": false
+    }
+  },
+  "flagged_spec_examples": [
+    {
+      "document_id": "spec_sheet-0222247a58ba10f82dceea8a|www.phucanh.vn",
+      "issue": "token mismatch at position 3: title \"g5\" vs url \"g4\"",
+      "severity": "medium"
+    },
+    {
+      "document_id": "spec_sheet-0991478026fe327b16b53289|www.phucanh.vn",
+      "issue": "content_hash shared by 3 distinct product_keys (template or cross-product text); token mismatch at position 3: title \"fold8\" vs url \"galaxy\"",
+      "severity": "high"
+    },
+    {
+      "document_id": "spec_sheet-0a7046780525dd90116ec784|www.phucanh.vn",
+      "issue": "content_hash shared by 2 distinct product_keys (template or cross-product text)",
+      "severity": "high"
+    },
+    {
+      "document_id": "spec_sheet-0a7f6439af58e36e03c1495e|www.phucanh.vn",
+      "issue": "content_hash shared by 2 distinct product_keys (template or cross-product text); token mismatch at position 5: title \"lbp248x\" vs url \"canon\"",
+      "severity": "high"
+    },
+    {
+      "document_id": "spec_sheet-0d51de52f18d63ccfb98a5e3|www.phucanh.vn",
+      "issue": "content_hash shared by 4 distinct product_keys (template or cross-product text)",
+      "severity": "high"
+    },
+    {
+      "document_id": "spec_sheet-0ef6f2a185b633f873912258|www.phucanh.vn",
+      "issue": "token mismatch at position 3: title \"nk2800\" vs url \"day\"",
+      "severity": "medium"
+    },
+    {
+      "document_id": "spec_sheet-0f6aee1bf4134a720b583203|www.phucanh.vn",
+      "issue": "token mismatch at position 3: title \"e500\" vs url \"asus\"",
+      "severity": "medium"
+    },
+    {
+      "document_id": "spec_sheet-103df9990fa085f54d98c234|thuancomputer.com",
+      "issue": "content_hash shared by 2 distinct product_keys (template or cross-product text); token mismatch at position 4: title \"ddr4\" vs url \"1x16\"",
+      "severity": "high"
+    },
+    {
+      "document_id": "spec_sheet-10c430014a67bb49bc194d54|www.phucanh.vn",
+      "issue": "token mismatch at position 3: title \"ls970b\" vs url \"eh\"",
+      "severity": "medium"
+    },
+    {
+      "document_id": "spec_sheet-129008985646faf8e1fa837a|hoanghamobile.com",
+      "issue": "token mismatch at position 2: title \"duo\" vs url \"512gb\"",
+      "severity": "medium"
+    },
+    {
+      "document_id": "spec_sheet-12f15940b9216adb811f05c3|www.phucanh.vn",
+      "issue": "token mismatch at position 3: title \"blue\" vs url \"sa510\"",
+      "severity": "medium"
+    },
+    {
+      "document_id": "spec_sheet-1311896108b57fbb7fbe98e9|www.phucanh.vn",
+      "issue": "content_hash shared by 2 distinct product_keys (template or cross-product text)",
+      "severity": "high"
+    },
+    {
+      "document_id": "spec_sheet-1337f8d23bf9884a23ad47b4|www.phucanh.vn",
+      "issue": "content_hash shared by 2 distinct product_keys (template or cross-product text)",
+      "severity": "high"
+    },
+    {
+      "document_id": "spec_sheet-1532df1d21f644115a01ea05|www.phucanh.vn",
+      "issue": "token mismatch at position 6: title \"s198cd\" vs url \"windora\"",
+      "severity": "medium"
+    },
+    {
+      "document_id": "spec_sheet-1550be4034c1362dd651ddd6|www.phucanh.vn",
+      "issue": "content_hash shared by 2 distinct product_keys (template or cross-product text)",
+      "severity": "high"
+    }
+  ],
+  "flagged_warranty_examples": [
+    {
+      "document_id": "warranty-251641528d443285aa4b7246|www.phucanh.vn",
+      "issue": "segment not in text: ['Bóng đèn :12 Tháng']",
+      "severity": "high"
+    },
+    {
+      "document_id": "warranty-69bdb50b4cb8952613b322bc|www.phucanh.vn",
+      "issue": "segment not in text: ['Bóng đèn: 3 tháng']",
+      "severity": "high"
+    },
+    {
+      "document_id": "warranty-793372f5b6a995ebe9a5b949|www.phucanh.vn",
+      "issue": "segment not in text: ['Bóng đèn: 3 tháng']",
+      "severity": "high"
+    },
+    {
+      "document_id": "warranty-7cebeee9e095ddf217f5c19d|www.phucanh.vn",
+      "issue": "segment not in text: ['Bóng đèn: 12 tháng']",
+      "severity": "high"
+    },
+    {
+      "document_id": "warranty-981bb12454e049ee44fe6495|www.phucanh.vn",
+      "issue": "segment not in text: ['Bóng đèn :12 Tháng']",
+      "severity": "high"
+    },
+    {
+      "document_id": "warranty-a1c134efdc43867b7b37e3da|www.phucanh.vn",
+      "issue": "segment not in text: ['Bóng đèn :12 Tháng']",
+      "severity": "high"
+    },
+    {
+      "document_id": "warranty-b8f3e12cefb35862aba8880a|www.phucanh.vn",
+      "issue": "segment not in text: ['Bóng đèn: 3 tháng']",
+      "severity": "high"
+    },
+    {
+      "document_id": "warranty-b9839134011448ec309a472a|www.phucanh.vn",
+      "issue": "segment not in text: ['Bóng đèn: 12 tháng']",
+      "severity": "high"
+    },
+    {
+      "document_id": "warranty-c09e0072957d003ec8206e55|www.phucanh.vn",
+      "issue": "segment not in text: ['Bóng đèn :12 Tháng']",
+      "severity": "high"
+    },
+    {
+      "document_id": "warranty-d9063ecf841aa8be9d0126d2|www.phucanh.vn",
+      "issue": "segment not in text: ['Bóng đèn: 3 tháng']",
+      "severity": "high"
+    }
+  ]
+}

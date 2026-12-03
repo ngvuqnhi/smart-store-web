@@ -1,0 +1,79 @@
+{
+  "batch_id": "rag-retailer-evidence-embedding-pilot-20261129",
+  "source_batch_id": "rag-retailer-evidence-licensed-chunks-v1-20261129",
+  "pilot_only": true,
+  "input_documents": 200,
+  "vectors": 200,
+  "embedding_model": "tfidf_local_v1",
+  "vocabulary_size": 3060,
+  "license_status": "approved",
+  "retrieval_status": {
+    "quarantined": 200
+  },
+  "activation_status": "not_activated",
+  "approved_for_active_retrieval": 0,
+  "vector_store_created": false,
+  "benchmark": {
+    "benchmark": "tfidf_vector_similarity_pilot",
+    "queries": 200,
+    "vector_dimension": 3060,
+    "hit_at_k": {
+      "hit@1": 0.955,
+      "hit@3": 1.0,
+      "hit@5": 1.0
+    },
+    "examples": [
+      {
+        "document_id": "spec_sheet-6a4bc150f554b473a9440e7a|www.phucanh.vn",
+        "top1": "spec_sheet-6a4bc150f554b473a9440e7a|www.phucanh.vn",
+        "top1_hit": true
+      },
+      {
+        "document_id": "spec_sheet-ca99b44fdbb9bd80a1246829|www.phucanh.vn",
+        "top1": "spec_sheet-ca99b44fdbb9bd80a1246829|www.phucanh.vn",
+        "top1_hit": true
+      },
+      {
+        "document_id": "spec_sheet-57c42d95ad0070670bc94fc8|cellphones.com.vn",
+        "top1": "spec_sheet-57c42d95ad0070670bc94fc8|cellphones.com.vn",
+        "top1_hit": true
+      },
+      {
+        "document_id": "spec_sheet-792c3cca624f001c83122e02|www.phucanh.vn",
+        "top1": "spec_sheet-792c3cca624f001c83122e02|www.phucanh.vn",
+        "top1_hit": true
+      },
+      {
+        "document_id": "spec_sheet-7923583eecd21e88453137fe|www.phucanh.vn",
+        "top1": "spec_sheet-7923583eecd21e88453137fe|www.phucanh.vn",
+        "top1_hit": true
+      },
+      {
+        "document_id": "spec_sheet-cb791b7343d4c0c56762224d|www.phucanh.vn",
+        "top1": "spec_sheet-cb791b7343d4c0c56762224d|www.phucanh.vn",
+        "top1_hit": true
+      },
+      {
+        "document_id": "spec_sheet-ea93a0fc47ad8f3fc68a4f49|thuancomputer.com",
+        "top1": "spec_sheet-ea93a0fc47ad8f3fc68a4f49|thuancomputer.com",
+        "top1_hit": true
+      },
+      {
+        "document_id": "spec_sheet-3fab0add1baea8877d45fe80|cellphones.com.vn",
+        "top1": "spec_sheet-3fab0add1baea8877d45fe80|cellphones.com.vn",
+        "top1_hit": true
+      },
+      {
+        "document_id": "spec_sheet-860dc78d17806e578f341be4|www.phucanh.vn",
+        "top1": "spec_sheet-7739696500c3f3395abae969|www.phucanh.vn",
+        "top1_hit": false
+      },
+      {
+        "document_id": "spec_sheet-3bd618da4b5601ae1e468c43|www.phucanh.vn",
+        "top1": "spec_sheet-3bd618da4b5601ae1e468c43|www.phucanh.vn",
+        "top1_hit": true
+      }
+    ],
+    "note": "Pilot only; not production relevance validation."
+  }
+}

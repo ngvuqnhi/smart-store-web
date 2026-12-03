@@ -51,19 +51,18 @@ def score_product(product, requirements, assessments=None, evidence=None):
     by_name = {x.get('criterion'): x for x in criteria if x.get('criterion')}
     goals = requirements.get('goals') or requirements.get('soft_intents') or []
     goal_values = [STATUS_SCORE.get(by_name[g].get('status'), 0.0) for g in goals if g in by_name]
-    if goal_values:
-        goal_score = sum(goal_values) / len(goal_values)
-    elif goals:
-        # The model often names criteria differently from the goal strings
-        # ("Pin tốt" vs. "laptop chạy mượt"); fall back to the mean status of
-        # everything it actually assessed instead of a hardcoded zero.
-        goal_score = (sum(STATUS_SCORE.get(x.get('status'), 0.0) for x in criteria)
-                      / len(criteria)) if criteria else 0.0
+    if goals:
+        # An unassessed goal is unknown, not satisfied by unrelated criteria.
+        # This prevents price/RAM assessments from proving a workload goal.
+        goal_score = sum(goal_values) / len(goals) if goal_values else 0.0
     else:
         goal_score = 1.0
     catalog_known = sum(_catalog_value(product, x.get('criterion')) is not None for x in criteria)
     evidence_count = sum(bool(x.get('evidence_ids')) for x in criteria)
-    evidence_coverage = (catalog_known + evidence_count) / len(criteria) if criteria else (1.0 if not evidence else 0.0)
+    # Evidence coverage measures direct evidence only. Catalog facts are
+    # reported separately so known price/RAM cannot inflate document coverage.
+    evidence_coverage = evidence_count / len(criteria) if criteria else 0.0
+    catalog_coverage = catalog_known / len(criteria) if criteria else 0.0
     evidence_coverage = min(1.0, evidence_coverage)
     priority = requirements.get('priority_order') or []
     priority_values = [STATUS_SCORE.get(by_name[p].get('status'), 0.0) for p in priority if p in by_name]
@@ -76,9 +75,12 @@ def score_product(product, requirements, assessments=None, evidence=None):
         priority_score = 0.0
     unknown_penalty = (sum(x.get('status') == 'unknown' for x in criteria) / len(criteria)) * 0.15 if criteria else 0.0
     breakdown = {'hard_constraints': 1.0, 'goals': goal_score,
-                 'evidence_coverage': evidence_coverage, 'priority_alignment': priority_score}
+                 'evidence_coverage': evidence_coverage, 'catalog_coverage': catalog_coverage,
+                 'priority_alignment': priority_score}
     score = round(max(0.0, min(1.0, 0.40 + WEIGHTS['goals'] * goal_score + WEIGHTS['evidence'] * evidence_coverage + WEIGHTS['priority'] * priority_score - unknown_penalty)) * 100)
-    return {'eligible': True, 'session_fit_score': score, 'fit_label': 'phù hợp cao trong pool hiện tại' if score >= 75 else 'phù hợp một phần trong pool hiện tại' if score >= 50 else 'phù hợp thấp trong pool hiện tại', 'fit_breakdown': breakdown, 'unknown_penalty': round(unknown_penalty, 3)}
+    return {'eligible': True, 'session_fit_score': score, 'fit_label': 'phù hợp cao trong pool hiện tại' if score >= 75 else 'phù hợp một phần trong pool hiện tại' if score >= 50 else 'phù hợp thấp trong pool hiện tại', 'fit_breakdown': breakdown, 'unknown_penalty': round(unknown_penalty, 3),
+            'score_meaning': 'relative session fit within the eligible discovery pool; not probability or guarantee',
+            'catalog_coverage': round(catalog_coverage, 3)}
 
 
 def confidence(assessments=None, requirements=None):
@@ -87,18 +89,23 @@ def confidence(assessments=None, requirements=None):
     unknown = sum(x.get('status') == 'unknown' for x in items)
     evidence = sum(bool(x.get('evidence_ids')) for x in items)
     catalog = sum(x.get('status') in {'satisfied', 'partially_met', 'not_satisfied'} and not x.get('evidence_ids') for x in items)
-    coverage = min(1.0, ((evidence + catalog) / total)) if total else 0.0
+    # Keep evidence coverage semantically strict: catalog facts and documents
+    # are useful but must not be collapsed into one misleading percentage.
+    evidence_coverage = (evidence / total) if total else 0.0
+    catalog_coverage = (catalog / total) if total else 0.0
     unknown_ratio = unknown / total if total else 1.0
     assumptions = len((requirements or {}).get('assumptions') or [])
-    value = coverage * 0.5 + (1 - unknown_ratio) * 0.4 + (0.1 if not assumptions else 0)
+    value = evidence_coverage * 0.45 + catalog_coverage * 0.25 + (1 - unknown_ratio) * 0.2 + (0.1 if not assumptions else 0)
+    # Missing workload-critical fields (CPU, battery, display, etc.) or any
+    # unresolved criterion must prevent a high-confidence claim.
     if unknown:
-        # An unresolved soft criterion (e.g. battery test missing) must keep
-        # confidence out of 'high' even when catalog facts cover everything.
         value = min(value, 0.6)
-    level = 'high' if value >= .75 else 'medium' if value >= .45 else 'low'
+    level = 'high' if value >= .75 and not unknown else 'medium' if value >= .35 else 'low'
     reasons = []
-    if coverage < 1: reasons.append('Một số tiêu chí chưa có catalog fact hoặc evidence trực tiếp.')
+    if evidence_coverage < 1: reasons.append('Một số tiêu chí chưa có evidence trực tiếp.')
+    if catalog_coverage < 1: reasons.append('Một số tiêu chí chưa có catalog fact.')
     if unknown: reasons.append(f'{unknown} tiêu chí vẫn là unknown.')
+    if total and evidence_coverage == 0: reasons.append('Chưa có tài liệu/evidence trực tiếp cho các tiêu chí đã đánh giá.')
     if assumptions: reasons.append('Kết luận còn dựa trên assumption chưa được xác nhận.')
     if not reasons: reasons.append('Các tiêu chí chính có căn cứ phù hợp.')
-    return {'confidence_level': level, 'confidence_reasons': reasons, 'evidence_coverage': round(coverage, 3)}
+    return {'confidence_level': level, 'confidence_reasons': reasons, 'evidence_coverage': round(evidence_coverage, 3), 'catalog_coverage': round(catalog_coverage, 3), 'confidence_score_meaning': 'confidence in available evidence, not product suitability probability'}

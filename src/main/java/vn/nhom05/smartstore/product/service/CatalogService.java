@@ -40,19 +40,13 @@ import vn.nhom05.smartstore.product.repository.CatalogRepository.SpecRow;
 import vn.nhom05.smartstore.product.service.CatalogIndex.Entry;
 import vn.nhom05.smartstore.product.service.CatalogIndex.Snapshot;
 
-/**
- * Nghiệp vụ catalog dùng chung cho trang HTML, API JSON, giỏ hàng và các provider đề xuất/chat.
- * Tìm kiếm, lọc, sắp xếp, đếm chạy trên CatalogIndex; mỗi trang chỉ đọc database cho đúng các sản phẩm hiển thị.
- */
 @Service
 public class CatalogService {
     private static final Set<String> SORTS = Set.of("featured", "price-asc", "price-desc");
     private static final int MAX_PAGE_SIZE = 100;
 
-    /** Số sản phẩm ứng viên mỗi lần hỏi database khi đề xuất. */
     private static final int RECOMMEND_BATCH = 50;
 
-    /** Nổi bật: nhiều nhà bán (so sánh được) trước, rồi còn hàng, có ảnh, mới cập nhật. */
     private static final Comparator<Entry> FEATURED = Comparator.comparingInt(Entry::retailerCount)
             .reversed()
             .thenComparing(Entry::inStock, Comparator.reverseOrder())
@@ -68,16 +62,8 @@ public class CatalogService {
         this.index = index;
     }
 
-    // ---- Danh mục và nhà bán ----
-
-    /**
-     * Danh mục để lọc (nhiều sản phẩm trước): danh mục con có sản phẩm, danh mục không có cha nhưng có sản phẩm gắn
-     * thẳng vào (danh mục gốc của nhà bán như laptop, computer_monitors), và mục "Chưa phân loại" nếu có. Nhóm lớn chỉ
-     * gom danh mục con (Máy tính) thì không hiện.
-     */
     public List<Category> categories() {
         Snapshot s = index.get();
-        // Mã các mục (đã gộp theo tên) có sản phẩm gắn thẳng vào, không chỉ qua danh mục con.
         Set<String> withProducts = s.entries().stream()
                 .map(Entry::categoryKey)
                 .filter(Objects::nonNull)
@@ -85,7 +71,6 @@ public class CatalogService {
                 .filter(Objects::nonNull)
                 .map(Category::id)
                 .collect(Collectors.toSet());
-        // Nhiều khóa trỏ tới cùng một mục gộp nên lấy mỗi mục một lần.
         List<Category> list = new ArrayList<>(s.categoryByKey().values().stream()
                 .distinct()
                 .filter(c -> c.productCount() > 0 && (c.parentId() != null || withProducts.contains(c.id())))
@@ -115,11 +100,6 @@ public class CatalogService {
                 .toList();
     }
 
-    /**
-     * Danh mục lớn (cấp cao nhất) chứa danh mục này, như các web bán đồ điện tử so sánh trong một danh mục: Laptop và Máy
-     * tính để bàn cùng thuộc "Máy tính", CPU và card đồ họa cùng thuộc "Linh kiện máy tính". Danh mục không có cha là chính
-     * nó; null nếu sản phẩm chưa phân loại.
-     */
     Category topCategory(Category category) {
         Map<Long, Category> byKey = index.get().categoryByKey();
         Category current = category;
@@ -132,14 +112,12 @@ public class CatalogService {
         return current;
     }
 
-    /** Danh mục theo mã của pipeline, kể cả mã của mục đã gộp vào mục cùng tên; dùng cho hồ sơ sở thích. */
     public Optional<Category> categoryByCode(String code) {
         return code == null
                 ? Optional.empty()
                 : Optional.ofNullable(index.get().categoryByCode().get(code));
     }
 
-    /** Thương hiệu trong catalog, nhiều model trước (mã chuẩn và cách viết gặp nhiều nhất). */
     public List<Brand> brands() {
         Map<String, Long> counts = new HashMap<>();
         Map<String, Map<String, Integer>> spellings = new HashMap<>();
@@ -164,13 +142,11 @@ public class CatalogService {
                 .toList();
     }
 
-    /** Mã chuẩn của thương hiệu: "Lenovo", "LENOVO " đều là "lenovo"; "Cooler Master" là "cooler-master". */
     public static String brandCode(String brand) {
         if (brand == null) return "";
         return Formats.normalize(brand.trim()).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
     }
 
-    /** Tên hiển thị của danh mục (cả nhóm lớn); null nếu không có. */
     public String categoryName(String id) {
         if (id == null) return null;
         if (id.equals(CatalogLabels.UNCATEGORIZED_ID)) return CatalogLabels.UNCATEGORIZED_NAME;
@@ -187,10 +163,6 @@ public class CatalogService {
         return suppliers().stream().filter(s -> s.id().equals(id)).findFirst().orElseThrow(ApiException::missing);
     }
 
-    /**
-     * Các sản phẩm nhà bán đang bán (lọc, sắp xếp, đếm trên chỉ mục), kèm chào bán của chính nhà bán đó.
-     * Chỉ đọc database cho các sản phẩm của trang hiện tại.
-     */
     public PageResult<SupplierOffer> supplierOffers(String id, int page, int size) {
         checkPage(page, size);
         long key = CatalogRepository.key(supplier(id).id());
@@ -210,15 +182,12 @@ public class CatalogService {
         return new PageResult<>(rows, page, size, matches.size());
     }
 
-    /** Ảnh nhỏ cho thẻ: ảnh của sản phẩm, hoặc của tin cùng model khi nó không có ảnh. */
     private String firstImage(Entry e) {
         return ProductContent.images(index.get().imageOfModel(e.key()), List.of()).stream()
                 .findFirst()
                 .map(ProductContent::thumbnail)
                 .orElse(null);
     }
-
-    // ---- Danh sách, tìm kiếm, so sánh ----
 
     public PageResult<ProductCard> page(
             String query, String category, String sort, boolean inStock, int page, int size) {
@@ -237,10 +206,6 @@ public class CatalogService {
                 .toList());
     }
 
-    /**
-     * Mỗi model một thẻ, giữ thứ tự: các sản phẩm cùng product_group_key là cùng một model ở các nhà bán, thẻ đã ghi số
-     * nơi bán và giá tốt nhất của cả model; trang chi tiết có bảng giá đủ các nhà bán.
-     */
     private static List<Entry> onePerModel(List<Entry> sorted) {
         Set<Long> seen = new HashSet<>();
         return sorted.stream()
@@ -248,11 +213,6 @@ public class CatalogService {
                 .toList();
     }
 
-    /**
-     * Sản phẩm cùng danh mục (mục đã gộp theo tên: monitors và monitor đều là "Màn hình"), trừ chính nó và các sản phẩm
-     * cùng model (đã có trong bảng so sánh giá): còn hàng trước, rồi giá gần với sản phẩm đang xem (laptop 50 triệu không
-     * gợi ý laptop 15 triệu, máy chơi game 25 triệu không gợi ý chuột 125 nghìn).
-     */
     public List<ProductCard> related(Product product, int limit) {
         if (CatalogRepository.key(product.categoryId()) == null) return List.of();
         Snapshot s = index.get();
@@ -278,11 +238,6 @@ public class CatalogService {
                 .toList());
     }
 
-    /**
-     * Mỗi model bán ở từ hai nhà bán trở lên một dòng, kèm chào bán của từng nhà, rẻ trước. Model là nhóm
-     * product_group_key (pipeline tạo một sản phẩm cho mỗi trang nhà bán rồi gom cùng model vào một nhóm), hoặc một
-     * sản phẩm chưa có nhóm nhưng có nhiều listing.
-     */
     public PageResult<ComparisonRow> comparison(String category, int page, int size) {
         checkPage(page, size);
         Snapshot s = index.get();
@@ -315,7 +270,6 @@ public class CatalogService {
                 .toList();
     }
 
-    /** Rỗng: mọi danh mục; "none": chưa phân loại; nhóm lớn: gồm cả danh mục con; mã lạ: không khớp gì. */
     private static Predicate<Entry> categoryFilter(Snapshot s, String category) {
         if (category == null || category.isBlank()) return e -> true;
         if (category.equals(CatalogLabels.UNCATEGORIZED_ID)) return e -> e.categoryKey() == null;
@@ -327,7 +281,6 @@ public class CatalogService {
 
     private static Comparator<Entry> order(String sort) {
         return switch (sort) {
-                // Theo đúng giá khách thấy trên thẻ (mua được rẻ nhất), không theo giá của tin đã hết hàng.
             case "price-asc" -> Comparator.comparing(Entry::shownPrice, Comparator.nullsLast(Comparator.naturalOrder()))
                     .thenComparing(FEATURED);
             case "price-desc" -> Comparator.comparing(
@@ -347,9 +300,6 @@ public class CatalogService {
             throw ApiException.invalid("Phân trang không hợp lệ.");
     }
 
-    /**
-     * Thẻ sản phẩm theo đúng thứ tự đầu vào, với chào bán tốt nhất của cả nhóm cùng model; một truy vấn cho cả trang.
-     */
     private List<ProductCard> cards(List<Entry> entries) {
         if (entries.isEmpty()) return List.of();
         Snapshot s = index.get();
@@ -382,8 +332,6 @@ public class CatalogService {
                 .toList();
     }
 
-    // ---- Chi tiết sản phẩm và chào bán ----
-
     public Optional<Product> find(String id) {
         Long key = CatalogRepository.key(id);
         if (key == null) return Optional.empty();
@@ -391,7 +339,6 @@ public class CatalogService {
             Category category = row.categoryKey() == null
                     ? null
                     : index.get().categoryByKey().get(row.categoryKey());
-            // Chào bán của mọi sản phẩm cùng model (cùng product_group_key), mỗi nhà bán một dòng, giá tăng dần.
             String viewed = Long.toString(row.key());
             List<Offer> offers = onePerRetailer(
                     catalog.offersOfProducts(index.get().sameModel(row.key())).stream()
@@ -401,8 +348,6 @@ public class CatalogService {
             List<SpecRow> specRows = catalog.specs(row.key());
             List<Spec> specs = ProductContent.specs(specRows);
             String specsFrom = null;
-            // Nhà bán không có bảng thông số (Phong Vũ: pipeline chưa lấy) thì mượn của tin đăng cùng model ở nhà bán
-            // khác (mỗi nhà bán thử một tin: các tin trùng tên của cùng nhà bán có cùng bảng thông số).
             for (Offer other : offers) {
                 if (!specs.isEmpty() || other.productId().equals(viewed)) continue;
                 Long otherKey = CatalogRepository.key(other.productId());
@@ -411,7 +356,6 @@ public class CatalogService {
                 specs = borrowed;
                 specsFrom = other.supplierName();
             }
-            // CellphoneS để trống mô tả nhưng có "điểm nổi bật" dạng HTML trong thông số.
             String description = ProductContent.descriptionHtml(row.description(), row.name());
             if (description == null)
                 description = ProductContent.descriptionHtml(ProductContent.descriptionFromSpecs(specRows), row.name());
@@ -437,7 +381,6 @@ public class CatalogService {
         return find(id).orElseThrow(ApiException::missing);
     }
 
-    /** Ảnh của tin đăng, bỏ logo/banner của trang; không còn ảnh nào thì mượn ảnh của tin cùng model. */
     private List<String> images(ProductRow row) {
         Snapshot s = index.get();
         List<String> own = ProductContent.images(row.imageUrl(), catalog.listingImages(row.key())).stream()
@@ -446,10 +389,6 @@ public class CatalogService {
         return own.isEmpty() ? ProductContent.images(s.imageOfModel(row.key()), List.of()) : own;
     }
 
-    /**
-     * Một dòng cho mỗi nhà bán, rẻ trước. Nhà bán đăng một sản phẩm nhiều lần (máy trưng bày, giá khác nhau) thì giữ tin
-     * đang xem, nếu không thì tin tốt nhất (mua được, rẻ).
-     */
     private static List<Offer> onePerRetailer(List<Offer> offers, String ownProductId) {
         Map<String, Offer> chosen = new LinkedHashMap<>();
         for (Offer offer : offers)
@@ -461,23 +400,17 @@ public class CatalogService {
         return chosen.values().stream().sorted(Offer.CHEAPEST).toList();
     }
 
-    /** Tên sản phẩm từ chỉ mục (không truy vấn database); null nếu sản phẩm không còn bán. */
     public String productName(String id) {
         Long key = CatalogRepository.key(id);
         Entry entry = key == null ? null : index.get().byKey().get(key);
         return entry == null ? null : entry.name();
     }
 
-    /**
-     * Sản phẩm đang bán theo chỉ mục trong bộ nhớ (không truy vấn database): đối chiếu sự kiện, mỗi lô tới 50 sự kiện,
-     * nên mỗi sự kiện một truy vấn tới database là quá chậm. Chỉ mục trễ tối đa một chu kỳ làm mới.
-     */
     public boolean productExists(String id) {
         Long key = CatalogRepository.key(id);
         return key != null && index.get().byKey().containsKey(key);
     }
 
-    /** Thẻ sản phẩm theo mã, giữ thứ tự mã truyền vào; mã không còn trong catalog bị bỏ qua (dùng cho Yêu thích). */
     public Map<String, ProductCard> cardsOf(Collection<String> ids) {
         Snapshot s = index.get();
         List<Entry> entries = ids.stream()
@@ -490,14 +423,8 @@ public class CatalogService {
                 .collect(Collectors.toMap(ProductCard::id, Function.identity(), (a, b) -> a, LinkedHashMap::new));
     }
 
-    /** Số sản phẩm so sánh tối đa cùng lúc, như các web bán đồ điện tử: bảng rộng hơn khó đọc, nhất là trên điện thoại. */
     public static final int MAX_COMPARE = 3;
 
-    /**
-     * So sánh thông số nhiều sản phẩm (theo thứ tự chọn, bỏ mã trùng, tối đa {@link #MAX_COMPARE}). Dòng "Cấu hình chính"
-     * là RAM/ổ cứng web đã đọc được (cùng cách đọc với so giá); các dòng thông số ghép theo tên đã bỏ dấu vì mỗi nhà bán
-     * ghi một kiểu, thông số mọi sản phẩm cùng có xếp trước.
-     */
     public Comparison compare(List<String> ids) {
         List<String> unique = ids.stream()
                 .map(String::trim)
@@ -554,8 +481,6 @@ public class CatalogService {
             }
             byProduct.add(values);
         }
-        // Chia theo nhóm như trang so sánh của các web bán đồ điện tử; trong nhóm, thông số mọi sản phẩm cùng có lên
-        // trước.
         List<String> keys = new ArrayList<>(labels.keySet());
         keys.sort(Comparator.comparingInt(CatalogService::specGroup)
                 .thenComparing(Comparator.comparingLong((String k) ->
@@ -575,7 +500,6 @@ public class CatalogService {
         return new Comparison(columns, rows, missing, unique.size() > MAX_COMPARE, mixed);
     }
 
-    /** Nhóm thông số và từ khóa (tên thông số đã bỏ dấu); nhóm đầu tiên có từ khóa khớp nguyên từ là nhóm của thông số. */
     private record SpecGroup(String name, List<String> keywords) {}
 
     private static final List<SpecGroup> SPEC_GROUPS = List.of(
@@ -599,7 +523,6 @@ public class CatalogService {
             new SpecGroup("Hệ điều hành", List.of("he dieu hanh", "windows", "phan mem")),
             new SpecGroup("Thông tin khác", List.of()));
 
-    /** Chỉ số nhóm của thông số theo tên đã chuẩn hóa ({@link #specKey}); không khớp nhóm nào là "Thông tin khác". */
     static int specGroup(String key) {
         String padded = " " + key + " ";
         for (int i = 0; i < SPEC_GROUPS.size() - 1; i++)
@@ -609,7 +532,6 @@ public class CatalogService {
 
     private static void addRow(List<Comparison.Row> rows, String group, String name, List<String> values) {
         if (values.stream().allMatch(Objects::isNull)) return;
-        // "16GB" và "16 GB" coi là giống nhau; thiếu thông số ở một sản phẩm cũng tính là khác.
         long distinct = values.stream()
                 .map(v -> v == null ? "" : specKey(v).replace(" ", ""))
                 .distinct()
@@ -622,12 +544,10 @@ public class CatalogService {
         return gb >= 1024 && gb % 1024 == 0 ? gb / 1024 + " TB" : gb + " GB";
     }
 
-    /** Khóa so khớp thông số giữa các nhà bán: bỏ dấu, chữ thường, ký tự đặc biệt thành khoảng trắng. */
     private static String specKey(String text) {
         return Formats.normalize(text).replaceAll("[^a-z0-9]+", " ").trim();
     }
 
-    /** Giữ các mã là sản phẩm có trong catalog, theo thứ tự ban đầu (lọc mã do AI trả về). */
     public List<String> knownProducts(List<String> ids) {
         Map<String, Long> keys = ids.stream()
                 .filter(id -> CatalogRepository.key(id) != null)
@@ -639,20 +559,17 @@ public class CatalogService {
                 .toList();
     }
 
-    /** includeInactive=true dùng cho giỏ hàng và đối chiếu sự kiện, khi chào bán có thể đã ngừng hiển thị. */
     public Offer offer(String id, boolean includeInactive) {
         Long key = CatalogRepository.key(id);
         if (key == null) throw ApiException.missing();
         return catalog.offer(key).filter(o -> includeInactive || o.active()).orElseThrow(ApiException::missing);
     }
 
-    /** Chào bán theo mã (kể cả đang ẩn); mã không còn tồn tại thì bỏ qua. */
     public Map<String, Offer> offers(Collection<String> ids) {
         List<Long> keys = ids.stream()
                 .map(CatalogRepository::key)
                 .filter(Objects::nonNull)
                 .toList();
-        // Pipeline lỡ để hai snapshot is_current cho một listing thì giữ dòng đầu, không làm hỏng cả giỏ hàng.
         return catalog.offers(keys).stream().collect(Collectors.toMap(Offer::id, Function.identity(), (a, b) -> a));
     }
 
@@ -661,13 +578,11 @@ public class CatalogService {
         return catalog.priceHistory(CatalogRepository.key(offerId));
     }
 
-    /** Link trang nhà bán; chỉ chấp nhận https để không chuyển người dùng tới link lạ. */
     public URI sourceUrl(String offerId) {
         URI url;
         try {
             url = URI.create(offer(offerId, false).sourceUrl());
         } catch (IllegalArgumentException | NullPointerException e) {
-            // URL crawl sai định dạng (dấu cách, ký tự lạ) hoặc trống: báo 400 thay vì lỗi 500.
             throw ApiException.invalid("Link nguồn không hợp lệ.");
         }
         if (!"https".equalsIgnoreCase(url.getScheme()) || url.getHost() == null || url.getUserInfo() != null)
@@ -675,10 +590,6 @@ public class CatalogService {
         return url;
     }
 
-    /**
-     * Chào bán rẻ nhất còn hàng theo điều kiện đề xuất. preferences: brand, ram, storage (ram/storage dạng 16GB, 1TB).
-     * Danh mục là nhóm lớn thì gồm cả danh mục con; danh mục không tồn tại báo 400.
-     */
     public List<Offer> recommendable(
             String categoryId, BigDecimal maxBudget, Map<String, String> preferences, int limit) {
         Snapshot s = index.get();
@@ -698,8 +609,6 @@ public class CatalogService {
         }
         String brand = preferences.get("brand");
         Set<Long> inCategory = categories;
-        // Lọc trên chỉ mục trong bộ nhớ (còn hàng, danh mục, giá thấp nhất, thương hiệu, cấu hình), rẻ trước. Database
-        // gói nhỏ đọc chậm khi dữ liệu chưa có sẵn trong bộ nhớ, nên database chỉ kiểm tra lại vài chục sản phẩm.
         List<Entry> candidates = s.entries().stream()
                 .filter(e -> e.inStock() && e.buyablePrice() != null)
                 .filter(e -> inCategory == null || (e.categoryKey() != null && inCategory.contains(e.categoryKey())))
@@ -708,8 +617,6 @@ public class CatalogService {
                 .filter(e -> specs.stream().allMatch(m -> m.matches(e.config())))
                 .sorted(Comparator.comparing(Entry::buyablePrice).thenComparingLong(Entry::key))
                 .toList();
-        // Giá thấp nhất trong chỉ mục có thể thuộc nhà bán đã hết hàng, nên database kiểm tra chính xác từng chào bán,
-        // theo lô rẻ trước; dừng khi sản phẩm kế tiếp không thể rẻ hơn kết quả thứ `limit` đã có.
         List<Offer> found = new ArrayList<>();
         for (int from = 0; from < candidates.size(); from += RECOMMEND_BATCH) {
             List<Entry> batch = candidates.subList(from, Math.min(from + RECOMMEND_BATCH, candidates.size()));

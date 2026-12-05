@@ -3,7 +3,6 @@ package vn.nhom05.smartstore.common;
 import jakarta.servlet.http.HttpSession;
 import java.util.UUID;
 
-/** Khóa ngẫu nhiên của phiên trình duyệt, dùng gom hành vi và yêu cầu đề xuất của khách chưa đăng nhập. */
 public final class SessionKey {
     private static final String ATTRIBUTE = "trackingKey";
 

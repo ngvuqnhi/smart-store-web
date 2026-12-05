@@ -13,7 +13,6 @@ const chatHtml = `
     <button data-chat-prompt="Laptop văn phòng">Gợi ý 1</button>
     <button data-chat-prompt="SSD 1TB">Gợi ý 2</button>`;
 
-/** Server giả: trả lời tin nhắn chậm cho tới khi test gọi release(). */
 function chatPage() {
     const waiting = [];
     let created = 0;
@@ -96,7 +95,6 @@ test('ô nhập được xóa sau khi gửi nếu người dùng không gõ thê
     }
 });
 
-/** Người dùng đã có hội thoại cũ "old"; server trả lời ngay trừ khi test giữ lại bằng hold. */
 function pageWithHistory({hold = false, slowHistory = false} = {}) {
     const waiting = [];
     const history = [];
@@ -153,8 +151,8 @@ test('đóng rồi mở lại khung sau khi bấm "Mới" không tự quay về 
         page.$('chatbot-toggle').click();
         await until(() => page.$('chatbot-log').textContent.includes('Câu hỏi cũ'));
         page.$('chatbot-new').click();
-        page.$('chatbot-toggle').click(); // đóng
-        page.$('chatbot-toggle').click(); // mở lại
+        page.$('chatbot-toggle').click();
+        page.$('chatbot-toggle').click();
         await settle();
         assert.doesNotMatch(page.$('chatbot-log').textContent, /Câu hỏi cũ/);
     } finally {
@@ -167,7 +165,7 @@ test('bấm "Mới" ngay khi vừa mở khung (lịch sử chưa tải xong) v�
     try {
         await settle();
         page.$('chatbot-toggle').click();
-        page.$('chatbot-new').click(); // trước khi danh sách hội thoại cũ kịp trả về
+        page.$('chatbot-new').click();
         await settle();
         assert.doesNotMatch(page.$('chatbot-log').textContent, /Câu hỏi cũ/);
         page.$('chatbot-input').value = 'Xin chào';
@@ -184,7 +182,7 @@ test('bấm "Mới" khi tin nhắn cũ đang tải: tin cũ không hiện lại 
     try {
         await settle();
         page.$('chatbot-toggle').click();
-        await until(() => page.history.length === 1); // đang tải tin nhắn của hội thoại cũ
+        await until(() => page.history.length === 1);
         page.$('chatbot-new').click();
         page.history.shift()();
         await settle();

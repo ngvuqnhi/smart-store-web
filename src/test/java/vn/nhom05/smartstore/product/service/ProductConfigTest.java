@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** Tên sản phẩm lấy từ catalog thật (Neon web_app, 24/11/2026). */
 class ProductConfigTest {
     static ProductConfig config(String name) {
         return ProductConfig.of(SpecMatch.compact(name), Map.of());
@@ -38,7 +37,6 @@ class ProductConfigTest {
         assertThat(config("Ram PC HIKSEMI Future 16GB DDR5 5600MHz").ramGb()).isEqualTo(16);
         assertThat(config("Ổ cứng SSD Samsung 990 Pro 2TB PCIe NVMe").storageGb())
                 .isEqualTo(2048);
-        // Thẻ nhớ 32GB: không đoán là RAM hay bộ nhớ trong; card màn hình 8GB GDDR6 không có RAM.
         assertThat(config("Thẻ nhớ MicroSD Cusu 32GB Class 10").known()).isFalse();
         assertThat(config("Card màn hình Gigabyte RTX 4060 Eagle 8GB GDDR6").ramGb())
                 .isNull();
@@ -50,7 +48,6 @@ class ProductConfigTest {
                 SpecMatch.compact("Laptop ASUS TUF Gaming A16 FA607NUQ-RL007W"),
                 Map.of("ram", "16gb ddr5 (2x8gb)", "storage", "512gb ssd m.2 nvme"));
         assertThat(config).isEqualTo(new ProductConfig(16, 512, null));
-        // Hai dòng thông số ổ cứng khác nhau: không chắc chắn.
         assertThat(ProductConfig.of("laptop", Map.of("storage", "1tb hdd | 512gb ssd"))
                         .storageGb())
                 .isNull();

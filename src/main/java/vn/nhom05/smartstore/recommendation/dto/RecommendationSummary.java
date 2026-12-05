@@ -6,7 +6,6 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Một lần yêu cầu đề xuất trong lịch sử tài khoản (khóa JSON snake_case như account.js đang đọc). */
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record RecommendationSummary(
         UUID id,

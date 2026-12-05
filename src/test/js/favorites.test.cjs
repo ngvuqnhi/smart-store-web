@@ -136,7 +136,6 @@ test('trang Yêu thích liệt kê mới lưu trước, sắp xếp được, gi
         assert.match(page.document.querySelector('[data-favorites-owner]').textContent, /Khách thử/);
         assert.equal(page.document.querySelector('[data-favorites-toolbar]').hidden, false);
         assert.ok(page.document.querySelector('[data-favorite-row="999"]').classList.contains('is-unavailable'));
-        // Mục đã rời catalog không có ô so sánh.
         assert.equal(page.document.querySelectorAll('input[data-compare]').length, 2);
         const sort = page.document.querySelector('[data-favorites-sort]');
         sort.value = 'price-asc';

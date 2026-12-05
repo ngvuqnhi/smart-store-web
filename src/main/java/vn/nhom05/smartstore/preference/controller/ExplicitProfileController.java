@@ -16,10 +16,6 @@ import vn.nhom05.smartstore.preference.dto.ExplicitProfileView;
 import vn.nhom05.smartstore.preference.service.ExplicitProfileService;
 import vn.nhom05.smartstore.user.service.AccountService;
 
-/**
- * Hồ sơ sở thích (khảo sát 4 câu). /me/... dành cho khách hàng đang đăng nhập (mã tài khoản lấy từ phiên, không nhận từ
- * body); /internal/... dành cho máy chủ AI, xác thực bằng token dịch vụ thay vì phiên.
- */
 @RestController
 @RequestMapping("/api/v1")
 public class ExplicitProfileController {

@@ -14,10 +14,6 @@ import vn.nhom05.smartstore.user.dto.CodeSent;
 import vn.nhom05.smartstore.user.provider.CodeSender;
 import vn.nhom05.smartstore.user.repository.VerificationCodeRepository;
 
-/**
- * Mã xác thực 6 chữ số gửi qua email hoặc SMS. Mỗi mã hết hạn sau 10 phút, nhập sai tối đa 5 lần; phải chờ 60 giây mới gửi
- * lại và mỗi giờ tối đa 5 mã cho cùng một mục đích. Database chỉ lưu bản băm (BCrypt); mã gửi sau làm mã cũ hết hiệu lực.
- */
 @Service
 public class VerificationService {
     public enum Purpose {
@@ -56,7 +52,6 @@ public class VerificationService {
         this.revealCode = revealCode;
     }
 
-    /** channel: EMAIL hoặc SMS; target: email hoặc số điện thoại đã chuẩn hóa nhận mã. */
     public CodeSent send(UUID userId, Purpose purpose, String channel, String target) {
         Instant now = Instant.now();
         Instant last = codes.lastSentAt(userId, purpose.name());
@@ -77,10 +72,6 @@ public class VerificationService {
         return new CodeSent(channel, mask(target), TTL.toSeconds(), RESEND_AFTER.toSeconds(), revealCode ? code : null);
     }
 
-    /**
-     * Kiểm tra mã gần nhất của mục đích này; đúng thì đánh dấu đã dùng và trả về địa chỉ đã nhận mã (với đổi email/số
-     * điện thoại là địa chỉ mới). Sai thì tăng số lần thử; mỗi lệnh ghi tự commit nên lần thử sai vẫn được tính.
-     */
     public String confirm(UUID userId, Purpose purpose, String code) {
         var latest = codes.latestUnused(userId, purpose.name())
                 .filter(c -> c.expiresAt().isAfter(Instant.now()))
@@ -97,7 +88,6 @@ public class VerificationService {
         return latest.target();
     }
 
-    /** Che bớt để hiển thị: cu***@example.test, 091****678. */
     public static String mask(String target) {
         if (target == null) return null;
         int at = target.indexOf('@');

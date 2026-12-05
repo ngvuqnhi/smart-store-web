@@ -29,7 +29,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import vn.nhom05.smartstore.product.dto.Comparison;
 import vn.nhom05.smartstore.product.service.CatalogService;
 
-/** Sản phẩm yêu thích (theo tài khoản) và so sánh thông số nhiều sản phẩm. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -76,7 +75,6 @@ class FavoritesAndCompareTest {
         return new Login(id, login(email, "StrongPass123!"));
     }
 
-    /** Mã sản phẩm đầu tiên khớp từ khóa (mã do pipeline cấp nên test không viết cứng). */
     String productId(String query) {
         return catalog.page(query, "", "featured", false, 0, 1)
                 .items()
@@ -104,7 +102,6 @@ class FavoritesAndCompareTest {
                 .andExpect(jsonPath("$[0].addedAt").isString())
                 .andExpect(jsonPath("$[0].product.bestOffer.price").exists());
 
-        // Người khác không thấy; sản phẩm không có trong catalog không lưu được.
         Login b = customer();
         mvc.perform(get("/api/v1/favorites").session(b.session()))
                 .andExpect(jsonPath("$.length()").value(0));
@@ -171,9 +168,7 @@ class FavoritesAndCompareTest {
                 .orElseThrow();
         assertThat(ram.values()).containsExactly("16 GB", "32 GB");
         assertThat(ram.differs()).isTrue();
-        // Mỗi dòng có đúng một giá trị cho mỗi sản phẩm (null là sản phẩm không có thông số đó).
         assertThat(comparison.rows()).allMatch(r -> r.values().size() == 2);
-        // Thông số chia nhóm như các web bán đồ điện tử; cấu hình web đọc được đứng đầu.
         assertThat(comparison.rows().getFirst().group()).isEqualTo("Cấu hình chính");
         assertThat(comparison.rows())
                 .filteredOn(r -> r.name().equals("Dung lượng RAM"))
@@ -196,7 +191,6 @@ class FavoritesAndCompareTest {
                 .getFirst()
                 .id();
         String monitor = productId("Dell P2723D");
-        // Laptop và máy tính để bàn khác loại nhưng cùng danh mục lớn "Máy tính": so sánh được.
         Comparison sameGroup = catalog.compare(java.util.List.of(laptop, desktop));
         assertThat(sameGroup.products())
                 .extracting(Comparison.Column::topCategoryName)
@@ -204,7 +198,6 @@ class FavoritesAndCompareTest {
         assertThat(sameGroup.mixedCategories()).isFalse();
         assertThat(catalog.compare(java.util.List.of(laptop, monitor)).mixedCategories())
                 .isTrue();
-        // Thẻ sản phẩm (API danh sách, ô tìm thêm sản phẩm) mang danh mục lớn để giao diện chặn khác danh mục.
         mvc.perform(get("/api/v1/products")
                         .param("q", "Dell Latitude 7420 16GB")
                         .param("size", "1"))

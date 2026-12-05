@@ -10,12 +10,11 @@
         const input = document.getElementById('chatbot-input');
         if (!panel) return;
         if (api.isAdmin()) {
-            toggle.hidden = true; // admin chỉ xem: không dùng trợ lý mua sắm
+            toggle.hidden = true;
             return;
         }
         const newButton = document.getElementById('chatbot-new');
         let conversation = null;
-        // true khi người dùng vừa bấm "Mới": không tự mở lại hội thoại gần nhất cho tới khi gửi tin đầu tiên.
         let fresh = false;
         if (newButton) newButton.hidden = !api.state.user;
         function render(messages) {
@@ -50,13 +49,11 @@
             try {
                 if (!conversation && !fresh) {
                     const latest = (await api.request('/api/v1/conversations'))[0]?.id;
-                    // Trong lúc chờ, người dùng có thể đã gửi tin hoặc bấm "Mới"; không ghi đè lựa chọn đó.
                     if (!fresh) conversation ||= latest;
                 }
                 if (conversation && !fresh) {
                     const requested = conversation;
                     const messages = await api.request('/api/v1/conversations/' + requested + '/messages');
-                    // Trong lúc tải, người dùng có thể đã bấm "Mới" hoặc mở hội thoại khác: không vẽ đè tin cũ lên.
                     if (!fresh && conversation === requested) render(messages);
                 }
             } catch (error) {
@@ -68,8 +65,6 @@
             panel.hidden = true;
             toggle.setAttribute('aria-expanded', 'false');
         });
-        // Nút gửi bị khóa không chặn được form.requestSubmit() từ các câu hỏi gợi ý,
-        // nên dùng cờ riêng để mỗi lúc chỉ có một tin đang gửi (tránh tạo hai hội thoại).
         let sending = false;
         newButton?.addEventListener('click', () => {
             if (sending) return;
@@ -99,7 +94,7 @@
                         method: 'POST',
                         body: {title: content.slice(0, 200)},
                     });
-                    // eslint-disable-next-line require-atomic-updates -- cờ sending bảo đảm chỉ một lần gửi chạy
+                    // eslint-disable-next-line require-atomic-updates
                     conversation = created.id;
                     fresh = false;
                 }
@@ -109,12 +104,11 @@
                         body: {content},
                     }),
                 );
-                // Chỉ xóa ô nhập nếu người dùng chưa gõ thêm gì trong lúc chờ trả lời.
                 if (input.value.trim() === content) input.value = '';
             } catch (error) {
                 window.storeToast?.(error.message);
             } finally {
-                // eslint-disable-next-line require-atomic-updates -- trả lại cờ do chính lần gửi này đặt
+                // eslint-disable-next-line require-atomic-updates
                 sending = false;
                 button.disabled = false;
                 if (newButton) newButton.disabled = false;

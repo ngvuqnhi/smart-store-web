@@ -17,7 +17,6 @@ import vn.nhom05.smartstore.user.dto.Account;
 import vn.nhom05.smartstore.user.dto.UserSummary;
 import vn.nhom05.smartstore.user.service.AccountService;
 
-/** Chỉ role ADMIN gọi được (SecurityConfig). */
 @RestController
 @RequestMapping("/api/v1/admin")
 public class AdminController {

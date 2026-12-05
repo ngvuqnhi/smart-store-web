@@ -146,7 +146,6 @@ test('đăng ký: mật khẩu ngắn hoặc không khớp bị chặn trước 
         p.fill({confirmation: 'DuDaiMatKhau1'});
         p.submit();
         await until(() => p.navigated.length === 1);
-        // Đăng ký xong phải xác thực email hoặc số điện thoại trước khi dùng tài khoản.
         assert.deepEqual(p.navigated, ['/verify']);
         assert.equal(p.posts()[0].body.phone, '+84 912 345 678');
     } finally {
@@ -236,7 +235,6 @@ test('trang xác thực: chọn nhận mã qua SMS, nhập đúng một kênh l�
     const sms = () => $('verify-sms-form');
     try {
         await until(() => sms().querySelector('[data-target]').textContent === '091****678');
-        // Chưa chọn kênh thì không gửi mã nào và chưa có ô nhập mã.
         await settle();
         assert.deepEqual(sent, []);
         assert.equal(sms().querySelector('label[data-code-step]').hidden, true);
@@ -247,7 +245,6 @@ test('trang xác thực: chọn nhận mã qua SMS, nhập đúng một kênh l�
         assert.equal(sms().querySelector('label[data-code-step]').hidden, false);
         assert.match(sms().querySelector('[data-resend]').textContent, /Gửi lại mã \(\d+s\)/);
         assert.equal(sms().querySelector('[data-resend]').classList.contains('button-primary'), false);
-        // Kênh email không bị đụng tới.
         assert.equal($('verify-email-form').querySelector('label[data-code-step]').hidden, true);
         sms().elements.code.value = '000000';
         sms().requestSubmit();

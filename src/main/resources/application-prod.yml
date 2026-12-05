@@ -1,14 +1,11 @@
 spring:
   datasource:
-    # Database dùng chung của nhóm (Neon). Dùng chuỗi kết nối trực tiếp, host không có "-pooler": Hikari đã tự giữ
-    # pool, còn Flyway cần advisory lock mà pooler của Neon (PgBouncer, chế độ transaction) không hỗ trợ.
+    # Kết nối trực tiếp (host không có -pooler): Flyway cần advisory lock.
     url: ${SHARED_DB_URL}
     username: ${SHARED_DB_USERNAME}
     password: ${SHARED_DB_PASSWORD}
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:5}
-      # Không giữ kết nối lúc rảnh để Neon tạm tắt compute (scale to zero) khi không ai dùng, đỡ tính tiền; truy vấn
-      # đầu tiên sau đó chậm thêm vài trăm mili giây.
       minimum-idle: 0
       idle-timeout: 120000
   flyway:

@@ -6,7 +6,6 @@ function setup() {
     const calls = [];
     const sandbox = {
         window: {},
-        // api.js gắn class is-admin lên <html>; môi trường giả này chỉ cần đủ để gọi được.
         document: {documentElement: {classList: {toggle() {}}}},
         Headers,
         URLSearchParams,

@@ -94,11 +94,9 @@ test('biểu đồ giá: mỗi mốc một chấm, lần không mua được là
             dots.map(dot => dot.classList.contains('is-out')),
             [false, false, true, true],
         );
-        // Đường bậc thang: giá giữ nguyên tới lần ghi nhận sau.
         assert.match(chart.querySelector('.price-chart-line').getAttribute('d'), /^M[\d.]+ [\d.]+ H[\d.]+ V[\d.]+/);
         assert.match(chart.querySelector('.price-chart-point title').textContent, /27\.870\.000 ₫ · Còn hàng$/);
         assert.match(page.host().textContent, /Chấm rỗng: lần ghi nhận hết hàng hoặc chưa rõ tình trạng\./);
-        // Biểu đồ đứng trước bảng; bảng vẫn giữ để đọc số chính xác.
         assert.ok(chart.compareDocumentPosition(page.host().querySelector('table')) & 4);
     } finally {
         page.close();

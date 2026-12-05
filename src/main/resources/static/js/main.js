@@ -31,20 +31,16 @@
             toast.hidden = true;
         }, 3500);
     };
-    // Ảnh crawl từ nhà bán có thể hỏng hoặc bị chặn: ẩn ảnh để icon danh mục nằm bên dưới hiện ra.
-    // Sự kiện error của ảnh không nổi bọt nên phải nghe ở pha capture.
     document.addEventListener(
         'error',
         event => {
             if (!(event.target instanceof HTMLImageElement)) return;
             if (event.target.classList.contains('product-photo')) event.target.hidden = true;
-            // Ảnh nhỏ hỏng thì ẩn cả nút, để không còn ô ảnh vỡ trong bộ ảnh.
             const thumb = event.target.closest('.gallery-thumb');
             if (thumb) thumb.hidden = true;
         },
         true,
     );
-    // Bộ ảnh ở trang chi tiết: bấm ảnh nhỏ để đổi ảnh lớn.
     document.addEventListener('click', event => {
         const thumb = event.target.closest('[data-gallery-src]');
         const main = document.querySelector('.detail-visual .product-photo');

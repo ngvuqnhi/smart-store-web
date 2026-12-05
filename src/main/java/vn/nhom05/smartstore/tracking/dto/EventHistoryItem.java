@@ -4,7 +4,6 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
-/** Một sự kiện trong lịch sử hoạt động, kèm tên sản phẩm và nhà bán để trang cá nhân hiển thị câu dễ hiểu. */
 public record EventHistoryItem(
         UUID id,
         String type,

@@ -116,7 +116,6 @@ test('đổi trạng thái rồi Lưu gửi PATCH đúng; lưu xong nút Lưu t�
         await until(() => page.patches.length === 1);
         assert.equal(page.patches[0].path, '/api/v1/admin/users/c1');
         assert.deepEqual(page.patches[0].body, {role: 'CUSTOMER', status: 'LOCKED'});
-        // Nút bị khóa ngay khi bấm (đang gửi); chờ server trả lời xong mới kiểm tra.
         await until(() => /Đã lưu/.test(page.$('#toast').textContent));
         assert.equal(row.querySelector('button').disabled, true);
         assert.equal(row.classList.contains('is-changed'), false);

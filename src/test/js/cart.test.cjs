@@ -56,7 +56,6 @@ test('nút "Thêm vào giỏ" tăng số lượng thêm 1 và ghi add_to_cart', 
         await until(() => page.puts().length === 1);
         assert.deepEqual(page.puts()[0].body, {quantity: 3});
         await until(() => page.tracked.length === 1);
-        // Object tạo trong jsdom khác prototype với object của Node, nên so theo JSON.
         assert.deepEqual(JSON.parse(JSON.stringify(page.tracked[0])), {type: 'add_to_cart', meta: {offer: 'o1'}});
         assert.equal(page.document.querySelector('[data-cart-count]').textContent, '3');
     } finally {
@@ -69,7 +68,6 @@ test('mỗi món trong giỏ ghi tên sản phẩm, nhà bán và dẫn về tra
     try {
         await until(() => page.document.querySelector('#cart-items .cart-item a'));
         const link = page.document.querySelector('#cart-items .cart-item a');
-        // Tên nhà bán đã có ở dòng giá ngay dưới, không lặp lại trong tên.
         assert.equal(link.textContent, 'Laptop');
         assert.match(link.closest('.cart-item').textContent, /FPT Shop · /);
         assert.equal(link.getAttribute('href'), '/products/p1');
@@ -178,7 +176,6 @@ test('sửa số lượng liên tiếp: phản hồi về lệch thứ tự vẫ
             if (r.path === '/api/v1/cart' && r.method === 'GET') return json(200, cartWith(quantity));
             if (r.method === 'PUT') {
                 const wanted = r.body.quantity;
-                // Lần sửa đầu (3) trả lời chậm hơn lần sửa sau (4).
                 const delay = wanted === 3 ? 80 : 0;
                 return new Promise(resolve =>
                     setTimeout(() => {
@@ -203,7 +200,6 @@ test('sửa số lượng liên tiếp: phản hồi về lệch thứ tự vẫ
         await settle();
         assert.equal(page.document.querySelector('#cart-items input').value, '4');
         assert.equal(page.document.getElementById('cart-quantity').textContent, '4');
-        // Lần sau chỉ được gửi khi lần trước đã có phản hồi.
         assert.deepEqual(
             page.requests.filter(r => r.method === 'PUT').map(r => r.body.quantity),
             [3, 4],

@@ -39,7 +39,6 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    /** Mật khẩu đúng nhưng email hoặc số điện thoại chưa xác thực: chưa cho đăng nhập, chuyển sang bước nhập mã. */
     static final class UnverifiedAccountException extends AccountStatusException {
         private final UUID userId;
 
@@ -49,14 +48,11 @@ public class SecurityConfig {
         }
     }
 
-    /**
-     * Đăng nhập bằng email hoặc số điện thoại. Tài khoản chưa xác thực chỉ bị chặn sau khi mật khẩu đúng, để không lộ email
-     * nào đã đăng ký.
-     */
     @Bean
     DaoAuthenticationProvider authenticationProvider(AccountService accounts, PasswordEncoder encoder) {
         var provider = new DaoAuthenticationProvider(accounts);
         provider.setPasswordEncoder(encoder);
+        // Chỉ kiểm tra sau khi mật khẩu đúng để không lộ tài khoản nào đã đăng ký.
         provider.setPostAuthenticationChecks(user -> {
             if (user instanceof AccountUser account && !account.verified())
                 throw new UnverifiedAccountException(account.id());
@@ -78,12 +74,10 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain chain(HttpSecurity http, AccountService accounts, ExplicitProfileService profiles)
             throws Exception {
-        // Khách chưa đăng nhập và khách hàng được dùng; tài khoản quản trị thì không.
         AuthorizationManager<RequestAuthorizationContext> notAdmin =
                 (auth, context) -> new AuthorizationDecision(!isAdmin(auth.get()));
         http.authorizeHttpRequests(a -> a.requestMatchers("/api/v1/admin/**", "/admin/**")
                 .hasRole("ADMIN")
-                // Chức năng mua sắm dành cho khách hàng; admin chỉ xem cửa hàng để kiểm tra catalog.
                 .requestMatchers(
                         "/api/v1/cart/**", "/api/v1/conversations/**", "/api/v1/favorites/**", "/cart", "/favorites")
                 .hasRole("CUSTOMER")
@@ -91,7 +85,6 @@ public class SecurityConfig {
                 .hasRole("CUSTOMER")
                 .requestMatchers(HttpMethod.POST, "/api/v1/recommendations")
                 .access(notAdmin)
-                // Khảo sát sở thích dành cho khách hàng (admin không mua sắm nên không có hồ sơ sở thích).
                 .requestMatchers(
                         "/api/v1/me/explicit-profile",
                         "/api/v1/me/explicit-profile/**",
@@ -117,13 +110,10 @@ public class SecurityConfig {
                         "/api/v1/suppliers/**",
                         "/api/v1/products/**",
                         "/api/v1/offers/**",
-                        // Máy chủ AI đọc hồ sơ sở thích: không có phiên, service kiểm tra token dịch vụ.
                         "/api/v1/internal/subjects/*/explicit-profile")
                 .permitAll()
                 .requestMatchers("/api/**")
                 .denyAll()
-                // Trang HTML và tài nguyên tĩnh xem công khai (trang riêng tư đã khai báo ở trên). Đường dẫn lạ trả
-                // trang 404 thay vì bị chuyển tới trang đăng nhập.
                 .requestMatchers(HttpMethod.GET, "/**")
                 .permitAll()
                 .requestMatchers("/error")
@@ -136,8 +126,6 @@ public class SecurityConfig {
                 .successHandler((req, res, auth) -> {
                     res.setCharacterEncoding("UTF-8");
                     res.setContentType("application/json");
-                    // Trả vai trò để giao diện chuyển admin tới /admin, khách hàng tới /profile; khách hàng chưa làm
-                    // khảo sát sở thích thì tới /onboarding.
                     boolean admin = isAdmin(auth);
                     boolean completed = admin || profiles.completed(UUID.fromString(auth.getName()));
                     res.getWriter()
@@ -148,7 +136,6 @@ public class SecurityConfig {
                     res.setCharacterEncoding("UTF-8");
                     res.setContentType("application/json");
                     if (e instanceof UnverifiedAccountException unverified) {
-                        // Giữ tài khoản trong phiên (chưa đăng nhập) để trang /verify gửi và kiểm tra mã.
                         req.getSession().setAttribute(AccountService.PENDING_VERIFICATION, unverified.userId);
                         res.setStatus(403);
                         res.getWriter()
@@ -175,7 +162,6 @@ public class SecurityConfig {
                     } else res.sendRedirect(req.getContextPath() + "/login");
                 })
                 .accessDeniedHandler((req, res, ex) -> {
-                    // Lỗi CSRF và trang HTML giữ cách xử lý mặc định (trang lỗi 403).
                     if (ex instanceof CsrfException
                             || !req.getRequestURI().startsWith(req.getContextPath() + "/api/")) {
                         res.sendError(403);
@@ -190,14 +176,13 @@ public class SecurityConfig {
                                             ? "{\"message\":\"Tài khoản quản trị chỉ dùng để xem cửa hàng; chức năng mua sắm dành cho khách hàng.\"}"
                                             : "{\"message\":\"Bạn không có quyền thực hiện thao tác này.\"}");
                 }));
-        // Reload status/role on each request, so locking or demotion takes effect in existing sessions.
+        // Đọc lại vai trò và trạng thái mỗi request để khóa hoặc hạ quyền có hiệu lực ngay.
         http.addFilterAfter(
                 new OncePerRequestFilter() {
                     @Override
                     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
                             throws ServletException, IOException {
                         var auth = SecurityContextHolder.getContext().getAuthentication();
-                        // CSS/JS/ảnh ai cũng xem được: không truy vấn tài khoản (mỗi trang ~10 tệp, database ở xa).
                         if (isStaticResource(req)) {
                             chain.doFilter(req, res);
                             return;
@@ -208,7 +193,6 @@ public class SecurityConfig {
                                 account = accounts.find(UUID.fromString(auth.getName()))
                                         .orElse(null);
                             } catch (IllegalArgumentException ignored) {
-                                // Tên đăng nhập trong phiên không phải UUID: coi như phiên không hợp lệ.
                             }
                             if (account == null || !account.status().equals("ACTIVE")) {
                                 SecurityContextHolder.clearContext();

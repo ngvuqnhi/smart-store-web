@@ -10,10 +10,6 @@ import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
-/**
- * Giữ đúng mô hình MVC theo lớp: controller → service → repository.
- * Controller nhận request và trả kết quả; service chứa nghiệp vụ; chỉ repository viết SQL.
- */
 class ArchitectureTest {
     private static final Path ROOT = Path.of("src/main/java/vn/nhom05/smartstore");
     private static final Set<String> LAYERS = Set.of("controller", "service", "repository", "dto", "provider");
@@ -50,7 +46,6 @@ class ArchitectureTest {
 
     @Test
     void featuresUseEachOthersServicesNotRepositories() throws IOException {
-        // Ví dụ: admin đổi quyền tài khoản qua AccountService, không gọi thẳng UserRepository của chức năng user.
         var offenders = sources().stream()
                 .filter(f -> !f.getParent().equals(ROOT) && !SHARED.contains(layer(f)))
                 .filter(f -> {

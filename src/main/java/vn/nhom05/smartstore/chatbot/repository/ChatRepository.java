@@ -13,7 +13,6 @@ import vn.nhom05.smartstore.chatbot.dto.ChatMessage.ProductCard;
 import vn.nhom05.smartstore.chatbot.dto.ConversationSummary;
 import vn.nhom05.smartstore.common.Rows;
 
-/** Truy cập app.chat_conversations, app.chat_messages và app.chat_message_products. */
 @Repository
 public class ChatRepository {
     private final JdbcTemplate db;
@@ -44,7 +43,6 @@ public class ChatRepository {
                 .isEmpty();
     }
 
-    /** Như isOwner, đồng thời khóa hội thoại đến hết transaction để hai tin nhắn không trùng sequence_no. */
     public boolean lockIfOwner(UUID conversationId, UUID userId) {
         return !db.queryForList(
                         "SELECT id FROM app.chat_conversations WHERE id=? AND user_id=? FOR UPDATE",
@@ -87,7 +85,6 @@ public class ChatRepository {
     }
 
     public List<ChatMessage> messages(UUID conversationId) {
-        // Lấy thẻ sản phẩm của cả hội thoại bằng một truy vấn, rồi gắn vào từng tin nhắn.
         Map<UUID, List<ProductCard>> cards = new HashMap<>();
         RowCallbackHandler collect =
                 r -> cards.computeIfAbsent(r.getObject("message_id", UUID.class), k -> new ArrayList<>())

@@ -5,10 +5,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Tên hiển thị tiếng Việt và icon cho mã danh mục/nhà bán của pipeline (category_code, retailer_name).
- * Mã chưa có trong bảng vẫn hiển thị được: lấy tên gốc của pipeline và icon chung.
- */
 public final class CatalogLabels {
     private CatalogLabels() {}
 
@@ -67,9 +63,6 @@ public final class CatalogLabels {
             Map.entry("gaming_devices", new Label("Thiết bị chơi game", "store")),
             Map.entry("home_appliances", new Label("Gia dụng", "store")),
             Map.entry("software", new Label("Phần mềm", "store")),
-            // Danh mục gốc của nhà bán (category_status UNKNOWN, không có danh mục cha) mà pipeline gắn thẳng sản phẩm.
-            // Cùng
-            // nghĩa thì đặt cùng tên với danh mục cấu hình để web gộp thành một mục (CatalogIndex).
             Map.entry("accessories", new Label("Phụ kiện", "store")),
             Map.entry("apple", new Label("Sản phẩm Apple", "store")),
             Map.entry("audio_devices", new Label("Thiết bị âm thanh", "store")),
@@ -100,7 +93,6 @@ public final class CatalogLabels {
             "fptshop", "FPT Shop",
             "thuancomputer", "Thuận Computer");
 
-    /** Mục dành cho sản phẩm pipeline chưa gán danh mục. */
     public static final String UNCATEGORIZED_ID = "none";
 
     public static final String UNCATEGORIZED_NAME = "Chưa phân loại";
@@ -115,7 +107,6 @@ public final class CatalogLabels {
         return label != null ? label.icon() : "store";
     }
 
-    /** retailer_name của pipeline là mã viết liền (fptshop); mã lạ thì viết hoa chữ đầu mỗi từ. */
     public static String retailerName(String code) {
         if (code == null) return "Nhà bán";
         String known = RETAILERS.get(code.toLowerCase(Locale.ROOT));

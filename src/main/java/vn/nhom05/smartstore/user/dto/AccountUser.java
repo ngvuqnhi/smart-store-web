@@ -5,10 +5,6 @@ import java.util.UUID;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.User;
 
-/**
- * Tài khoản cho Spring Security: tên đăng nhập là mã tài khoản. verified=false khi email hoặc số điện thoại chưa xác
- * thực; kiểm tra sau khi mật khẩu đúng để không lộ email nào đã đăng ký.
- */
 public class AccountUser extends User {
     private final UUID id;
     private final boolean verified;

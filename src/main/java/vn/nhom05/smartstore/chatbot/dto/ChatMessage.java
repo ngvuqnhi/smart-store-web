@@ -4,7 +4,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** sender là USER hoặc ASSISTANT; products là thẻ sản phẩm kèm câu trả lời của trợ lý. */
 public record ChatMessage(
         UUID id,
         int sequenceNo,

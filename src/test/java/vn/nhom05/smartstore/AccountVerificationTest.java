@@ -28,10 +28,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/**
- * Đăng ký có xác thực email hoặc số điện thoại (người dùng chọn) bằng mã 6 chữ số, quên mật khẩu, đổi số điện thoại. Email/SMS đang giả lập;
- * profile test bật app.verification.reveal-code nên API trả kèm mã (revealedCode).
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -64,7 +60,6 @@ class AccountVerificationTest {
         return json.readTree(result.andReturn().getResponse().getContentAsString());
     }
 
-    /** Đăng ký mới: phiên trả về đang giữ tài khoản chờ xác thực. */
     Pending register() throws Exception {
         String email = "xt-" + UUID.randomUUID() + "@example.test";
         String phone = phone();
@@ -113,7 +108,6 @@ class AccountVerificationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(containsString("Số điện thoại không hợp lệ")));
         Pending a = register();
-        // Cùng số điện thoại viết kiểu khác (+84, khoảng trắng) vẫn là trùng.
         String sameNumber = "+84 " + a.phone().substring(1, 4) + " " + a.phone().substring(4);
         send(post("/api/v1/auth/register"), session, Map.of("email", email, "phone", sameNumber, "password", PASSWORD))
                 .andExpect(status().isConflict())
@@ -129,19 +123,15 @@ class AccountVerificationTest {
                 .andExpect(jsonPath("$.phone")
                         .value(a.phone().substring(0, 3) + "****" + a.phone().substring(7)))
                 .andExpect(jsonPath("$.verified").value(false));
-        // Mật khẩu đúng nhưng chưa xác thực: không đăng nhập được, được chuyển sang bước nhập mã.
         var blocked = login(a.email(), PASSWORD)
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.verificationRequired").value(true));
-        // Mật khẩu sai thì không lộ là tài khoản chưa xác thực.
         login(a.email(), "SaiMatKhau1").andExpect(status().isUnauthorized());
         var session = (MockHttpSession) blocked.andReturn().getRequest().getSession();
         mvc.perform(get("/api/v1/me").session(session)).andExpect(status().isUnauthorized());
 
-        // Người dùng chọn nhận mã qua SMS; chỉ cần một kênh.
         String smsCode = code(session, "SMS");
         assertThat(smsCode).matches("\\d{6}");
-        // Gửi lại ngay thì phải chờ.
         send(post("/api/v1/auth/verification/send"), session, Map.of("channel", "SMS"))
                 .andExpect(status().isTooManyRequests());
         confirm(session, "SMS", wrong(smsCode))
@@ -154,20 +144,16 @@ class AccountVerificationTest {
                 .andExpect(jsonPath("$.status.verified").value(true))
                 .andExpect(jsonPath("$.authenticated").value(true))
                 .andExpect(jsonPath("$.role").value("CUSTOMER"));
-        // Mã đã dùng không dùng lại được.
         confirm(session, "SMS", smsCode).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/v1/me").session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.emailVerified").value(false))
                 .andExpect(jsonPath("$.phoneVerified").value(true));
-        // Mã chỉ lưu bản băm.
         assertThat(db.queryForList(
                         "SELECT code_hash FROM app.verification_codes WHERE target=?", String.class, a.phone()))
                 .allMatch(hash -> hash.startsWith("$2"));
-        // Đăng nhập được bằng email hoặc số điện thoại (viết kiểu nào cũng được).
         login(a.email(), PASSWORD).andExpect(status().isOk());
         login("+84" + a.phone().substring(1), PASSWORD).andExpect(status().isOk());
-        // Email chưa xác thực thì không nhận mã quên mật khẩu (vẫn cùng một câu trả lời).
         JsonNode viaEmail = read(send(
                         post("/api/v1/auth/password-reset/request"),
                         new MockHttpSession(),
@@ -175,7 +161,6 @@ class AccountVerificationTest {
                 .andExpect(status().isOk()));
         assertThat(viaEmail.has("revealedCode")).isFalse();
 
-        // Xác thực nốt email ở trang cá nhân.
         String emailCode = read(send(post("/api/v1/me/verification/send"), session, Map.of("channel", "EMAIL"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.channel").value("EMAIL")))
@@ -208,12 +193,10 @@ class AccountVerificationTest {
         confirm(b.session(), "SMS", expired)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(containsString("hết hạn")));
-        // Không có phiên chờ xác thực thì không gửi/nhập mã được.
         mvc.perform(get("/api/v1/auth/verification").session(new MockHttpSession()))
                 .andExpect(status().isUnauthorized());
     }
 
-    /** Tài khoản đã xác thực cả hai: email khi đăng ký (đăng nhập luôn), số điện thoại ở trang cá nhân. */
     Pending verified() throws Exception {
         Pending a = register();
         confirm(a.session(), "EMAIL", code(a.session(), "EMAIL"))
@@ -230,7 +213,6 @@ class AccountVerificationTest {
     void forgottenPasswordIsResetWithACodeSentToEmailOrPhone() throws Exception {
         Pending a = verified();
         var anonymous = new MockHttpSession();
-        // Không có tài khoản: cùng câu trả lời, không gửi mã nào.
         JsonNode unknown = read(send(
                         post("/api/v1/auth/password-reset/request"),
                         anonymous,
@@ -282,7 +264,6 @@ class AccountVerificationTest {
         login(a.email(), PASSWORD).andExpect(status().isUnauthorized());
         login(a.email(), "NewPass456!").andExpect(status().isOk());
 
-        // Qua email, chờ hết thời gian gửi lại của mục đích này (giả lập bằng cách lùi mốc gửi trước).
         db.update(
                 "UPDATE app.verification_codes SET created_at=created_at - interval '2 minutes' WHERE target=?",
                 a.phone());
@@ -338,7 +319,6 @@ class AccountVerificationTest {
     @Test
     void emailPhonePasswordAreChangedOnTheirOwnPages() throws Exception {
         MockHttpSession session = verified().session();
-        // Trang cá nhân chỉ có nút sang trang riêng, không có sẵn form đổi.
         mvc.perform(get("/profile").session(session))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("href=\"/profile/email\"")))

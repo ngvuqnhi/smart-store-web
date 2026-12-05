@@ -37,7 +37,6 @@ class ProductContentTest {
 
     @Test
     void retailerPromotionsAreNotProductInformation() {
-        // Mẫu thật trong catalog: CellphoneS ghi banner khuyến mãi hết hạn vào description, AppleCare+ và "Test".
         assertThat(ProductContent.descriptionHtml(
                         "Ưu đãi TẾT \"ANt\" từ ngày 04.02 - 25.02 Giảm thêm 5% tối đa 1 triệu (Nhận mã tại trang sản phẩm)\n"
                                 + "Ngày cuối chương trình, chỉ áp dụng thanh toán online 100% hoặc thanh toán tại cửa hàng",
@@ -53,7 +52,6 @@ class ProductContentTest {
                         "iPad"))
                 .isNull();
         assertThat(ProductContent.descriptionHtml("Test", "iPhone")).isNull();
-        // Hoàng Hà, FPT Shop: câu SEO và giá cũ bị bỏ, câu mô tả giữ lại (bỏ dấu nháy lẻ).
         assertThat(ProductContent.descriptionHtml(
                         "Mua Màn hình Dell E2725H Giá Rẻ, Nhiều Ưu Đãi Tại Hoàng Hà Mobile. Free Ship Toàn Quốc.",
                         "Dell"))
@@ -75,7 +73,6 @@ class ProductContentTest {
                         "\"MSI Claw 7 AI+ với Intel Core Ultra 7 258V, màn hình 120 Hz. Mua gái tốt ở FPTShop\"",
                         "MSI Claw"))
                 .isEqualTo("<p>MSI Claw 7 AI+ với Intel Core Ultra 7 258V, màn hình 120 Hz.</p>");
-        // Phong Vũ: dòng "TẠI ĐÂY" là link chết; "giảm tiếng ồn" không phải khuyến mãi.
         assertThat(ProductContent.descriptionHtml(
                         "- Kích thước: 43\"\n- Chính sách bảo hành: TẠI ĐÂY\n- Quạt giảm tiếng ồn", "Tivi"))
                 .isEqualTo("<ul><li>Kích thước: 43&quot;</li><li>Quạt giảm tiếng ồn</li></ul>");
@@ -83,7 +80,6 @@ class ProductContentTest {
 
     @Test
     void promotionalHtmlBlocksAreRemoved() {
-        // short_description của CellphoneS là khối khuyến mãi HTML có thực thể (&atilde;).
         assertThat(ProductContent.descriptionHtml(
                         "<div class=\"cps-additional-note\"><p>Ưu đ&atilde;i <span style=\"color:red\">TẾT</span> từ"
                                 + " ng&agrave;y 04.02 - 25.02</p><p>Ng&agrave;y cuối chương tr&igrave;nh, chỉ &aacute;p"

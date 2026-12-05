@@ -7,10 +7,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import vn.nhom05.smartstore.common.Rows;
 
-/** Truy cập app.favorites. product_key là mã sản phẩm của catalog (lưu dạng chữ). */
 @Repository
 public class FavoriteRepository {
-    /** productName lấy từ catalog; null nếu sản phẩm đã rời catalog. */
     public record Row(String productId, Instant addedAt, String productName) {}
 
     private final JdbcTemplate db;
@@ -19,9 +17,7 @@ public class FavoriteRepository {
         this.db = db;
     }
 
-    /** Mới lưu trước. */
     public List<Row> list(UUID userId) {
-        // app lưu mã dạng chữ, catalog dùng bigint: đổi kiểu phía app để vẫn dùng được index của catalog.
         return db.query(
                 """
                 SELECT f.product_key, f.created_at, p.product_name
@@ -44,7 +40,6 @@ public class FavoriteRepository {
         return db.queryForObject("SELECT count(*) FROM app.favorites WHERE user_id=?", Integer.class, userId);
     }
 
-    /** Lưu lại sản phẩm đã có thì không đổi gì (giữ thời điểm lưu đầu tiên). */
     public void add(UUID userId, String productId) {
         db.update(
                 "INSERT INTO app.favorites(user_id,product_key) VALUES (?,?) ON CONFLICT (user_id,product_key) DO NOTHING",

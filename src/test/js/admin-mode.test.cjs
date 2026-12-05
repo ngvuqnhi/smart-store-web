@@ -1,4 +1,3 @@
-// Tài khoản quản trị chỉ xem cửa hàng: không giỏ hàng, không trợ lý, không đề xuất, không ghi nhận hành vi.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {load, json, settle} = require('./browser.cjs');

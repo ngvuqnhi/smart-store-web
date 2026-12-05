@@ -10,13 +10,8 @@ import vn.nhom05.smartstore.common.Rows;
 import vn.nhom05.smartstore.user.dto.Account;
 import vn.nhom05.smartstore.user.dto.UserSummary;
 
-/** Truy cập bảng app.users. */
 @Repository
 public class UserRepository {
-    /**
-     * Dữ liệu đăng nhập; chỉ dùng trong lớp service, không trả ra API. verified: email đã xác thực và số điện thoại (nếu
-     * có) đã xác thực.
-     */
     public record Credentials(UUID id, String passwordHash, String role, String status, boolean verified) {}
 
     private static final String ACCOUNT_COLUMNS =
@@ -58,7 +53,6 @@ public class UserRepository {
                 .findFirst();
     }
 
-    /** phone đã chuẩn hóa (0912345678). */
     public Optional<Credentials> findCredentialsByPhone(String phone) {
         return db.query(CREDENTIALS + "phone=?", CREDENTIAL, phone).stream().findFirst();
     }
@@ -84,7 +78,6 @@ public class UserRepository {
                 limit);
     }
 
-    /** Tài khoản mới tự đăng ký: chưa xác thực email lẫn số điện thoại. */
     public void insert(UUID id, String email, String phone, String fullName, String passwordHash) {
         db.update(
                 "INSERT INTO app.users(id,email,phone,full_name,password_hash) VALUES (?,?,?,?,?)",
@@ -95,7 +88,6 @@ public class UserRepository {
                 passwordHash);
     }
 
-    /** Tạo tài khoản nếu email chưa có (dùng cho tài khoản thử cố định), coi như đã xác thực email. */
     public void insertIfAbsent(String email, String fullName, String passwordHash, String role) {
         db.update(
                 "INSERT INTO app.users(email,full_name,password_hash,role,email_verified_at) VALUES (?,?,?,?,now())"
@@ -114,7 +106,6 @@ public class UserRepository {
         db.update("UPDATE app.users SET phone_verified_at=coalesce(phone_verified_at, now()) WHERE id=?", id);
     }
 
-    /** Đổi số điện thoại sau khi đã xác nhận mã SMS gửi tới số mới. */
     public void updatePhone(UUID id, String phone) {
         db.update("UPDATE app.users SET phone=?,phone_verified_at=now() WHERE id=?", phone, id);
     }
@@ -123,7 +114,6 @@ public class UserRepository {
         return db.queryForObject("SELECT password_hash FROM app.users WHERE id=?", String.class, id);
     }
 
-    /** Đổi email sau khi đã xác nhận mã gửi tới email mới. */
     public void updateEmail(UUID id, String email) {
         db.update("UPDATE app.users SET email=?,email_verified_at=now() WHERE id=?", email, id);
     }
@@ -136,7 +126,6 @@ public class UserRepository {
         db.update("UPDATE app.users SET full_name=?,tracking_opt_out=? WHERE id=?", fullName, trackingOptOut, id);
     }
 
-    /** Khóa bảng đến hết transaction để hai admin đổi quyền cùng lúc không làm mất quản trị viên cuối cùng. */
     public void lockForAccessChange() {
         db.execute("LOCK TABLE app.users IN SHARE ROW EXCLUSIVE MODE");
     }

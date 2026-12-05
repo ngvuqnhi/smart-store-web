@@ -15,7 +15,6 @@ import vn.nhom05.smartstore.common.ApiException;
 import vn.nhom05.smartstore.product.dto.Offer;
 import vn.nhom05.smartstore.product.service.CatalogService;
 
-/** Giỏ nhu cầu mua sắm: số lượng là nhu cầu của khách, không phải tồn kho của nhà cung cấp. */
 @Service
 public class CartService {
     private final CartRepository carts;
@@ -28,14 +27,8 @@ public class CartService {
 
     public Cart get(UUID userId) {
         var lines = carts.lines(userId);
-        // Giá luôn lấy theo chào bán hiện tại (một truy vấn cho cả giỏ), kể cả khi chào bán đã ngừng hiển thị.
         Map<String, Offer> offers =
                 catalog.offers(lines.stream().map(CartRepository.Line::offerId).toList());
-        // Món hết hàng, chưa có giá, nhà bán tạm ẩn hoặc tin đã rời catalog vẫn giữ trong giỏ (không xóa), xếp cuối và
-        // không
-        // tính vào tổng, như mục "sản phẩm không khả dụng" của sàn thương mại điện tử: nhà bán có hàng lại hoặc tin
-        // xuất
-        // hiện lại sau lần nạp dữ liệu thì món tự mua được lại; khách tự xóa nếu không cần nữa.
         List<CartItem> items = lines.stream()
                 .map(line -> {
                     Offer offer = offers.get(line.offerId());

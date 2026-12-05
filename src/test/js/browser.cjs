@@ -1,4 +1,3 @@
-// Chạy các script thật trong static/js bên trong một DOM giả (jsdom), với fetch do test điều khiển.
 const fs = require('node:fs');
 const path = require('node:path');
 const {JSDOM, VirtualConsole} = require('jsdom');
@@ -12,17 +11,8 @@ function json(status, body) {
     });
 }
 
-/**
- * @param {object} options
- * @param {string} options.html nội dung <body>
- * @param {string[]} options.scripts tên file trong static/js, nạp theo thứ tự sau api.js và main.js
- * @param {object|null} options.user kết quả GET /api/v1/me (null = khách chưa đăng nhập)
- * @param {(request: {method: string, path: string, body: any}) => Response|undefined} options.route
- *        trả Response cho các API còn lại; undefined nghĩa là 404
- * @param {(window: Window) => void} [options.before] chạy trước khi nạp script (gắn spy, dữ liệu sessionStorage)
- */
 function load({html = '', scripts = [], user = null, route = () => undefined, before, url = 'http://localhost/'}) {
-    const virtualConsole = new VirtualConsole(); // nuốt cảnh báo "navigation not implemented" của jsdom
+    const virtualConsole = new VirtualConsole();
     const dom = new JSDOM(`<!doctype html><html><body>${html}<div id="toast" hidden></div></body></html>`, {
         url,
         runScripts: 'outside-only',
@@ -49,7 +39,6 @@ function load({html = '', scripts = [], user = null, route = () => undefined, be
     return {window, document: window.document, requests, close: () => window.close()};
 }
 
-/** Chờ các promise/microtask của script chạy xong cho tới khi điều kiện đúng. */
 async function until(condition, timeout = 2000) {
     const start = Date.now();
     while (!condition()) {

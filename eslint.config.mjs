@@ -4,7 +4,6 @@ import globals from 'globals';
 export default [
     js.configs.recommended,
     {
-        // Mã chạy trên trình duyệt: script thường (không phải module), giao tiếp qua window.storeApi/storeTrack/storeToast.
         files: ['src/main/resources/static/js/**/*.js'],
         languageOptions: {ecmaVersion: 2023, sourceType: 'script', globals: globals.browser},
         rules: {
@@ -16,9 +15,9 @@ export default [
             'no-implicit-globals': 'error',
             'no-unused-vars': ['error', {args: 'after-used', caughtErrors: 'none', ignoreRestSiblings: true}],
             'no-return-await': 'error',
-            // Chỉ xét biến bị gán lại sau await; gán thuộc tính DOM trong finally là mẫu bình thường.
             'require-atomic-updates': ['error', {allowProperties: true}],
             curly: ['error', 'multi-line'],
+            'no-empty': ['error', {allowEmptyCatch: true}],
         },
     },
     {

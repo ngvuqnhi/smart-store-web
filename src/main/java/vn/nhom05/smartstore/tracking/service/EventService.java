@@ -17,7 +17,6 @@ import vn.nhom05.smartstore.tracking.dto.EventRequest;
 import vn.nhom05.smartstore.tracking.repository.EventRepository;
 import vn.nhom05.smartstore.user.service.AccountService;
 
-/** Kiểm tra và lưu hành vi người dùng; danh sách loại sự kiện xem docs/tracking-events.md. */
 @Service
 public class EventService {
     private static final Set<String> TYPES = Set.of(
@@ -44,11 +43,9 @@ public class EventService {
         this.json = json;
     }
 
-    /** Cả lô hợp lệ thì mới lưu; một sự kiện sai làm cả lô bị từ chối (tracking.js sẽ gửi lại từng cái). */
     @Transactional
     public EventBatchResult record(UUID userId, String sessionKey, EventBatchRequest batch) {
         var account = userId == null ? null : accounts.byId(userId);
-        // Hành vi của admin (xem để kiểm tra) không phải hành vi mua sắm, nên không ghi và không gửi sang DE.
         boolean optedOut = account != null && (account.trackingOptOut() || "ADMIN".equals(account.role()));
         List<UUID> accepted = new ArrayList<>();
         for (EventRequest event : batch.events()) {
@@ -59,7 +56,6 @@ public class EventService {
         return new EventBatchResult(accepted, optedOut);
     }
 
-    /** Kiểm tra một sự kiện và trả về productId (lấy từ offer nếu có, để hai mã luôn khớp). */
     private String validate(EventRequest event) {
         if (!TYPES.contains(event.type())
                 || json.write(event.payload()).length() > MAX_PAYLOAD_CHARS
@@ -80,7 +76,6 @@ public class EventService {
             throw ApiException.invalid("Sự kiện cần offerId.");
         if (event.type().equals("product_view") && productId == null)
             throw ApiException.invalid("Sự kiện cần productId.");
-        // Catalog nằm ở schema của pipeline nên không có khóa ngoại: kiểm tra mã sản phẩm ở đây.
         if (event.offerId() == null && productId != null && !catalog.productExists(productId))
             throw ApiException.invalid("Sản phẩm không tồn tại.");
         return productId;

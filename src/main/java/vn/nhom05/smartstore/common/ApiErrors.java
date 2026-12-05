@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Lỗi của mọi API JSON (@RestController) trả về cùng một dạng; trang HTML dùng trang lỗi mặc định. */
 @RestControllerAdvice(annotations = RestController.class)
 public class ApiErrors {
     @ExceptionHandler(ResponseStatusException.class)

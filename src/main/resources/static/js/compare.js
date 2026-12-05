@@ -1,9 +1,4 @@
 'use strict';
-// So sánh sản phẩm theo cách các web bán đồ điện tử đang làm: đánh dấu "So sánh" trên thẻ/trang chi tiết, tối đa 3 sản
-// phẩm cùng danh mục lớn, không bắt buộc cùng loại (laptop so được với máy tính để bàn vì cùng "Máy tính"). Thanh so sánh
-// cuối màn hình có ô "+ Thêm sản phẩm" để tìm và thêm ngay; trang /compare?ids=... bày thông số theo nhóm cạnh nhau.
-// Danh sách đang chọn là trạng thái tạm của trình duyệt (localStorage), không phải dữ liệu cá nhân trên máy chủ; khách
-// chưa đăng nhập cũng dùng được.
 (() => {
     const KEY = 'smart-store.compare.v1';
     const COLLAPSED = 'smart-store.compare.collapsed';
@@ -22,9 +17,7 @@
     function write(list) {
         try {
             localStorage.setItem(KEY, JSON.stringify(list));
-        } catch {
-            /* trình duyệt chặn localStorage: chọn vẫn chạy trong trang hiện tại */
-        }
+        } catch {}
     }
     function collapsed() {
         try {
@@ -36,9 +29,7 @@
     function setCollapsed(on) {
         try {
             sessionStorage.setItem(COLLAPSED, on ? '1' : '0');
-        } catch {
-            /* không lưu được thì chỉ áp dụng cho trang hiện tại */
-        }
+        } catch {}
     }
     let selected = read();
     const has = id => selected.some(item => item.id === id);
@@ -56,10 +47,6 @@
         };
     }
 
-    /**
-     * Thêm một sản phẩm, như các web bán đồ điện tử: chỉ so sánh sản phẩm cùng danh mục và tối đa MAX. Trả về true nếu đã
-     * thêm.
-     */
     function add(item) {
         if (has(item.id)) return false;
         const first = selected[0];
@@ -84,7 +71,6 @@
         write(selected);
     }
 
-    // Đồng bộ ô đánh dấu/nút "So sánh" trên trang với danh sách đang chọn (gọi lại sau khi trang vẽ thêm thẻ).
     function sync() {
         for (const control of document.querySelectorAll('[data-compare]')) {
             const on = has(control.dataset.compare);
@@ -101,9 +87,7 @@
 
     let tray;
     function renderTray() {
-        // Trang so sánh đã hiện đủ các sản phẩm nên không cần thanh so sánh.
         if (page) return;
-        // Chừa chỗ cuối trang để thanh so sánh không che nội dung cuối cùng.
         document.body.classList.toggle('has-compare-tray', selected.length > 0);
         if (!selected.length) {
             tray?.remove();
@@ -190,8 +174,6 @@
         tray.append(actions);
     }
 
-    // Hộp tìm sản phẩm để thêm vào so sánh (như ô "+ Thêm sản phẩm" của các web bán đồ điện tử): chỉ tìm trong cùng danh mục
-    // với danh sách đang so sánh.
     let picker;
     let searchTimer;
     function closePicker() {
@@ -243,7 +225,7 @@
             const query = new URLSearchParams({q: input.value.trim(), category, size: '8'});
             try {
                 const found = await api.request('/api/v1/products?' + query);
-                if (current !== request || !picker) return; // đã gõ tiếp hoặc đã đóng: bỏ kết quả cũ
+                if (current !== request || !picker) return;
                 results.replaceChildren();
                 if (!found.items.length) results.append(element('li', 'Không tìm thấy sản phẩm phù hợp.', 'muted'));
                 for (const product of found.items) results.append(resultRow(product));
@@ -300,7 +282,6 @@
         if (event.target.closest?.('[data-compare-open]')) openPicker();
     });
 
-    // Trang so sánh: danh sách đang chọn theo đúng các cột đang hiện (mở từ link chia sẻ cũng khớp).
     if (page) {
         const columns = [...page.querySelectorAll('[data-compare-column]')];
         if (columns.length) {
@@ -320,7 +301,6 @@
             api?.navigate?.(selected.length ? link(selected) : '/compare');
         });
         const table = page.querySelector('[data-compare-table]');
-        // Nhóm không có dòng nào khác nhau thì ẩn luôn tiêu đề nhóm khi chỉ xem điểm khác biệt.
         for (const section of page.querySelectorAll('tr.compare-section')) {
             const rows = [];
             for (let row = section.nextElementSibling; row && !row.classList.contains('compare-section');) {
@@ -333,7 +313,6 @@
         page.querySelector('[data-diff-toggle]')?.addEventListener('change', event => {
             table?.classList.toggle('only-differences', event.target.checked);
         });
-        // Tô cột có giá tốt nhất thấp nhất (giá là chuỗi thập phân, so bằng số là đủ cho giá VND).
         const prices = [...page.querySelectorAll('td[data-price]')].filter(td => td.dataset.price);
         const lowest = Math.min(...prices.map(td => Number(td.dataset.price)));
         if (prices.length > 1) {

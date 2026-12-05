@@ -6,7 +6,6 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.Map;
 
-/** preferences chỉ nhận brand, ram, storage (kiểm tra ở service). */
 public record RecommendationRequest(
         @Size(max = 40) String categoryId,
         @DecimalMin("0") @Digits(integer = 17, fraction = 2) BigDecimal maxBudget,

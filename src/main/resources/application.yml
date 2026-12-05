@@ -3,8 +3,6 @@ spring:
     name: smart-store-web
   profiles:
     default: dev
-  # DB_* là PostgreSQL trên máy (Docker Compose, profile dev). Database dùng chung của nhóm đặt bằng SHARED_DB_* và
-  # chỉ profile prod đọc (application-prod.yml), nên .env giữ được cả hai mà không phải bật/tắt từng dòng.
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/smart_store}
     username: ${DB_USERNAME:smart_store}
@@ -15,7 +13,6 @@ spring:
   jackson:
     deserialization:
       fail-on-unknown-properties: true
-      # Không làm tròn ngầm 1.5 thành 1 cho các trường số nguyên (ví dụ quantity); trả 400 thay vào đó.
       accept-float-as-int: false
   thymeleaf:
     cache: true
@@ -30,15 +27,10 @@ server:
   error:
     include-message: never
 app:
-  # Tài khoản thử cố định (config/DemoAccounts). Với database dùng chung: DEMO_ACCOUNTS=true kèm hai mật khẩu riêng trong .env.
   demo-accounts: ${DEMO_ACCOUNTS:false}
   demo-admin-password: ${DEMO_ADMIN_PASSWORD:}
   demo-customer-password: ${DEMO_CUSTOMER_PASSWORD:}
-  # Mã xác thực (đăng ký, quên mật khẩu, đổi email/số điện thoại) đang gửi giả lập: nội dung ghi vào log máy chủ. true thì
-  # API trả kèm mã (demoCode) để màn hình demo hiển thị; tắt khi có dịch vụ email/SMS thật.
   verification:
     reveal-code: ${VERIFICATION_REVEAL_CODE:false}
-  # Hồ sơ sở thích (khảo sát 4 câu). Máy chủ AI đọc qua GET /api/v1/internal/subjects/{mã tài khoản}/explicit-profile với
-  # header Authorization: Bearer <token>. Để trống thì API nội bộ này tắt (404); token là chuỗi ngẫu nhiên ≥ 32 ký tự.
   explicit-profile:
     service-token: ${EXPLICIT_PROFILE_SERVICE_TOKEN:}

@@ -1,22 +1,8 @@
 #!/usr/bin/env bash
-# Chép dữ liệu web dùng từ database cũ sang database Postgres mới (Supabase → Neon web_app). Chỉ đọc phía nguồn.
-#   public  catalog do pipeline ghi và bảng của nhóm AI (kèm extension pgvector, sequence, materialized view)
-#   app     dữ liệu web ghi, gồm lịch sử Flyway
-#   serving bảng thiết kế cũ của web (rỗng)
-# Không chép etl (schema rỗng của nhóm dữ liệu, không thuộc web) và schema hệ thống của Supabase (auth, storage,
-# realtime, vault, graphql, extensions): chỉ dịch vụ Supabase dùng được, Neon không có. Quyền (GRANT) và chủ sở hữu
-# không chép: mọi thứ thuộc về role nạp ở đích (với Neon là webui_app, cần quyền CREATE trên schema public).
-#
-# Dùng (mật khẩu đặt trong biến môi trường, không ghi vào URL để khỏi lộ trong log/lịch sử lệnh):
-#   SOURCE_URL='postgresql://<user>@<host>:5432/postgres?sslmode=require' SOURCE_PASSWORD=... \
-#   TARGET_URL='postgresql://<user>@<host>/<db>?sslmode=require' TARGET_PASSWORD=... \
-#   scripts/copy-database.sh [file-dump]
-#
-# - TARGET_URL phải là kết nối trực tiếp (host Neon không có "-pooler"): pg_restore dùng SET, pooler không hỗ trợ.
-# - Database đích phải còn trống (chưa có bảng trong các schema trên); script dừng nếu không, để không ghi đè.
-# - Cần pg_dump/pg_restore cùng bản chính với database đích (Neon hiện là 18) và không cũ hơn nguồn (Supabase 17).
-#   Tự tìm /opt/homebrew/opt/postgresql@<bản đích>/bin (brew install postgresql@18); đặt PG_BIN để chỉ thư mục khác.
-# - Trong lúc chép, pipeline phải ngừng ghi để số dòng hai bên khớp nhau.
+# Sao chép schema public, app, serving từ database nguồn sang database đích còn trống; phía nguồn chỉ đọc.
+# Cách dùng: SOURCE_URL=... SOURCE_PASSWORD=... TARGET_URL=... TARGET_PASSWORD=... scripts/copy-database.sh [file-dump]
+# TARGET_URL phải là kết nối trực tiếp (không qua pooler).
+
 set -euo pipefail
 
 : "${SOURCE_URL:?Thiếu SOURCE_URL}" "${TARGET_URL:?Thiếu TARGET_URL}"
@@ -27,7 +13,6 @@ dump="${1:-$(mktemp -d)/database.dump}"
 host_of() { sed -E 's#^[a-z]+://([^@/]*@)?([^/?]*).*#\2#' <<<"$1"; }
 src() { PGPASSWORD="${SOURCE_PASSWORD:-}" "$@"; }
 dst() { PGPASSWORD="${TARGET_PASSWORD:-}" "$@"; }
-# Phía nguồn chỉ đọc: mọi câu lệnh chạy sau SET default_transaction_read_only (pooler Supabase bỏ qua PGOPTIONS).
 src_sql() { { echo "SET default_transaction_read_only = on;"; cat; } | src "$psql" -X -q -At -v ON_ERROR_STOP=1 -d "$SOURCE_URL"; }
 dst_sql() { dst "$psql" -X -q -At -v ON_ERROR_STOP=1 -d "$TARGET_URL"; }
 
@@ -62,16 +47,12 @@ if [ -s "$dump" ]; then
     echo "Dùng lại file dump có sẵn: $dump"
 else
     echo "1/5 Dump từ nguồn (chỉ đọc) → $dump"
-    # -e vector: extension pgvector nằm trong public (bảng embedding dùng); pgcrypto/uuid-ossp của Supabase nằm ở
-    # schema extensions, không bảng nào dùng nên không chép.
     src "$PG_BIN/pg_dump" -Fc --no-owner --no-acl "${SCHEMAS[@]/#/--schema=}" --extension=vector \
         -f "$dump" -d "$SOURCE_URL"
 fi
 
 echo "2/5 Nạp vào đích"
 list="$(dirname "$dump")/restore.list"
-# Schema public đã có sẵn ở database mới và thường không thuộc role nạp (Neon: chủ database). Bỏ lệnh CREATE SCHEMA
-# public và COMMENT ON SCHEMA public (chỉ chủ schema chạy được) để --exit-on-error không dừng vì chúng.
 "$PG_BIN/pg_restore" -l "$dump" | grep -vE '^[0-9]+; [0-9]+ [0-9]+ (SCHEMA - public|COMMENT - SCHEMA public) ' >"$list"
 dst "$PG_BIN/pg_restore" --no-owner --no-acl --exit-on-error --jobs=4 -L "$list" -d "$TARGET_URL" "$dump"
 
@@ -103,8 +84,6 @@ SQL
 compare "số dòng của mọi bảng" "$count_query"
 
 echo "5/5 Đối chiếu cấu trúc"
-# Postgres 18 lưu thêm NOT NULL thành ràng buộc loại 'n' nên không đếm loại này. Giá trị sequence cũng phải khớp để
-# mã tự tăng tiếp tục đúng chỗ.
 compare "cấu trúc" "
 SELECT 'schema', count(*) FROM pg_namespace WHERE nspname IN $in_list
 UNION ALL SELECT 'index', count(*) FROM pg_indexes WHERE schemaname IN $in_list

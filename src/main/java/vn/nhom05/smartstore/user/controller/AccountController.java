@@ -38,11 +38,6 @@ import vn.nhom05.smartstore.user.dto.VerificationRequest;
 import vn.nhom05.smartstore.user.dto.VerificationStatus;
 import vn.nhom05.smartstore.user.service.AccountService;
 
-/**
- * Đăng ký và xác thực tài khoản, quên mật khẩu, hồ sơ cá nhân, đổi email/số điện thoại/mật khẩu. Đăng nhập/đăng xuất do
- * Spring Security xử lý (SecurityConfig). Tài khoản chưa xác thực được giữ trong phiên (chưa đăng nhập) cho tới khi nhập
- * đúng mã gửi qua email hoặc SMS (người dùng chọn), rồi tự đăng nhập; kênh còn lại xác thực sau ở trang cá nhân.
- */
 @RestController
 @RequestMapping("/api/v1")
 public class AccountController {
@@ -60,7 +55,6 @@ public class AccountController {
         return Map.of("headerName", token.getHeaderName(), "token", token.getToken());
     }
 
-    /** Tạo tài khoản chưa xác thực; bước tiếp theo là trang /verify (gửi và nhập mã email, SMS). */
     @PostMapping("/auth/register")
     @ResponseStatus(HttpStatus.CREATED)
     public Account register(@Valid @RequestBody RegisterRequest body, HttpSession session) {
@@ -79,7 +73,6 @@ public class AccountController {
         return accounts.sendVerification(pending(session), body.channel());
     }
 
-    /** Nhập mã; đúng mã của một trong hai kênh là tài khoản đã xác thực và được đăng nhập luôn (trả authenticated, role). */
     @PostMapping("/auth/verification/confirm")
     public Map<String, Object> confirmVerification(
             @Valid @RequestBody VerificationRequest body, HttpServletRequest request, HttpServletResponse response) {
@@ -95,14 +88,12 @@ public class AccountController {
                 signIn(account, request, response);
                 result.put("authenticated", true);
                 result.put("role", account.role());
-                // Tài khoản mới chưa làm khảo sát sở thích: giao diện chuyển sang /onboarding (bắt buộc một lần).
                 result.put("explicitProfileCompleted", profiles.completed(id));
             }
         }
         return result;
     }
 
-    /** Luôn trả cùng một câu, có hay không có tài khoản, để không lộ email/số điện thoại nào đã đăng ký. */
     @PostMapping("/auth/password-reset/request")
     public Map<String, Object> requestPasswordReset(@Valid @RequestBody PasswordResetRequest body) {
         Map<String, Object> result = new LinkedHashMap<>();
@@ -110,6 +101,7 @@ public class AccountController {
                 "message",
                 "Nếu email hoặc số điện thoại đã đăng ký và xác thực, mã đặt lại mật khẩu đã được gửi. Mã hết hạn sau 10"
                         + " phút.");
+        // Thông báo giống nhau dù tài khoản có tồn tại hay không.
         accounts.requestPasswordReset(body.identifier()).ifPresent(sent -> {
             result.put("resendInSeconds", sent.resendInSeconds());
             if (sent.revealedCode() != null) result.put("revealedCode", sent.revealedCode());
@@ -123,7 +115,6 @@ public class AccountController {
         accounts.resetPassword(body);
     }
 
-    /** Kèm explicitProfileCompleted để giao diện đưa khách hàng chưa làm khảo sát sở thích tới /onboarding. */
     @GetMapping("/me")
     public Account me() {
         UUID id = accounts.currentId();
@@ -141,7 +132,6 @@ public class AccountController {
         accounts.changePassword(accounts.currentId(), body);
     }
 
-    /** Gửi mã tới email mới; email chỉ đổi khi xác nhận đúng mã. */
     @PutMapping("/me/email")
     public CodeSent changeEmail(@Valid @RequestBody ChangeEmailRequest body) {
         return accounts.startEmailChange(accounts.currentId(), body);
@@ -152,7 +142,6 @@ public class AccountController {
         return accounts.confirmEmailChange(accounts.currentId(), body.code());
     }
 
-    /** Gửi mã SMS tới số mới (thêm hoặc đổi số điện thoại); số chỉ được lưu khi xác nhận đúng mã. */
     @PutMapping("/me/phone")
     public CodeSent changePhone(@Valid @RequestBody ChangePhoneRequest body) {
         return accounts.startPhoneChange(accounts.currentId(), body);
@@ -163,7 +152,6 @@ public class AccountController {
         return accounts.confirmPhoneChange(accounts.currentId(), body.code());
     }
 
-    /** Xác thực nốt email hoặc số điện thoại hiện tại còn chưa xác thực (tài khoản đã đăng nhập bằng kênh kia). */
     @PostMapping("/me/verification/send")
     public CodeSent sendOwnVerification(@Valid @RequestBody VerificationRequest body) {
         return accounts.sendVerification(accounts.currentId(), body.channel());
@@ -183,7 +171,6 @@ public class AccountController {
                 HttpStatus.UNAUTHORIZED, "Phiên xác thực đã hết. Hãy đăng nhập lại để tiếp tục xác thực tài khoản.");
     }
 
-    /** Đăng nhập tài khoản vừa xác thực xong: đổi mã phiên (chống chiếm phiên) rồi lưu ngữ cảnh bảo mật vào phiên. */
     private void signIn(Account account, HttpServletRequest request, HttpServletResponse response) {
         request.getSession().removeAttribute(AccountService.PENDING_VERIFICATION);
         request.changeSessionId();

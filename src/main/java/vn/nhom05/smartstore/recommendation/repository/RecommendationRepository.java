@@ -13,7 +13,6 @@ import vn.nhom05.smartstore.recommendation.dto.RecommendationDetail;
 import vn.nhom05.smartstore.recommendation.dto.RecommendationSummary;
 import vn.nhom05.smartstore.recommendation.provider.RecommendationProvider.Input;
 
-/** Truy cập app.recommendation_requests và app.recommendation_results. */
 @Repository
 public class RecommendationRepository {
     private final JdbcTemplate db;
@@ -58,7 +57,6 @@ public class RecommendationRepository {
                 priceSnapshot);
     }
 
-    /** categoryName để trống: service điền tên tiếng Việt từ chỉ mục catalog. */
     public List<RecommendationSummary> history(UUID userId, int limit) {
         return db.query(
                 """
@@ -81,7 +79,6 @@ public class RecommendationRepository {
                 limit);
     }
 
-    /** Chỉ trả yêu cầu của đúng tài khoản; của người khác coi như không tồn tại. */
     public Optional<RecommendationDetail.Request> findRequest(UUID id, UUID userId) {
         return db
                 .query(
@@ -101,7 +98,6 @@ public class RecommendationRepository {
     }
 
     public List<RecommendationDetail.Item> items(UUID requestId) {
-        // app lưu mã dạng chữ, catalog dùng bigint: đổi kiểu phía app để vẫn dùng được index của catalog.
         return db.query(
                 """
                 SELECT r.request_id, r.listing_key, r.position, r.score, r.reason, r.price_snapshot,

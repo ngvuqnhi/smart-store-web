@@ -7,10 +7,6 @@ import java.util.Map;
 import vn.nhom05.smartstore.preference.dto.BudgetBand;
 import vn.nhom05.smartstore.preference.dto.ExplicitProfileOptions.Option;
 
-/**
- * Câu trả lời cố định của Explicit Profile v1 (đặc tả của nhóm AI): 11 lĩnh vực và 7 khoảng ngân sách. Mã là khóa lưu
- * trong database và gửi cho AI; đổi nhãn được, không đổi mã đã phát hành.
- */
 final class ExplicitProfileRegistry {
     private ExplicitProfileRegistry() {}
 
@@ -39,7 +35,6 @@ final class ExplicitProfileRegistry {
             new BudgetBand("over_50m", "Trên 50 triệu", 50_000_000L, null),
             new BudgetBand("flexible", "Chưa xác định / linh hoạt", null, null)));
 
-    /** Thương hiệu chưa có trong danh sách: lưu được để người dùng không bị chặn, AI không cộng điểm ưu tiên. */
     static final Option OTHER_BRAND =
             new Option("other", "Khác", "Thương hiệu khác chưa có trong danh sách", null, null);
 

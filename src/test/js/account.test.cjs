@@ -24,7 +24,6 @@ function profileWith(events) {
             return undefined;
         },
     });
-    // Mỗi dòng: phần mô tả (link hoặc chữ) và thời gian; dòng "Chưa có hoạt động." chỉ có chữ.
     const items = () =>
         [...page.document.querySelectorAll('#activity-list li')].map(li => {
             const label = li.firstElementChild;
@@ -314,7 +313,6 @@ const editHtml = {
         <button type="button" class="button-primary" data-resend hidden>Gửi mã</button></form>`,
 };
 
-/** Trang tài khoản (hồ sơ hoặc một trang đổi riêng) với API giả; navigated ghi các lần chuyển trang. */
 function accountPage(html, {user = customer, url = 'http://localhost/profile'} = {}) {
     const current = {emailVerified: true, phoneVerified: Boolean(user.phone), ...user};
     const page = load({

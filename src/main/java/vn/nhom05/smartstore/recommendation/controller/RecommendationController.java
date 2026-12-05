@@ -29,7 +29,6 @@ public class RecommendationController {
         this.accounts = accounts;
     }
 
-    /** Khách chưa đăng nhập cũng dùng được; khi đó yêu cầu chỉ gắn với phiên trình duyệt. */
     @PostMapping
     public RecommendationResponse create(@Valid @RequestBody RecommendationRequest body, HttpSession session) {
         return recommendations.create(accounts.optionalId(), SessionKey.of(session), body);

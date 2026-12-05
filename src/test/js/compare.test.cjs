@@ -4,7 +4,6 @@ const {load, json, until, settle} = require('./browser.cjs');
 
 const KEY = 'smart-store.compare.v1';
 
-/** Đợi api.js/main.js chạy xong rồi mới đóng trang, để không còn việc nền chạy sau khi test kết thúc. */
 async function finish(page) {
     await page.window.storeApi.ready.catch(() => {});
     await settle();
@@ -70,7 +69,6 @@ test('chỉ so sánh sản phẩm cùng danh mục lớn: chọn màn hình khi 
         assert.equal(page.input('m1').checked, false);
         assert.match(page.document.getElementById('toast').textContent, /cùng danh mục.*Máy tính/);
         assert.equal(page.items().length, 1);
-        // Xóa hết rồi thì chọn loại khác được.
         [...page.tray().querySelectorAll('button')].find(b => b.textContent === 'Xóa hết').click();
         page.tick('m1');
         assert.equal(page.input('m1').checked, true);

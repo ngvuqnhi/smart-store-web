@@ -9,7 +9,6 @@ import org.springframework.stereotype.Repository;
 import vn.nhom05.smartstore.common.Json;
 import vn.nhom05.smartstore.common.Rows;
 
-/** Truy cập app.explicit_profiles: mỗi tài khoản tối đa một hồ sơ, các mảng mã lưu dạng jsonb giữ thứ tự chọn. */
 @Repository
 public class ExplicitProfileRepository {
     public record Row(
@@ -53,7 +52,6 @@ public class ExplicitProfileRepository {
                 .isEmpty();
     }
 
-    /** Tạo hoặc thay toàn bộ hồ sơ trong một câu lệnh; mỗi lần lưu tăng profile_version. Trả về phiên bản mới. */
     public int save(
             UUID userId, List<String> domains, List<String> brands, List<String> categories, String budgetBand) {
         return db.queryForObject(

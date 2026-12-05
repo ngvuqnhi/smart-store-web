@@ -1,6 +1,4 @@
 'use strict';
-// Khảo sát sở thích (4 câu, chọn thẻ): trang /onboarding (bắt buộc một lần sau khi tạo tài khoản), trang sửa
-// /profile/preferences và phần tóm tắt ở trang cá nhân.
 (async () => {
     const api = window.storeApi;
     const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -52,7 +50,6 @@
             api.request('/api/v1/me/explicit-profile/options'),
             api.request('/api/v1/me/explicit-profile'),
         ]);
-        // Đã làm khảo sát rồi thì trang bắt buộc không cần nữa: sửa câu trả lời ở trang riêng.
         if (onboarding && current.completed) {
             api.navigate('/profile/preferences');
             return;
@@ -73,7 +70,6 @@
         const selected = {};
         for (const [field, question] of Object.entries(questions)) {
             selected[field] = saved[field].map(choice => choice.code);
-            // Lựa chọn cũ không còn trong danh sách gợi ý (thương hiệu ít sản phẩm, danh mục đã đổi) vẫn hiện để bỏ chọn.
             const shown = new Set(question.options.map(option => option.code));
             const missing = saved[field].filter(choice => !shown.has(choice.code));
             question.options = [
@@ -138,7 +134,6 @@
                     const at = list.indexOf(button.dataset.code);
                     button.setAttribute('aria-pressed', String(at >= 0));
                     let badge = '✓';
-                    // Lĩnh vực chọn trước là chính, chọn sau là phụ: AI ưu tiên câu hỏi theo lĩnh vực chính.
                     if (field === 'domains' && at >= 0) badge = at === 0 ? 'Chính' : 'Phụ';
                     button.querySelector('.choice-badge').textContent = at >= 0 ? badge : '';
                 }

@@ -3,11 +3,6 @@ package vn.nhom05.smartstore.user.dto;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.UUID;
 
-/**
- * Thông tin tài khoản trả cho giao diện; không bao giờ chứa mật khẩu. phone null với tài khoản tạo trước khi có số điện
- * thoại (thêm sau ở trang cá nhân). explicitProfileCompleted: đã làm khảo sát sở thích chưa; chỉ GET /me điền, các
- * response khác để null (không có trong JSON).
- */
 public record Account(
         UUID id,
         String email,

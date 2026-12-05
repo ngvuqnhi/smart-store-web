@@ -7,7 +7,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** Một yêu cầu đề xuất đã lưu và các kết quả của nó (khóa JSON snake_case như account.js đang đọc). */
 public record RecommendationDetail(Request request, List<Item> items) {
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Request(
@@ -19,7 +18,6 @@ public record RecommendationDetail(Request request, List<Item> items) {
             String status,
             Instant requestedAt) {}
 
-    /** productName/supplierName null khi listing đã bị pipeline xóa; price_snapshot vẫn giữ giá lúc đề xuất. */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Item(
             UUID requestId,

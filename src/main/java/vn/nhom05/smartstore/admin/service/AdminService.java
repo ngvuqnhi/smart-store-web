@@ -11,10 +11,6 @@ import vn.nhom05.smartstore.user.dto.Account;
 import vn.nhom05.smartstore.user.dto.UserSummary;
 import vn.nhom05.smartstore.user.service.AccountService;
 
-/**
- * Thống kê, quản lý quyền/trạng thái tài khoản và kiểm tra độ mới catalog. Admin không chỉnh giá. Dữ liệu tài khoản do
- * chức năng user quản lý: đi qua AccountService như mọi chức năng khác, không gọi thẳng UserRepository.
- */
 @Service
 public class AdminService {
     private static final int USER_LIMIT = 200;

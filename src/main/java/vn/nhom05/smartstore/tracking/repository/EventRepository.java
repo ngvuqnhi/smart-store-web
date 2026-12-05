@@ -11,7 +11,6 @@ import vn.nhom05.smartstore.common.Rows;
 import vn.nhom05.smartstore.tracking.dto.EventHistoryItem;
 import vn.nhom05.smartstore.tracking.dto.EventRequest;
 
-/** Truy cập app.events (hàng đợi sự kiện chờ gửi sang pipeline dữ liệu). */
 @Repository
 public class EventRepository {
     private final JdbcTemplate db;
@@ -22,7 +21,6 @@ public class EventRepository {
         this.json = json;
     }
 
-    /** productId đã được service đối chiếu với catalog; trùng id thì bỏ qua (trình duyệt gửi lại). */
     public void insert(EventRequest event, UUID userId, String sessionKey, String productId) {
         db.update(
                 "INSERT INTO app.events(id,user_id,session_key,event_type,product_key,listing_key,path,payload,occurred_at) VALUES (?,?,?,?,?,?,?,?::jsonb,?) ON CONFLICT(id) DO NOTHING",
@@ -38,7 +36,6 @@ public class EventRepository {
     }
 
     public List<EventHistoryItem> history(UUID userId, int limit, long offset) {
-        // app lưu mã dạng chữ, catalog dùng bigint: đổi kiểu phía app để vẫn dùng được index của catalog.
         return db.query(
                 """
                 SELECT e.id, e.event_type, e.product_key, e.listing_key, e.path, e.payload, e.occurred_at,

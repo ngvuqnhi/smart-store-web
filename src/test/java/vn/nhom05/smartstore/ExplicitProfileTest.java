@@ -33,12 +33,10 @@ import org.springframework.test.web.servlet.ResultActions;
 import vn.nhom05.smartstore.product.dto.Category;
 import vn.nhom05.smartstore.product.service.CatalogService;
 
-/** Khảo sát sở thích (Explicit Profile v1): bắt buộc một lần, sửa được, kiểm tra mã, API nội bộ cho AI. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class ExplicitProfileTest {
-    /** Trùng app.explicit-profile.service-token trong application-test.yml. */
     static final String TOKEN = "test-explicit-profile-token-0123456789";
 
     @Autowired
@@ -71,7 +69,6 @@ class ExplicitProfileTest {
         return (MockHttpSession) login.andReturn().getRequest().getSession(false);
     }
 
-    /** Khách hàng mới đã xác thực (luồng nhập mã kiểm thử ở AccountVerificationTest). */
     Login customer() throws Exception {
         String email = UUID.randomUUID() + "@example.test";
         String phone = String.format("09%08d", ThreadLocalRandom.current().nextInt(100_000_000));
@@ -104,7 +101,6 @@ class ExplicitProfileTest {
         return body;
     }
 
-    /** Danh mục và thương hiệu có thật trong catalog mẫu (mã do pipeline cấp nên test không viết cứng). */
     String category(int index) {
         return catalog.categories().stream()
                 .filter(c -> c.code() != null)
@@ -162,7 +158,6 @@ class ExplicitProfileTest {
         login(a.email(), "StrongPass123!")
                 .andExpect(jsonPath("$.explicitProfileCompleted").value(true));
 
-        // Sửa ở trang cá nhân: thay toàn bộ câu trả lời, phiên bản tăng; bỏ trống thương hiệu/danh mục được.
         save(a.session(), answers(List.of("gaming"), List.of(), List.of(), "flexible"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.profile_version").value(2))
@@ -170,7 +165,6 @@ class ExplicitProfileTest {
                 .andExpect(jsonPath("$.preferred_brands.length()").value(0))
                 .andExpect(jsonPath("$.budget_band.min_vnd").doesNotExist());
 
-        // Người khác không thấy hồ sơ này: mỗi tài khoản đọc hồ sơ của chính mình theo phiên.
         Login b = customer();
         mvc.perform(get("/api/v1/me/explicit-profile").session(b.session()))
                 .andExpect(jsonPath("$.completed").value(false));
@@ -233,7 +227,6 @@ class ExplicitProfileTest {
         save(a.session(), unknownField).andExpect(status().isBadRequest());
         mvc.perform(get("/api/v1/me/explicit-profile").session(a.session()))
                 .andExpect(jsonPath("$.completed").value(false));
-        // Thương hiệu "other" lưu được (không có trong catalog nhưng không chặn người dùng).
         save(a.session(), answers(List.of("general"), List.of("other"), List.of(), null))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.preferred_brands[0].label").value("Khác"))
@@ -253,7 +246,6 @@ class ExplicitProfileTest {
                 .andExpect(status().isOk());
         forAi(a.id(), null).andExpect(status().isUnauthorized());
         forAi(a.id(), "Bearer wrong-token-wrong-token-wrong-token").andExpect(status().isUnauthorized());
-        // Phiên đăng nhập của khách không thay được token dịch vụ.
         mvc.perform(get("/api/v1/internal/subjects/" + a.id() + "/explicit-profile")
                         .session(a.session()))
                 .andExpect(status().isUnauthorized());
@@ -276,7 +268,6 @@ class ExplicitProfileTest {
                 .isTrue();
         assertThat(body.toString()).doesNotContain("label", "email", a.email());
 
-        // Chưa có hồ sơ: 200 với giá trị rỗng để AI chạy như chưa cá nhân hóa.
         forAi(UUID.randomUUID().toString(), "Bearer " + TOKEN)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.profile_version").value(0))

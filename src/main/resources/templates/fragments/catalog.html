@@ -1,7 +1,6 @@
 <!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><body>
 <div th:fragment="visual(icon)" class="product-visual" aria-hidden="true"><span class="visual-line top"></span><span class="device-icon"><svg><use th:href="@{'/images/icons.svg#' + ${icon}}"/></svg></span><span class="visual-line bottom"></span></div>
 
-<!-- Ảnh sản phẩm đặt chồng lên icon danh mục: không có ảnh hoặc ảnh lỗi (main.js ẩn ảnh) thì icon hiện ra. -->
 <div th:fragment="media(icon, image)" class="product-media">
   <div th:replace="~{fragments/catalog :: visual(${icon})}"></div>
   <img th:if="${image != null}" class="product-photo" th:src="${image}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">
@@ -34,7 +33,6 @@
   </div>
 </article>
 
-<!-- base: URL đã có sẵn bộ lọc (ví dụ /products?q=...&category=...); fragment thêm page=. -->
 <nav th:fragment="pager(result, base)" class="pager" th:if="${result.totalPages() > 1}" aria-label="Phân trang"
      th:with="joiner=${#strings.contains(base, '?') ? '&' : '?'}">
   <a class="button button-small" th:if="${result.hasPrevious()}" th:href="${base + joiner + 'page=' + (result.page - 1)}" rel="prev">← Trang trước</a>

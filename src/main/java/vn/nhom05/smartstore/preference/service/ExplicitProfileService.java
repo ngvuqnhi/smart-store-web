@@ -30,17 +30,13 @@ import vn.nhom05.smartstore.product.dto.Brand;
 import vn.nhom05.smartstore.product.dto.Category;
 import vn.nhom05.smartstore.product.service.CatalogService;
 
-/**
- * Hồ sơ sở thích do người dùng tự chọn (khảo sát 4 câu: lĩnh vực, danh mục, thương hiệu, ngân sách). Chỉ lưu giá trị người
- * dùng chọn; AI dùng làm ngữ cảnh mềm, không biến thành bộ lọc. Danh mục và thương hiệu kiểm tra theo catalog hiện tại.
- */
+/** Hồ sơ sở thích do người dùng tự chọn; AI chỉ dùng làm ngữ cảnh mềm, không dùng làm bộ lọc. */
 @Service
 public class ExplicitProfileService {
     static final int MIN_DOMAINS = 1;
     static final int MAX_DOMAINS = 2;
     static final int MAX_BRANDS = 3;
     static final int MAX_CATEGORIES = 4;
-    /** Số thẻ danh mục và thương hiệu hiện trong khảo sát (nhiều sản phẩm trước); API vẫn nhận mọi mã có trong catalog. */
     private static final int CATEGORY_OPTIONS = 16;
 
     private static final int BRAND_OPTIONS = 24;
@@ -89,7 +85,6 @@ public class ExplicitProfileService {
         return profiles.find(userId).map(this::view).orElseGet(ExplicitProfileView::empty);
     }
 
-    /** Thay toàn bộ hồ sơ bằng câu trả lời mới (lần đầu là tạo); mã sai hoặc vượt số lượng trả 400, không lưu gì. */
     public ExplicitProfileView save(UUID userId, ExplicitProfileRequest request) {
         List<String> domains = codes(request.domains());
         if (domains.size() < MIN_DOMAINS || domains.size() > MAX_DOMAINS)
@@ -108,7 +103,6 @@ public class ExplicitProfileService {
         List<String> requested = codes(request.preferredCategories());
         if (requested.size() > MAX_CATEGORIES)
             throw ApiException.invalid("Chọn tối đa " + MAX_CATEGORIES + " danh mục.");
-        // Lưu mã đại diện của mục đã gộp (monitor và computer_monitors cùng là "Màn hình") để không chọn trùng một mục.
         List<String> categories = new ArrayList<>();
         for (String code : requested) {
             Category category = catalog.categoryByCode(code)
@@ -124,10 +118,6 @@ public class ExplicitProfileService {
         return view(userId);
     }
 
-    /**
-     * Hồ sơ cho AI (máy chủ gọi máy chủ). Cần header Authorization: Bearer &lt;EXPLICIT_PROFILE_SERVICE_TOKEN&gt;; chưa cấu
-     * hình token thì API này tắt (404). Tài khoản chưa có hồ sơ trả 200 với giá trị rỗng để AI chạy như chưa cá nhân hóa.
-     */
     public AiExplicitProfile forAi(String authorization, String subjectId) {
         if (serviceToken == null) throw ApiException.missing();
         if (authorization == null
@@ -183,10 +173,6 @@ public class ExplicitProfileService {
                 row.updatedAt());
     }
 
-    /**
-     * Danh mục đã lưu theo catalog hiện tại: mã đổi về mã đại diện của mục đã gộp, tên tiếng Việt; mã không còn trong
-     * catalog vẫn giữ (tên là chính mã) để người dùng thấy và tự bỏ chọn.
-     */
     private List<Choice> currentCategories(List<String> codes) {
         Map<String, Choice> choices = new LinkedHashMap<>();
         for (String code : codes) {
@@ -198,7 +184,6 @@ public class ExplicitProfileService {
         return List.copyOf(choices.values());
     }
 
-    /** null là danh sách rỗng; mã trống hoặc chọn trùng trả 400. */
     private static List<String> codes(List<String> values) {
         if (values == null) return List.of();
         if (values.stream().anyMatch(v -> v == null || v.isBlank()))

@@ -8,7 +8,6 @@
         PRE_ORDER: 'Đặt trước',
         UNKNOWN: 'Chưa rõ tình trạng',
     };
-    // Giá đến dưới dạng chuỗi thập phân ("27870000.00"); đổi sang xu (BigInt) để trừ không sai số.
     function toCents(value) {
         const match = value == null ? null : String(value).match(/^(-?\d+)(?:\.(\d+))?$/);
         return match ? BigInt(match[1]) * 100n + BigInt((match[2] || '0').slice(0, 2).padEnd(2, '0')) : null;
@@ -16,7 +15,6 @@
     function fromCents(cents) {
         return String(cents / 100n) + '.' + String(cents % 100n).padStart(2, '0');
     }
-    // So với lần ghi nhận trước đó (cũ hơn): giảm giá là tin tốt cho người mua nên tô xanh.
     function priceChange(current, previous) {
         const now = toCents(current);
         const before = toCents(previous);
@@ -42,23 +40,17 @@
         parent?.append(node);
         return node;
     }
-    // Nhãn trục giá ngắn gọn: "27,9 tr" cho hàng triệu, "289 k" cho hàng nghìn.
     function shortMoney(value, largest) {
         return largest >= 1e6
             ? (value / 1e6).toLocaleString('vi-VN', {maximumFractionDigits: 1}) + ' tr'
             : Math.round(value / 1e3).toLocaleString('vi-VN') + ' k';
     }
-    /**
-     * Biểu đồ giá theo thời gian của một chào bán, đặt trên bảng mốc giá (bảng vẫn giữ để đọc số chính xác). Đường bậc
-     * thang vì giá giữ nguyên giữa hai lần ghi nhận; chấm rỗng là lần ghi nhận không mua được (hết hàng, chưa rõ). Rê chuột
-     * hoặc dùng phím Tab lên từng chấm để xem thời điểm, giá và tình trạng. Cần từ 2 mốc có giá.
-     */
+
     function priceChart(rows, availableWidth) {
         const points = rows
             .filter(row => row.price != null)
             .map(row => ({time: new Date(row.recordedAt).getTime(), price: Number(row.price), row}));
         if (points.length < 2) return null;
-        // Vẽ theo bề rộng thật của khung (1 đơn vị = 1px) để chữ trục giữ đúng cỡ; không đo được thì 640.
         const width = availableWidth >= 320 ? Math.round(availableWidth) : 640;
         const height = 210;
         const left = 64;
@@ -158,7 +150,6 @@
             const head = api.element('tr');
             for (const title of ['Thời điểm', 'Giá', 'Thay đổi', 'Tình trạng']) head.append(api.element('th', title));
             const body = api.element('tbody');
-            // Server trả theo thời gian tăng dần; hiển thị mới nhất trước, so với lần ngay trước đó.
             rows.forEach((row, index) => {
                 const change = priceChange(row.price, index > 0 ? rows[index - 1].price : undefined);
                 const tr = api.element('tr');
@@ -172,7 +163,6 @@
             });
             table.append(api.element('thead'), body);
             table.tHead.append(head);
-            // Khung đang ẩn nên đo theo khối cha, trừ phần đệm hai bên của khung lịch sử giá.
             const chart = priceChart(rows, (host.parentElement?.clientWidth || 0) - 44);
             if (chart) {
                 host.append(chart);
@@ -191,7 +181,6 @@
         host.hidden = false;
         host.scrollIntoView?.({block: 'nearest', behavior: 'smooth'});
     }
-    // Ô ngân sách: hiện số tiền dạng "30.000.000 ₫" và các nút chọn nhanh (data-budget="" là không giới hạn).
     function setupBudget(form) {
         const input = form.elements.maxBudget;
         const preview = document.getElementById('budget-preview');
@@ -230,7 +219,6 @@
             );
             return;
         }
-        // Lý do giống nhau ở mọi kết quả (bộ lọc hiện tại) thì chỉ ghi một lần dưới tiêu đề.
         const shared = items.every(item => item.reason === items[0].reason) ? items[0].reason : null;
         if (shared) host.append(api.element('p', shared, 'results-reason muted'));
         const grid = api.element('div', undefined, 'result-grid');
@@ -261,7 +249,6 @@
         const form = document.getElementById('recommendation-form');
         if (form && api.isAdmin()) {
             for (const control of form.elements) control.disabled = true;
-            // Đặt lời giải thích ngay trên form (hoặc cả khối bố cục) để thấy luôn, không phải cuộn.
             (form.closest('.recommendation-layout') || form).before(
                 api.element(
                     'p',

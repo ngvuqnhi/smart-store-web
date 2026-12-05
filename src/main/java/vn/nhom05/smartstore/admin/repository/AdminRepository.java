@@ -8,7 +8,6 @@ import vn.nhom05.smartstore.admin.dto.SupplierFreshness;
 import vn.nhom05.smartstore.common.CatalogLabels;
 import vn.nhom05.smartstore.common.Rows;
 
-/** Các truy vấn thống kê của trang quản trị (chỉ đọc). */
 @Repository
 public class AdminRepository {
     private final JdbcTemplate db;
@@ -34,11 +33,6 @@ public class AdminRepository {
                         r.getLong("pending_events")));
     }
 
-    /**
-     * Mỗi nhà bán: số listing (khớp số trên trang nhà bán), lần ghi nhận giá gần nhất và lần pipeline thấy listing gần
-     * nhất. Không lọc is_active/is_current: đó là cờ chất lượng của bản Gold, không phải trạng thái bán; nhà bán có crawl
-     * cũ (ví dụ FPT Shop dừng ở 20/10) hiện đúng ngày crawl cuối để quản trị thấy nguồn bị chậm.
-     */
     public List<SupplierFreshness> catalogStatus() {
         return db.query(
                 """

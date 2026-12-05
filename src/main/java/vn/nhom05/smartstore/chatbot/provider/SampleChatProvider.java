@@ -7,7 +7,6 @@ import vn.nhom05.smartstore.product.dto.Category;
 import vn.nhom05.smartstore.product.dto.ProductCard;
 import vn.nhom05.smartstore.product.service.CatalogService;
 
-/** Trả lời theo kịch bản: nhận ra danh mục trong câu hỏi thì gợi ý 3 sản phẩm rẻ nhất còn hàng. */
 @Component
 public class SampleChatProvider implements ChatProvider {
     private final CatalogService catalog;
@@ -24,8 +23,6 @@ public class SampleChatProvider implements ChatProvider {
     @Override
     public Reply reply(String message) {
         String text = " " + words(message) + " ";
-        // Khớp nguyên từ tên danh mục tiếng Việt đã bỏ dấu ("man hinh", "laptop", "chuot"...), danh mục nhiều sản phẩm
-        // trước. Nguyên từ để "LG gram" không bị hiểu là danh mục RAM.
         String category = catalog.categories().stream()
                 .filter(c -> c.code() != null && text.contains(" " + words(c.name()) + " "))
                 .map(Category::id)
@@ -41,7 +38,6 @@ public class SampleChatProvider implements ChatProvider {
                 ids);
     }
 
-    /** Bỏ dấu, viết thường, chỉ giữ chữ/số cách nhau một khoảng trắng. */
     private static String words(String text) {
         return Formats.normalize(text).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
     }

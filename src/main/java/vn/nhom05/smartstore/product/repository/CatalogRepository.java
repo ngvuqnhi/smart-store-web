@@ -22,14 +22,8 @@ import vn.nhom05.smartstore.common.Rows;
 import vn.nhom05.smartstore.product.dto.Offer;
 import vn.nhom05.smartstore.product.dto.PricePoint;
 
-/**
- * Đọc catalog trong schema public (database dùng chung ở production, bản sao cùng cấu trúc ở dev/test: db/dev/V5).
- * Khóa của pipeline là bigint: luôn so sánh trực tiếp trên cột (không ép kiểu cột) để PostgreSQL dùng được index.
- * Web không bao giờ ghi vào catalog.
- */
 @Repository
 public class CatalogRepository {
-    /** Một dòng của chỉ mục tìm kiếm: mỗi sản phẩm đang bán một dòng, giá/tình trạng đã tổng hợp từ các listing. */
     public record IndexRow(
             long productKey,
             String name,
@@ -54,16 +48,8 @@ public class CatalogRepository {
 
     public record SpecRow(String attributeKey, String name, String normalizedValue, String rawValue, String unit) {}
 
-    /** Một giá trị thông số dùng để lọc đề xuất (RAM, ổ cứng). */
     public record SpecValue(long productKey, String name, String value) {}
 
-    // Quy đổi dữ liệu pipeline sang cách web hiểu (sửa duy nhất ở đây):
-    // - giá 0 hoặc price_status ZERO là "chưa có giá";
-    // - tình trạng bán lấy từ trường nghiệp vụ của snapshot (nhóm dữ liệu xác nhận 22/11): is_pre_order là đặt trước;
-    //   stock_status REPORTED: số lượng > 0 là còn hàng, = 0 là hết hàng; UNKNOWN/thiếu là chưa rõ.
-    // - KHÔNG dùng is_active/is_current làm trạng thái bán: đó là cờ chất lượng của bản Gold (quan sát valid, VERIFIED,
-    //   không xung đột, phân loại được). Một nguồn crawl lỗi làm cả nguồn thành false (FPT Shop, Phong Vũ ngày 21/11)
-    //   trong khi sản phẩm vẫn bán trên sàn, và cờ đổi theo từng lần chạy Gold.
     static final String PRICE = "CASE WHEN s.price > 0 AND coalesce(s.price_status, 'OK') <> 'ZERO' THEN s.price END";
 
     static final String AVAILABILITY =
@@ -74,11 +60,6 @@ public class CatalogRepository {
                  WHEN s.stock_status IN ('IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK') THEN s.stock_status
                  ELSE 'UNKNOWN' END""";
 
-    /**
-     * Lần ghi nhận dùng cho giá/tình trạng hiện tại của listing l: quan sát hiện hành của bản Gold nếu có (đã kiểm định),
-     * không thì quan sát mới nhất. Nhờ vậy listing không có quan sát hiện hành (nguồn crawl lỗi) vẫn hiển thị, kèm thời
-     * điểm ghi nhận để người dùng biết giá cũ đến đâu.
-     */
     private static final String LATEST_SNAPSHOT =
             """
             LEFT JOIN LATERAL (
@@ -86,7 +67,6 @@ public class CatalogRepository {
                 ORDER BY x.is_current DESC, x.observed_at DESC, x.listing_observation_key DESC LIMIT 1) s ON true
             """;
 
-    /** Chào bán kèm tên sản phẩm; dùng như bảng con: SELECT ... FROM (OFFERS WHERE ...) o. */
     private static final String OFFERS =
             """
             SELECT l.listing_key, l.product_key, l.retailer_key, r.retailer_name,
@@ -102,11 +82,9 @@ public class CatalogRepository {
             %s"""
                     .formatted(PRICE, AVAILABILITY, LATEST_SNAPSHOT);
 
-    /** Tình trạng mua được dạng SQL: ('IN_STOCK', 'LOW_STOCK'), cùng danh sách với {@link Offer#BUYABLE}. */
     static final String BUYABLE =
             Offer.BUYABLE.stream().sorted().map(s -> "'" + s + "'").collect(Collectors.joining(", ", "(", ")"));
 
-    /** Thứ tự ưu tiên chào bán: còn mua được trước, rẻ trước. */
     private static final String BEST_FIRST =
             "(o.availability IN " + BUYABLE + " AND o.price IS NOT NULL) DESC, o.price NULLS LAST, o.listing_key";
 
@@ -119,7 +97,7 @@ public class CatalogRepository {
             r.getBigDecimal("original_price"),
             r.getString("availability"),
             r.getString("product_url"),
-            Objects.toString(Rows.instant(r, "observed_at"), null), // listing chưa có snapshot: null, không phải "null"
+            Objects.toString(Rows.instant(r, "observed_at"), null),
             r.getBoolean("visible"));
 
     private final JdbcTemplate db;
@@ -128,7 +106,6 @@ public class CatalogRepository {
         this.db = db;
     }
 
-    /** Mã từ URL/JSON sang khóa bigint; chuỗi không phải số nguyên dương thì không khớp sản phẩm nào. */
     public static Long key(String id) {
         return id != null && id.matches("\\d{1,18}") ? Long.valueOf(id) : null;
     }
@@ -184,10 +161,6 @@ public class CatalogRepository {
                 .toArray();
     }
 
-    /**
-     * Mọi danh mục trừ danh mục đã ngừng dùng. Không lọc theo giá trị "đang dùng" vì pipeline đổi cách ghi trạng thái
-     * (từng là active, nay là CONFIGURED_UNVERIFIED/UNKNOWN); lọc như vậy làm mọi sản phẩm thành "Chưa phân loại".
-     */
     public List<CategoryRow> categories() {
         return db.query(
                 "SELECT category_key, parent_category_key, category_code, category_name FROM public.categories"
@@ -236,7 +209,6 @@ public class CatalogRepository {
                 .findFirst();
     }
 
-    /** Khóa nào trong danh sách là sản phẩm có trong catalog. */
     public Set<Long> knownProducts(Collection<Long> keys) {
         if (keys.isEmpty()) return Set.of();
         return new HashSet<>(db.queryForList(
@@ -245,7 +217,6 @@ public class CatalogRepository {
                 keys.toArray()));
     }
 
-    /** Mọi chào bán (kể cả đang ẩn) của các sản phẩm: trang chi tiết và bảng so sánh, gồm các sản phẩm cùng model. */
     public List<Offer> offersOfProducts(Collection<Long> productKeys) {
         if (productKeys.isEmpty()) return List.of();
         return db.query(
@@ -255,7 +226,6 @@ public class CatalogRepository {
                 productKeys.toArray());
     }
 
-    /** Chào bán tốt nhất đang hiển thị của mỗi sản phẩm (thẻ sản phẩm). */
     public List<Offer> bestOffers(Collection<Long> productKeys) {
         if (productKeys.isEmpty()) return List.of();
         return db.query(
@@ -289,7 +259,6 @@ public class CatalogRepository {
                 listingKey);
     }
 
-    /** Ảnh của các listing (một ô có thể chứa nhiều URL; service tách sau). */
     public List<String> listingImages(long productKey) {
         return db.queryForList(
                 "SELECT image_url FROM public.product_listings WHERE product_key = ?"
@@ -298,10 +267,6 @@ public class CatalogRepository {
                 productKey);
     }
 
-    /**
-     * Mọi thông số của sản phẩm, đã chuẩn hóa (có attribute_key) trước. ProductContent chọn dòng hiển thị: bỏ trường kỹ
-     * thuật của trang gốc (url_path, small_image...), dịch mã của CellphoneS (laptop_ram...) sang tiếng Việt.
-     */
     public List<SpecRow> specs(long productKey) {
         return db.query(
                 """
@@ -319,7 +284,6 @@ public class CatalogRepository {
                 productKey);
     }
 
-    /** Chào bán của một nhà bán cho các sản phẩm đã chọn (trang nhà bán); chào bán tốt nhất trước. */
     public List<Offer> retailerOffers(long retailerKey, Collection<Long> productKeys) {
         if (productKeys.isEmpty()) return List.of();
         List<Object> args = new ArrayList<>(productKeys);
@@ -331,7 +295,6 @@ public class CatalogRepository {
                 args.toArray());
     }
 
-    /** Thông số dùng để lọc đề xuất của mọi sản phẩm (vài nghìn dòng), nạp cùng chỉ mục catalog. */
     public List<SpecValue> filterSpecs(Collection<String> specNames) {
         if (specNames.isEmpty()) return List.of();
         return db.query(
@@ -344,7 +307,6 @@ public class CatalogRepository {
                 specNames.toArray());
     }
 
-    /** Chào bán mua được (đang hiển thị, còn hàng, có giá) của các sản phẩm, trong ngân sách nếu có; rẻ nhất trước. */
     public List<Offer> buyableOffers(Collection<Long> productKeys, BigDecimal maxBudget) {
         if (productKeys.isEmpty()) return List.of();
         List<Object> args = new ArrayList<>(productKeys);

@@ -13,13 +13,10 @@
     ]);
     try {
         await api.ready;
-        // Admin xem để kiểm tra, không phải hành vi mua sắm: không ghi nhận và xóa hàng đợi còn sót.
         if (api.isAdmin()) {
             try {
                 sessionStorage.removeItem(storageKey);
-            } catch {
-                /* không có sessionStorage */
-            }
+            } catch {}
             return;
         }
         const owner = api.state.user?.id || 'guest';
@@ -27,15 +24,11 @@
         try {
             const stored = JSON.parse(sessionStorage.getItem(storageKey) || '[]');
             queue = Array.isArray(stored) ? stored.filter(x => x.owner === owner).slice(-200) : [];
-        } catch {
-            /* transient queue unavailable */
-        }
+        } catch {}
         function save() {
             try {
                 sessionStorage.setItem(storageKey, JSON.stringify(queue));
-            } catch {
-                /* keep memory queue */
-            }
+            } catch {}
         }
         function remove(ids) {
             queue = queue.filter(e => !ids.has(e.id));
@@ -49,8 +42,6 @@
             });
             return new Set(result.acceptedIds);
         }
-        // 4xx (trừ 401/403/408/429) nghĩa là server từ chối nội dung: gửi lại y hệt sẽ bị từ chối mãi.
-        // Lỗi mạng, 5xx và các mã còn lại có thể tự hết, nên giữ sự kiện để thử lại với cùng UUID.
         function rejected(error) {
             return error.status >= 400 && error.status < 500 && ![401, 403, 408, 429].includes(error.status);
         }
@@ -60,7 +51,6 @@
                 remove(await send(batch));
             } catch (error) {
                 if (!rejected(error)) return;
-                // Server từ chối cả lô chỉ vì một sự kiện hỏng; gửi lẻ từng sự kiện để bỏ đúng sự kiện đó.
                 for (const event of batch) {
                     try {
                         remove(await send([event]));

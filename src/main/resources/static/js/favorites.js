@@ -1,11 +1,9 @@
 'use strict';
-// Sản phẩm yêu thích: nút ♡ trên thẻ, trang chi tiết, trang so sánh; số trên biểu tượng tim ở header; trang /favorites
-// giống danh sách "Đã thích" (sắp xếp, bỏ thích, đánh dấu so sánh).
 (async () => {
     const api = window.storeApi;
     try {
         await api.ready;
-        if (api.isAdmin()) return; // admin chỉ xem cửa hàng: không có danh sách yêu thích
+        if (api.isAdmin()) return;
         const customer = api.state.user?.role === 'CUSTOMER';
         let favorites = new Set(customer ? await api.request('/api/v1/favorites/ids') : []);
         const pending = new Set();
@@ -29,7 +27,6 @@
             const adding = !favorites.has(id);
             try {
                 await api.request('/api/v1/favorites/' + encodeURIComponent(id), {method: adding ? 'PUT' : 'DELETE'});
-                // Giữ Set mới thay vì sửa Set cũ để lần bấm khác đang chờ không thấy trạng thái nửa vời.
                 favorites = new Set(favorites);
                 if (adding) favorites.add(id);
                 else favorites.delete(id);
@@ -53,7 +50,6 @@
                 return;
             }
             const result = await toggle(button.dataset.favorite);
-            // Trên trang Yêu thích, bỏ thích thì dòng đó biến khỏi danh sách.
             const removed = new CustomEvent('favorite-removed', {detail: button.dataset.favorite});
             if (result === false) document.dispatchEvent(removed);
         });

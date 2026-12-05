@@ -2,7 +2,6 @@ package vn.nhom05.smartstore.recommendation.dto;
 
 import java.math.BigDecimal;
 
-/** Một kết quả đề xuất kèm tên để trang đề xuất hiển thị thẻ dễ đọc thay cho mã. */
 public record RecommendationItem(
         String offerId,
         String productId,

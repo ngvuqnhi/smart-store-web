@@ -1,5 +1,4 @@
 'use strict';
-// Trang quản trị: ô số liệu, bảng tài khoản (đổi vai trò/khóa), bảng độ mới dữ liệu theo nhà bán.
 (async () => {
     const api = window.storeApi;
     const roleLabels = {CUSTOMER: 'Khách hàng', ADMIN: 'Quản trị viên'};
@@ -20,7 +19,6 @@
         if (hours < 24) return hours + ' giờ trước';
         return Math.round(hours / 24) + ' ngày trước';
     }
-    // Trạng thái luôn đi kèm ký hiệu và chữ, không chỉ dựa vào màu.
     function freshness(iso, now) {
         if (!iso) return {level: 'none', icon: '–', text: 'Chưa có dữ liệu'};
         const hours = (now - new Date(iso).getTime()) / 3600000;
@@ -90,7 +88,6 @@
         const status = select(statusLabels, user.status, 'Trạng thái của ' + user.email);
         const save = api.element('button', 'Lưu', 'button button-small');
         save.type = 'button';
-        // Giá trị đã lưu trên server; nút Lưu chỉ bật khi có thay đổi so với giá trị này.
         let saved = {role: user.role, status: user.status};
         const changed = () => role.value !== saved.role || status.value !== saved.status;
         const refresh = () => {
@@ -111,7 +108,6 @@
                     'Đã lưu: ' + user.email + ' · ' + roleLabels[saved.role] + ' · ' + statusLabels[saved.status],
                 );
             } catch (error) {
-                // Server từ chối (ví dụ khóa admin cuối cùng): trả lựa chọn về giá trị đang có hiệu lực.
                 role.value = saved.role;
                 status.value = saved.status;
                 window.storeToast?.(error.message);

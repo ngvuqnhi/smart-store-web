@@ -92,7 +92,6 @@ test('kết quả là các thẻ có tên sản phẩm, nhà bán và giá', asy
         assert.equal(card.querySelector('.result-price').textContent, '24.470.000 ₫');
         assert.equal(card.querySelector('[data-add-cart]').dataset.addCart, 'o1');
         assert.doesNotMatch(card.textContent, /\b101\b/);
-        // Lý do chung ghi một lần dưới tiêu đề, không lặp trong từng thẻ.
         assert.equal(p.$('.results-reason').textContent, 'Còn hàng và trong ngân sách.');
         assert.doesNotMatch(card.textContent, /Còn hàng và trong ngân sách/);
     } finally {

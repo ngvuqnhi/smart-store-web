@@ -19,11 +19,9 @@ import vn.nhom05.smartstore.recommendation.provider.RecommendationProvider.Input
 import vn.nhom05.smartstore.recommendation.provider.RecommendationProvider.Result;
 import vn.nhom05.smartstore.recommendation.repository.RecommendationRepository;
 
-/** Tạo đề xuất qua provider rồi lưu yêu cầu và kết quả để xem lại trong lịch sử. */
 @Service
 public class RecommendationService {
     private static final Set<String> FILTERS = Set.of("brand", "ram", "storage");
-    // Provider hiện tại là bộ lọc, chưa cá nhân hóa; schema đã dành sẵn SUCCESS/FAILED cho provider AI.
     private static final String STATUS = "FALLBACK";
     private static final int HISTORY_LIMIT = 100;
 
@@ -53,7 +51,7 @@ public class RecommendationService {
             throw ApiException.invalid("Bộ lọc chỉ hỗ trợ brand, ram, storage.");
         if (input.preferences().values().stream().anyMatch(v -> v == null || v.length() > 120))
             throw ApiException.invalid("Giá trị bộ lọc không hợp lệ.");
-        // Gọi provider ngoài transaction: khi nối API AI thật, thời gian chờ không giữ kết nối database.
+        // Gọi provider ngoài transaction để không giữ kết nối database trong lúc chờ phản hồi.
         List<Result> results = provider.recommend(input);
         return transaction.execute(status -> save(userId, sessionKey, input, results));
     }
@@ -81,7 +79,6 @@ public class RecommendationService {
         return new RecommendationResponse(id, STATUS, provider.modelVersion(), false, items);
     }
 
-    /** Lịch sử kèm tên danh mục tiếng Việt để trang cá nhân tóm tắt từng lần yêu cầu. */
     public List<RecommendationSummary> history(UUID userId) {
         return recommendations.history(userId, HISTORY_LIMIT).stream()
                 .map(s -> new RecommendationSummary(

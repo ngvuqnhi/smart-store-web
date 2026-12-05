@@ -20,7 +20,6 @@
                         : 'Không thể thực hiện yêu cầu.'),
             );
             error.status = response.status;
-            // Nội dung lỗi (ví dụ verificationRequired khi đăng nhập tài khoản chưa xác thực).
             error.data = data;
             throw error;
         }
@@ -28,7 +27,6 @@
     }
     function money(value) {
         if (value == null) return 'Chưa có giá';
-        // Nhận mọi số chữ số lẻ ("1690000.0000"); số 0 cuối bỏ đi, giữ tối đa 2 chữ số lẻ.
         const match = String(value).match(/^(-?\d+)(?:\.(\d+))?$/);
         if (!match) return 'Giá không hợp lệ';
         const fraction = (match[2] || '').slice(0, 2).replace(/0+$/, '');
@@ -47,9 +45,7 @@
         } catch (error) {
             if (error.status !== 401) throw error;
         }
-        // Tài khoản quản trị chỉ xem cửa hàng; CSS dựa vào class này để ẩn giỏ hàng, trợ lý, nút thêm vào giỏ.
         document.documentElement.classList.toggle('is-admin', isAdmin());
-        // Khảo sát sở thích bắt buộc một lần: khách hàng chưa làm được đưa tới trang khảo sát từ bất kỳ trang nào.
         const surveyPending = state.user?.role === 'CUSTOMER' && state.user.explicitProfileCompleted === false;
         if (surveyPending && location.pathname !== '/onboarding') window.storeApi.navigate('/onboarding');
         return state;
@@ -58,10 +54,7 @@
     function isAdmin() {
         return state.user?.role === 'ADMIN';
     }
-    // Chuyển trang qua một hàm riêng để test thay được (jsdom không hỗ trợ điều hướng thật).
     const navigate = url => window.location.assign(url);
-    // Trang sau khi đăng nhập hoặc xác thực xong: quản trị viên vào trang quản trị; khách hàng chưa làm khảo sát sở thích vào
-    // trang khảo sát, còn lại vào trang cá nhân.
     const landing = result =>
         result?.role === 'ADMIN' ? '/admin' : result?.explicitProfileCompleted === false ? '/onboarding' : '/profile';
     window.storeApi = {state, request, money, element, ready, isAdmin, navigate, landing};

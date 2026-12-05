@@ -39,7 +39,6 @@ const saved = {
         {code: 'gaming', label: 'Chơi game', priority: 1},
         {code: 'education', label: 'Giáo dục', priority: 2},
     ],
-    // asus không còn trong danh sách gợi ý: vẫn phải hiện để người dùng bỏ chọn.
     preferred_brands: [{code: 'asus', label: 'ASUS'}],
     preferred_categories: [{code: 'laptop', label: 'Laptop'}],
     budget_band: {code: 'flexible', label: 'Chưa xác định / linh hoạt', min_vnd: null, max_vnd: null},
@@ -91,7 +90,6 @@ test('onboarding vẽ 4 câu hỏi dạng thẻ; lĩnh vực chọn trước là
         page.tile('domains', 'software_development').click();
         assert.equal(page.tile('domains', 'software_development').getAttribute('aria-pressed'), 'false');
         assert.match(page.document.querySelector('.form-status').textContent, /tối đa 2 lĩnh vực/);
-        // Bỏ lĩnh vực chính thì lĩnh vực phụ thành chính.
         page.tile('domains', 'gaming').click();
         assert.equal(page.tile('domains', 'education').querySelector('.choice-badge').textContent, 'Chính');
         assert.match(page.document.querySelector('[data-question="domains"] [data-count]').textContent, /Đã chọn 1\/2/);

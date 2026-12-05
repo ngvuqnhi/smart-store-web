@@ -13,7 +13,6 @@ trap cleanup EXIT
 export TEST_DB_URL="jdbc:postgresql://127.0.0.1:$test_port/smart_store_test"
 export TEST_DB_USERNAME=smart_store
 export TEST_DB_PASSWORD=
-# verify = test + kiểm tra định dạng Java (Spotless)
 ./mvnw "-Dmaven.repo.local=${MAVEN_REPO_LOCAL:-.local-m2}" verify
 python3 scripts/check-schema.py
 [ -d node_modules ] || npm ci --no-audit --no-fund

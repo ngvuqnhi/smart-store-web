@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Nạp biến từ .env rồi chạy web (macOS/Linux); tương đương run.ps1 trên Windows.
-# Dùng: ./run.sh            (mặc định: spring-boot:run)
-#       ./run.sh verify     (truyền tham số khác cho Maven)
+# Nạp biến môi trường từ .env rồi chạy Maven (mặc định: spring-boot:run).
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -10,7 +8,6 @@ if [ ! -f .env ]; then
     exit 1
 fi
 
-# Đọc từng dòng KEY=VALUE thay vì `source`, để ký tự như $ trong mật khẩu không bị shell diễn giải.
 while IFS= read -r line || [ -n "$line" ]; do
     line="${line%$'\r'}"
     line="${line#"${line%%[![:space:]]*}"}"

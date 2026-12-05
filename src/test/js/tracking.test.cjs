@@ -24,7 +24,6 @@ test('gửi page_view khi tải trang và không lộ trường nội bộ owner
 });
 
 test('một sự kiện bị server từ chối không làm kẹt cả hàng đợi', async () => {
-    // Giống server thật: một productId không tồn tại khiến cả lô bị trả 409, gửi lại vẫn 409.
     const page = load({
         html: '<main id="main-content" data-product-id="khong-ton-tai"></main>',
         scripts: ['tracking.js'],
@@ -35,7 +34,6 @@ test('một sự kiện bị server từ chối không làm kẹt cả hàng đ�
         },
     });
     try {
-        // page_view đi trước một mình; product_view hỏng nằm lại hàng đợi chờ lần gửi sau.
         await until(() => eventPosts(page.requests).length === 1);
         await settle();
         assert.deepEqual(
@@ -45,7 +43,6 @@ test('một sự kiện bị server từ chối không làm kẹt cả hàng đ�
         await page.window.storeTrack('search', {query: 'laptop'});
         await until(() => queued(page.window).length === 0);
         const sent = eventPosts(page.requests).map(r => r.body.events.map(e => e.type).join(','));
-        // Lô [product_view, search] bị từ chối, sau đó gửi lẻ: search được nhận, product_view hỏng bị bỏ.
         assert.deepEqual(sent, ['page_view', 'product_view,search', 'product_view', 'search']);
     } finally {
         page.close();

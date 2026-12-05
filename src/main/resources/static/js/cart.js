@@ -3,10 +3,9 @@
     const api = window.storeApi;
     try {
         await api.ready;
-        if (api.isAdmin()) return; // admin chỉ xem: không có giỏ hàng
+        if (api.isAdmin()) return;
         let cart = {items: []};
         const itemHost = document.getElementById('cart-items');
-        // Lý do một món không mua được, hiện ở mục "Sản phẩm không khả dụng".
         function unavailableReason(item) {
             if (!item.offer) return 'Tin đăng không còn trên catalog (nhà bán vừa cập nhật)';
             if (!item.offer.active) return 'Nhà bán đang tạm ẩn';
@@ -47,7 +46,6 @@
             remove.type = 'button';
             input.addEventListener('change', () => {
                 const wanted = Number(input.value);
-                // Server làm tròn 1.5 thành 1 mà không báo; chặn ngay ở đây để người dùng biết.
                 if (!Number.isInteger(wanted) || wanted < 1 || wanted > 99) {
                     window.storeToast?.('Số lượng phải là số nguyên từ 1 đến 99.');
                     input.value = item.quantity;
@@ -69,7 +67,6 @@
             });
             if (!itemHost) return;
             itemHost.replaceChildren();
-            // Món không mua được (hết hàng, chưa có giá, tin đã rời catalog) nằm riêng ở cuối, làm mờ, không tính vào tổng.
             const unavailable = cart.items.filter(item => !item.available);
             for (const item of cart.items.filter(i => i.available)) itemHost.append(itemRow(item));
             if (unavailable.length) {
@@ -84,15 +81,12 @@
             document.getElementById('cart-total').textContent = api.money(cart.total);
             document.getElementById('cart-incomplete').hidden = cart.completeTotal;
         }
-        // Các thay đổi giỏ gửi lần lượt: lần sau chỉ gửi khi lần trước đã có phản hồi, nên phản hồi cuối cùng luôn là của
-        // thay đổi mới nhất (sửa 2 → 3 → 4 nhanh không bị hiện lại số cũ khi mạng trả lời lệch thứ tự).
         let queue = Promise.resolve();
         function mutate(path, method, body) {
             const run = queue.then(() => send(path, method, body));
             queue = run;
             return run;
         }
-        // Trả về true nếu server đã lưu thay đổi.
         async function send(path, method, body) {
             try {
                 cart = await api.request('/api/v1/cart' + path, {method, body});
@@ -101,15 +95,12 @@
                 return true;
             } catch (error) {
                 window.storeToast?.(error.message);
-                // Tải lại giỏ để giao diện khớp với server; nếu cũng lỗi thì giữ thông báo lỗi ban đầu.
                 try {
                     if (api.state.user) {
                         cart = await api.request('/api/v1/cart');
                         render();
                     }
-                } catch {
-                    /* đã báo lỗi ở trên */
-                }
+                } catch {}
                 return false;
             }
         }
@@ -134,7 +125,6 @@
                 const saved = await mutate('/items/' + offer, 'PUT', {
                     quantity: Math.min(99, (old?.quantity || 0) + 1),
                 });
-                // Chỉ ghi add_to_cart khi thực sự thêm từ nút "Thêm vào giỏ", không khi đổi số lượng trong giỏ.
                 if (saved) window.storeTrack?.('add_to_cart', {offer});
             } catch (error) {
                 window.storeToast?.(error.message);

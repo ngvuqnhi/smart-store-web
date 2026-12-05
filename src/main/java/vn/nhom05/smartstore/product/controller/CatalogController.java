@@ -16,7 +16,6 @@ import vn.nhom05.smartstore.product.dto.ProductCard;
 import vn.nhom05.smartstore.product.dto.Supplier;
 import vn.nhom05.smartstore.product.service.CatalogService;
 
-/** API đọc catalog: danh mục, nhà bán, sản phẩm, chào bán và lịch sử giá. */
 @RestController
 @RequestMapping("/api/v1")
 public class CatalogController {

@@ -22,7 +22,6 @@ public class Json {
         }
     }
 
-    /** Mảng chuỗi JSON đã lưu (ví dụ ["education","gaming"]); null là mảng rỗng. */
     public List<String> strings(String text) {
         if (text == null) return List.of();
         try {

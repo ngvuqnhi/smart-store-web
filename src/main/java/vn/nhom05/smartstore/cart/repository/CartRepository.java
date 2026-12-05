@@ -5,10 +5,8 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** Truy cập app.carts và app.cart_items (mỗi tài khoản một giỏ). listing_key là mã listing của catalog. */
 @Repository
 public class CartRepository {
-    /** Một dòng giỏ kèm tên sản phẩm; giá và tình trạng lấy từ catalog. productName null nếu listing đã bị xóa. */
     public record Line(String offerId, int quantity, String productName) {}
 
     private final JdbcTemplate db;
@@ -18,7 +16,7 @@ public class CartRepository {
     }
 
     public List<Line> lines(UUID userId) {
-        // app lưu mã dạng chữ, catalog dùng bigint: đổi kiểu phía app để vẫn dùng được index của catalog.
+        // Đổi kiểu phía app để truy vấn dùng được index bigint của catalog.
         return db.query(
                 """
                 SELECT i.listing_key, i.quantity, p.product_name
@@ -32,7 +30,6 @@ public class CartRepository {
                 userId);
     }
 
-    /** Tạo giỏ nếu chưa có rồi khóa dòng giỏ đến hết transaction, để hai lần thêm cùng lúc không ghi đè nhau. */
     public UUID lockCart(UUID userId) {
         db.update("INSERT INTO app.carts(user_id) VALUES (?) ON CONFLICT(user_id) DO NOTHING", userId);
         return db.queryForObject("SELECT id FROM app.carts WHERE user_id=? FOR UPDATE", UUID.class, userId);

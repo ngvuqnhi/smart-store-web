@@ -31,7 +31,6 @@ import vn.nhom05.smartstore.product.repository.CatalogRepository;
 import vn.nhom05.smartstore.product.service.CatalogIndex;
 import vn.nhom05.smartstore.product.service.CatalogService;
 
-/** Catalog đọc từ bản sao cấu trúc catalog production (db/dev/V5): khóa bigint, dữ liệu thô giống dữ liệu pipeline. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -54,7 +53,6 @@ class StorefrontTest {
     @Autowired
     SampleChatProvider chat;
 
-    /** Mã sản phẩm đầu tiên khớp từ khóa (mã do pipeline cấp nên test không viết cứng). */
     String productId(String query) {
         return catalog.page(query, "", "featured", false, 0, 1)
                 .items()
@@ -93,8 +91,6 @@ class StorefrontTest {
 
     @Test
     void interfaceHasNoSampleDataDisclaimers() throws Exception {
-        // Giao diện không được ghi "dữ liệu mẫu/minh họa": khi nối Gold và AI thật thì không phải sửa lại chữ.
-        // Dữ liệu seed (db/dev) được phép, vì nó sẽ được thay bằng dữ liệu thật.
         var phrases = List.of(
                 "dữ liệu mẫu",
                 "minh họa",
@@ -119,7 +115,6 @@ class StorefrontTest {
 
     @Test
     void searchIgnoresAccentsAndWordOrder() throws Exception {
-        // Mỗi cấu hình là một sản phẩm, như pipeline đang tách.
         assertThat(catalog.page("Laptop Dell", "", "featured", false, 0, 24).items())
                 .extracting(ProductCard::name)
                 .containsExactlyInAnyOrder("Dell Latitude 7420 (16GB / 512GB)", "Dell Latitude 7420 (32GB / 1TB)");
@@ -141,10 +136,7 @@ class StorefrontTest {
     void categoriesUseVietnameseNamesAndIncludeUncategorizedProducts() {
         List<Category> categories = catalog.categories();
         assertThat(categories).extracting(Category::name).contains("Laptop", "Màn hình", "Chưa phân loại");
-        // Danh mục không có sản phẩm (Chuột) và nhóm lớn (Máy tính) không nằm trong danh sách lọc.
         assertThat(categories).extracting(Category::name).doesNotContain("Chuột", "Máy tính");
-        // Pipeline ghi trạng thái CONFIGURED_UNVERIFIED/UNKNOWN (không còn "active") và gắn sản phẩm thẳng vào danh mục
-        // gốc không có cha (Màn hình, db/dev/V5_1): vẫn phải hiện để lọc, không được rơi vào "Chưa phân loại".
         assertThat(categories)
                 .filteredOn(c -> c.id().equals("18"))
                 .singleElement()
@@ -160,7 +152,6 @@ class StorefrontTest {
         assertThat(catalog.page("", "none", "featured", false, 0, 24).items())
                 .extracting(ProductCard::name)
                 .containsExactlyInAnyOrder("Cáp sạc USB-C 1m", "Chuột Logitech M331 Silent Plus Đen");
-        // Lọc theo nhóm lớn (Máy tính = 1) gồm cả laptop (2) và máy để bàn (3).
         var computers = catalog.page("", "1", "featured", false, 0, 100).items();
         assertThat(computers).extracting(ProductCard::categoryId).containsOnly("2", "3");
         assertThat(catalog.page("", "999", "featured", false, 0, 24).total()).isZero();
@@ -170,8 +161,6 @@ class StorefrontTest {
     void pagingAndSortingRunOnTheIndex() {
         var first = catalog.page("", "", "price-asc", false, 0, 5);
         var second = catalog.page("", "", "price-asc", false, 1, 5);
-        // 20 sản phẩm mẫu + 2 sản phẩm cùng model ASUS TUF A16 kiểu dữ liệu thật (db/dev/V5_2), hiện thành một thẻ, + 4
-        // tin màn hình VY249HGR và 2 tin chuột trùng tên (db/dev/V5_4), mỗi loại một thẻ.
         assertThat(first.total()).isEqualTo(23);
         assertThat(first.totalPages()).isEqualTo(5);
         assertThat(first.items()).hasSize(5);
@@ -191,14 +180,12 @@ class StorefrontTest {
         var product = catalog.product(productId("Dell Latitude 7420 16GB"));
         assertThat(product.offers()).hasSize(6);
         assertThat(product.bestOffer().available()).isTrue();
-        // UNKNOWN và giá 0 (price_status ZERO) không bao giờ được tính là còn hàng/có giá.
         assertThat(product.offers())
                 .filteredOn(o -> o.availability().equals("UNKNOWN"))
                 .allMatch(o -> !o.available());
         assertThat(product.offers()).extracting(Offer::price).doesNotContain(BigDecimal.ZERO);
         assertThat(product.offers())
                 .noneMatch(o -> o.price() != null && o.price().signum() == 0);
-        // Thẻ ở trang danh sách không lấy giá thấp nhất là 0 của product_catalog_current.
         assertThat(catalog.page("Dell Latitude 7420 16GB", "", "featured", false, 0, 1)
                         .items()
                         .getFirst()
@@ -218,7 +205,6 @@ class StorefrontTest {
                 .filteredOn(s -> s.name().equals("Dung lượng RAM"))
                 .extracting(Spec::value)
                 .containsExactly("16GB");
-        // Thông số đã chuẩn hóa xếp trước thông số thô.
         assertThat(laptop.specs().getFirst().name()).isEqualTo("Hệ điều hành");
         assertThat(laptop.descriptionHtml()).contains("<ul>").doesNotContain("<script");
         var monitor = catalog.product(productId("Dell P2723D"));
@@ -244,7 +230,6 @@ class StorefrontTest {
 
     @Test
     void supplierPageListsOnlyThatSuppliersOffers() {
-        // FPT Shop (5) bán 19 sản phẩm mẫu; cáp USB-C chỉ có ở CellphoneS (1).
         var fpt = catalog.supplierOffers("5", 0, 30);
         assertThat(fpt.total()).isEqualTo(19);
         assertThat(fpt.items()).allMatch(row -> row.offer().supplierId().equals("5"));
@@ -257,19 +242,14 @@ class StorefrontTest {
 
     @Test
     void sameModelAtDifferentRetailersIsComparedByProductGroup() throws Exception {
-        // Như dữ liệu thật: mỗi trang nhà bán là một sản phẩm với một listing, cùng model gom bằng product_group_key.
         var cellphones = catalog.product("201");
-        assertThat(cellphones.offers())
-                .extracting(Offer::supplierName)
-                .containsExactly("Phúc Anh", "CellphoneS"); // giá tăng dần
+        assertThat(cellphones.offers()).extracting(Offer::supplierName).containsExactly("Phúc Anh", "CellphoneS");
         assertThat(cellphones.offers())
                 .extracting(Offer::sourceUrl)
                 .containsExactly(
                         "https://example.com/phucanh/asus-tuf-a16", "https://example.com/cellphones/asus-tuf-a16");
         assertThat(cellphones.bestOffer().supplierName()).isEqualTo("Phúc Anh");
-        // observed_at hiển thị theo giờ Việt Nam.
         assertThat(cellphones.offers().getFirst().crawledLabel()).isEqualTo("20:30 · 01/11/2026");
-        // Một model một thẻ (không lặp lại ở mỗi nhà bán): 2 nơi bán và giá tốt nhất của cả model.
         assertThat(catalog.page("TUF A16", "", "featured", false, 0, 10).items())
                 .singleElement()
                 .satisfies(card -> {
@@ -279,16 +259,13 @@ class StorefrontTest {
         assertThat(catalog.featured(50))
                 .filteredOn(card -> card.name().contains("FA607NUQ"))
                 .hasSize(1);
-        // Bảng so sánh: một dòng cho cả model, đủ chào bán của hai nhà bán.
         assertThat(catalog.comparison("2", 0, 100).items())
                 .filteredOn(row -> row.product().name().contains("FA607NUQ"))
                 .singleElement()
                 .satisfies(row -> assertThat(row.offers())
                         .extracting(Offer::supplierName)
                         .containsExactly("Phúc Anh", "CellphoneS"));
-        // Sản phẩm liên quan không lặp lại chính model đó.
         assertThat(catalog.related(cellphones, 20)).extracting(ProductCard::id).doesNotContain("201", "202");
-        // Trang của Phúc Anh: khung giá là giá Phúc Anh; dòng CellphoneS dẫn tới trang sản phẩm CellphoneS trên web.
         mvc.perform(get("/products/202"))
                 .andExpect(content().string(containsString("Giá tại Phúc Anh")))
                 .andExpect(content().string(containsString("Đang xem")))
@@ -297,8 +274,6 @@ class StorefrontTest {
                 .andExpect(content().string(not(containsString("Rẻ hơn tại"))))
                 .andExpect(content().string(containsString("Ghi nhận lúc")))
                 .andExpect(content().string(containsString("22:30 · 01/11/2026")));
-        // Trang của CellphoneS: khung giá là giá CellphoneS (không phải giá tốt nhất của Phúc Anh), kèm gợi ý nơi rẻ
-        // hơn.
         assertThat(cellphones.ownOffer().supplierName()).isEqualTo("CellphoneS");
         mvc.perform(get("/products/201"))
                 .andExpect(content().string(containsString("Giá tại CellphoneS")))
@@ -310,20 +285,15 @@ class StorefrontTest {
 
     @Test
     void retailerDuplicatesShowAsOneProductWithOnePriceRowPerRetailer() throws Exception {
-        // db/dev/V5_4: Phong Vũ đăng một màn hình thành ba SKU trùng tên (máy trưng bày), cùng nhóm với tin CellphoneS.
         assertThat(catalog.page("VY249HGR", "", "featured", false, 0, 10).items())
                 .singleElement()
                 .satisfies(card -> {
                     assertThat(card.retailerCount()).isEqualTo(2);
-                    // Tin rẻ nhất (1.590.000) hết hàng: giá tốt nhất là tin mua được rẻ nhất.
                     assertThat(card.bestOffer().price()).isEqualByComparingTo("1690000");
-                    // Tin Phong Vũ không có ảnh: thẻ mượn ảnh CellphoneS cùng model, bản thu nhỏ.
                     assertThat(card.imageUrl())
                             .isEqualTo("https://cdn2.cellphones.com.vn/358x/media/catalog/product/vy249hgr.png");
                 });
-        // Mỗi nhà bán một dòng: trang CellphoneS thấy tin Phong Vũ mua được rẻ nhất (213).
         assertThat(catalog.product("211").offers()).extracting(Offer::productId).containsExactly("213", "211");
-        // Trang của một tin Phong Vũ khác (214): dòng Phong Vũ là chính tin đang xem.
         var demo = catalog.product("214");
         assertThat(demo.offers()).extracting(Offer::productId).containsExactly("211", "214");
         assertThat(demo.ownOffer().productId()).isEqualTo("214");
@@ -334,7 +304,6 @@ class StorefrontTest {
                 .singleElement()
                 .satisfies(row ->
                         assertThat(row.offers()).extracting(Offer::productId).containsExactly("213", "211"));
-        // Tin trùng tên chưa được pipeline gom nhóm cũng chỉ là một thẻ.
         assertThat(catalog.page("Logitech M331", "", "featured", false, 0, 10).items())
                 .singleElement()
                 .satisfies(card -> assertThat(card.bestOffer().price()).isEqualByComparingTo("289000"));
@@ -348,7 +317,6 @@ class StorefrontTest {
         var monitor = catalog.product("211");
         List<ProductCard> related = catalog.related(monitor, 10);
         assertThat(related).extracting(ProductCard::id).doesNotContain("211", "212", "213", "214");
-        // Còn hàng trước, rồi giá gần nhất với giá đang xem.
         assertThat(related).isNotEmpty();
         var prices = related.stream()
                 .filter(card -> card.bestOffer().available())
@@ -359,9 +327,7 @@ class StorefrontTest {
 
     @Test
     void misGroupedProductsAreSplitByModelCode() {
-        // Nhóm gom nhầm (một nhà bán xuất hiện nhiều lần, như "HP EliteBook 6 G1i" trên dữ liệu thật): tách theo mã máy
-        // trong tên; sản phẩm không có mã chung (Dell) hiển thị riêng với chào bán của chính nó.
-        String dell = productId("Dell Latitude 7420 16GB"); // bán ở nhiều nhà, có cả Phúc Anh và CellphoneS
+        String dell = productId("Dell Latitude 7420 16GB");
         int dellOffers = catalog.product(dell).offers().size();
         db.update("UPDATE public.products SET product_group_key=600 WHERE product_key=?", Long.valueOf(dell));
         try {
@@ -382,9 +348,6 @@ class StorefrontTest {
 
     @Test
     void priceSortUsesThePriceShownOnTheCard() {
-        // VY249HGR: tin rẻ nhất 1.590.000 đã hết hàng, thẻ hiện 1.690.000. Chuột M331 còn hàng 1.650.000 phải đứng
-        // trước khi
-        // sắp giá tăng dần (trước đây sắp theo giá thấp nhất kể cả tin hết hàng).
         db.update("UPDATE public.product_listing_snapshots SET price=1650000 WHERE listing_observation_key IN (30015,"
                 + " 30016)");
         try {
@@ -395,7 +358,6 @@ class StorefrontTest {
             int mouse = indexOf(names, "M331");
             int monitor = indexOf(names, "VY249HGR");
             assertThat(mouse).isNotNegative().isLessThan(monitor);
-            // Sắp hết hàng vẫn là còn hàng: lọc "Chỉ còn hàng" và giá tốt nhất đều tính tin LOW_STOCK.
             db.update("UPDATE public.product_listing_snapshots SET stock_status='LOW_STOCK', stock_quantity=NULL"
                     + " WHERE listing_observation_key IN (30015, 30016)");
             index.refresh();
@@ -417,9 +379,6 @@ class StorefrontTest {
 
     @Test
     void sameModelWithDifferentRamIsNotComparedAcrossRetailers() {
-        // Cùng product_group_key, mỗi nhà bán một tin, nhưng CellphoneS bán bản 32GB còn Phúc Anh bản 16GB: không so
-        // giá
-        // với nhau, giá bản 16GB không được hiện trên thẻ bản 32GB.
         db.update("UPDATE public.product_specifications SET raw_value='32GB' WHERE product_spec_key=90006");
         try {
             index.refresh();
@@ -438,22 +397,17 @@ class StorefrontTest {
             db.update("UPDATE public.product_specifications SET raw_value='16GB' WHERE product_spec_key=90006");
             index.refresh();
         }
-        // Cùng cấu hình (16GB) thì vẫn là một model ở hai nhà bán.
         assertThat(catalog.product("201").offers()).hasSize(2);
     }
 
     @Test
     void catalogStillLoadsWhenAProductInASplitGroupLosesItsRetailer() {
-        // Nhóm phải tách (CellphoneS xuất hiện hai lần) có một sản phẩm mang mã máy riêng mà nhà bán duy nhất (Phúc
-        // Anh)
-        // bị tắt. Trước đây lần nạp ném NullPointerException và mọi trang cần chỉ mục trả 500.
         String dell = productId("Dell Latitude 7420 16GB");
         db.update("UPDATE public.products SET product_group_key=600 WHERE product_key=?", Long.valueOf(dell));
         db.update("UPDATE public.products SET product_name='Laptop Asus TUF Gaming A16 ZQ9988X (R7 170/ 16GB)'"
                 + " WHERE product_key=202");
         db.update("UPDATE public.retailers SET is_active=false WHERE retailer_key=3");
         try {
-            // refresh() giữ bản cũ khi lỗi nên phải nạp bằng một chỉ mục mới để thấy lỗi nếu có.
             assertThat(new CatalogIndex(catalogRepository).get().byKey()).containsKey(202L);
             index.refresh();
             assertThat(catalog.product("201").offers())
@@ -470,8 +424,6 @@ class StorefrontTest {
 
     @Test
     void listingsWithoutACurrentGoldObservationStillShowTheirLatestPrice() {
-        // Như FPT Shop và Phong Vũ ngày 21/11: bản Gold đánh cả nguồn is_active=false và không có quan sát hiện hành,
-        // nhưng sản phẩm vẫn bán trên sàn. Web vẫn hiện, giá/tình trạng lấy từ lần ghi nhận mới nhất kèm thời điểm.
         String id = productId("Cáp sạc USB-C");
         Offer before = catalog.product(id).offers().getFirst();
         db.update("UPDATE public.products SET is_active=false WHERE product_key=?", Long.valueOf(id));
@@ -501,7 +453,6 @@ class StorefrontTest {
 
     @Test
     void codedSpecsAreTranslatedAndMissingSpecsAreBorrowedFromTheSameModel() {
-        // CellphoneS ghi thông số bằng mã: chỉ hiện mã có tên tiếng Việt, theo thứ tự cố định, giá trị đã làm sạch.
         var cellphones = catalog.product("201");
         assertThat(cellphones.specs())
                 .containsExactly(
@@ -511,12 +462,9 @@ class StorefrontTest {
                         new Spec("Bluetooth", "Bluetooth 5.3"),
                         new Spec("Khe đọc thẻ nhớ", "Có"));
         assertThat(cellphones.specsFrom()).isNull();
-        // Mô tả trống: lấy "điểm nổi bật", đã làm sạch (giải mã &yacute;, bỏ script).
         assertThat(cellphones.descriptionHtml())
                 .contains("<li>Hiệu năng xử lý mạnh mẽ</li>")
                 .doesNotContain("script");
-        // Phúc Anh (cùng model) không có thông số nào, như Phong Vũ trên dữ liệu thật: mượn của CellphoneS, ghi rõ
-        // nguồn.
         var phucAnh = catalog.product("202");
         assertThat(phucAnh.specs()).isEqualTo(cellphones.specs());
         assertThat(phucAnh.specsFrom()).isEqualTo("CellphoneS");
@@ -524,7 +472,6 @@ class StorefrontTest {
 
     @Test
     void categoriesWithTheSameVietnameseNameAreMerged() {
-        // Như dữ liệu thật: danh mục gốc của nhà bán "monitor" trùng tên "Màn hình" với danh mục 18 (monitors).
         db.update("INSERT INTO public.categories (category_key, parent_category_key, category_code, category_name,"
                 + " category_status) VALUES (950, NULL, 'monitor', 'monitor', 'UNKNOWN')");
         String cable = productId("Cáp sạc USB-C");
@@ -540,14 +487,12 @@ class StorefrontTest {
                         .isEqualTo(catalog.page("", "18", "featured", false, 0, 100)
                                 .total());
             });
-            // Lọc theo mục gộp ra sản phẩm của cả hai danh mục; mã cũ 950 vẫn dùng được.
             assertThat(catalog.page("", "18", "featured", false, 0, 100).items())
                     .extracting(ProductCard::id)
                     .contains(cable);
             assertThat(catalog.page("", "950", "featured", false, 0, 100).total())
                     .isEqualTo(catalog.page("", "18", "featured", false, 0, 100).total());
             assertThat(catalog.product(cable).categoryName()).isEqualTo("Màn hình");
-            // "Sản phẩm liên quan" của một màn hình gồm cả sản phẩm thuộc danh mục gộp.
             assertThat(catalog.related(catalog.product(productId("Dell P2723D")), 50))
                     .extracting(ProductCard::id)
                     .contains(cable);
@@ -560,7 +505,6 @@ class StorefrontTest {
 
     @Test
     void retiredCategoriesAndProductsWithoutOffersStayConsistent() throws Exception {
-        // Danh mục ngừng dùng: sản phẩm của nó vào "Chưa phân loại", thẻ và bộ lọc khớp nhau.
         String monitor = productId("Dell P2723D");
         db.update("UPDATE public.categories SET category_status='inactive' WHERE category_key=18");
         try {
@@ -577,7 +521,6 @@ class StorefrontTest {
             db.update("UPDATE public.categories SET category_status='UNKNOWN' WHERE category_key=18");
             index.refresh();
         }
-        // Nhà bán duy nhất bị tắt: trang sản phẩm vẫn mở, ghi rõ chưa có nhà bán thay vì "Giá tại Chưa có chào bán".
         String cable = productId("Cáp sạc USB-C");
         db.update("UPDATE public.retailers SET is_active=false WHERE retailer_key=1");
         try {
@@ -608,7 +551,6 @@ class StorefrontTest {
 
     @Test
     void sampleChatMatchesWholeCategoryWords() {
-        // "gram" (LG gram) không phải danh mục RAM; "màn hình" khớp danh mục Màn hình.
         assertThat(chat.reply("Tư vấn LG gram").productIds()).isEmpty();
         assertThat(chat.reply("Tư vấn màn hình văn phòng").productIds())
                 .isNotEmpty()

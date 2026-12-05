@@ -741,7 +741,6 @@ a:hover {
     padding:20px;
     flex-wrap:wrap
 }
-/* Link "Xóa bộ lọc" cạnh nút Áp dụng: căn giữa theo chiều cao nút (46px) thay vì theo đáy. */
 .filter-bar>.text-link {
     margin-bottom:12px
 }
@@ -761,7 +760,6 @@ label {
     min-height:44px;
     color:var(--ink)
 }
-/* Bỏ kiểu ô chọn mặc định (Safari thu nhỏ ô và bỏ qua padding), thay mũi tên bằng SVG để mọi trình duyệt giống nhau */
 select {
     appearance:none;
     -webkit-appearance:none;
@@ -903,7 +901,6 @@ td .price,td.price {
 .supplier-name:hover {
     text-decoration:underline
 }
-/* Tên nhà bán và giá bấm được: mở trang sản phẩm của đúng nhà bán đó trên web (cùng model, khác tin đăng). */
 .price-link {
     color:inherit;
     text-decoration:none
@@ -1028,7 +1025,6 @@ span.supplier-name:hover {
     font-size:12px;
     margin:0 0 8px
 }
-/* Món không mua được: nằm riêng ở cuối giỏ, làm mờ, không tính vào tổng (vẫn xóa được). */
 .cart-unavailable-title {
     font-size:15px;
     margin:12px 0 0;
@@ -1122,9 +1118,7 @@ span.supplier-name:hover {
     text-align:left;
     margin:-6px 0 18px
 }
-/* Xác thực tài khoản: mỗi kênh (email, SMS) một khối, khối đã xác thực đổi nền. Khi chưa gửi email/SMS thật, mã hiện
-   ngay trên trang trong khung vàng. Trang /verify cho chọn một trong hai kênh; trang /profile/verify dùng cùng khối để
-   xác thực nốt kênh còn lại. */
+
 .verify-card {
     width:520px
 }
@@ -1175,7 +1169,6 @@ span.supplier-name:hover {
     padding-top:14px;
     border-top:1px dashed var(--line)
 }
-/* Trang cá nhân: mỗi dòng là một thông tin đăng nhập (giá trị, trạng thái xác thực) và nút sang trang đổi riêng. */
 .account-rows {
     margin:0 0 22px;
     border-top:1px solid var(--line)
@@ -1230,7 +1223,6 @@ span.supplier-name:hover {
         grid-column:1 / -1
     }
 }
-/* Trang đổi email/số điện thoại/mật khẩu: một thẻ ở giữa như trang đăng nhập, có link quay lại hồ sơ. */
 .account-edit-card .back-link {
     display:inline-block;
     margin-bottom:12px;
@@ -1240,7 +1232,6 @@ span.supplier-name:hover {
 .account-edit-card h1 {
     margin-bottom:10px
 }
-/* Ô mật khẩu có nút con mắt bên phải để xem lại đã nhập gì. */
 .password-field {
     position:relative;
     display:block
@@ -1287,7 +1278,6 @@ fieldset {
     border:0;
     min-width:0
 }
-/* Lịch sử giá của một chào bán, hiện dưới bảng so sánh */
 .price-history {
     margin-top:16px;
     padding:18px 22px
@@ -1323,13 +1313,11 @@ fieldset {
 .price-history-table tbody tr:last-child td {
     border-bottom:0
 }
-/* Biểu đồ lịch sử giá: một đường bậc thang, lưới và nhãn nhạt, chấm có viền nền; chấm rỗng là lần không mua được. */
 .price-chart {
     display:block;
     width:100%;
     height:auto;
     margin:4px 0 6px;
-    /* Không kế thừa nét viền mặc định của icon SVG (svg { stroke: currentColor }). */
     fill:none;
     stroke:none
 }
@@ -1383,7 +1371,6 @@ fieldset {
 .price-up {
     color:#c0392b
 }
-/* Thông báo của form: ẩn khi trống, khung đỏ khi lỗi, khung xanh khi thành công */
 .form-status:empty {
     display:none
 }
@@ -1408,7 +1395,6 @@ input[aria-invalid=true] {
     border-color:#c0392b !important;
     box-shadow:0 0 0 3px #c0392b22
 }
-/* Trang đề xuất */
 .page-lead {
     margin:-4px 0 22px;
     font-size:15px
@@ -1559,7 +1545,6 @@ input[aria-invalid=true] {
         grid-template-columns:1fr
     }
 }
-/* Tài khoản quản trị chỉ xem cửa hàng: ẩn các lối vào chức năng mua sắm (server cũng chặn bằng 403) */
 .is-admin .cart-link,.is-admin .chatbot,.is-admin [data-add-cart] {
     display:none !important
 }
@@ -1572,7 +1557,6 @@ input[aria-invalid=true] {
     font-weight:600;
     text-decoration:underline
 }
-/* Trang quản trị */
 .admin-head {
     display:flex;
     justify-content:space-between;
@@ -1738,7 +1722,6 @@ input[aria-invalid=true] {
 .status-none .status-icon {
     background:var(--muted)
 }
-/* Trang cá nhân: ô tùy chọn, hàng nút, các khung lịch sử */
 .profile-grid .checkbox-label {
     display:flex;
     align-items:flex-start;
@@ -1824,7 +1807,6 @@ input[aria-invalid=true] {
     font-weight:600;
     text-decoration:underline
 }
-/* Lịch sử hoạt động ở trang cá nhân: câu mô tả, thời gian nhỏ ở dòng dưới */
 #activity-list {
     max-height:420px;
     overflow-y:auto;
@@ -2324,7 +2306,6 @@ th,td {
     max-width:240px;
     white-space:normal
 }
-/* Tên sản phẩm dài xuống dòng (tối đa 3 dòng), không đẩy cột nhà bán ra ngoài màn hình. */
 .compare-table th[scope=row] a {
     display:-webkit-box;
     -webkit-line-clamp:3;
@@ -2426,7 +2407,6 @@ th,td {
 .chatbot-head .icon-button {
     margin-left:auto
 }
-/* Nút "+ Mới" nằm cạnh nút đóng; khi hiện thì nó đẩy cả cụm sang phải */
 .chatbot-head .chatbot-new {
     flex:none;
     margin-left:auto;
@@ -2508,7 +2488,6 @@ th,td {
 }
 }
 
-/* Ảnh sản phẩm thật (crawl từ nhà bán) đặt chồng lên icon danh mục; ảnh lỗi bị main.js ẩn để icon hiện ra */
 .product-media {
     position:relative
 }
@@ -2551,7 +2530,6 @@ th,td {
     white-space:nowrap
 }
 
-/* Trang chi tiết: bộ ảnh, khung giá, thông số, mô tả */
 .detail-visual .product-media .product-visual,.detail-visual .product-photo {
     border-radius:var(--radius)
 }
@@ -2657,7 +2635,6 @@ th,td {
     gap:6px
 }
 
-/* Phân trang dùng chung cho danh sách sản phẩm, nhà bán, bảng so sánh */
 .pager {
     display:flex;
     align-items:center;
@@ -2674,7 +2651,6 @@ th,td {
     .spec-table th {
         width:48%
     }
-    /* Ô "Chỉ còn hàng" giữ nguyên độ rộng và tự xuống hàng, không bị bóp làm chữ tràn khỏi thanh lọc */
     .filter-bar .checkbox-label {
         flex:0 0 auto;
         white-space:nowrap
@@ -2685,7 +2661,6 @@ th,td {
     .pager {
         gap:8px
     }
-    /* Bảng giá trên điện thoại: cuộn ngang trọn bảng thay vì bóp cột làm giá rớt chữ "đ" xuống dòng */
     .subsection .table-scroll table {
         min-width:720px
     }
@@ -2695,7 +2670,6 @@ th,td {
     .subsection .table-scroll .row-actions {
         flex-wrap:nowrap
     }
-    /* Không lồng thanh cuộn trong trang: thông tin thêm hiện đủ chiều cao */
     .product-description {
         max-height:none;
         overflow:visible;
@@ -2703,7 +2677,6 @@ th,td {
     }
 }
 
-/* Khảo sát sở thích (/onboarding, /profile/preferences): chọn thẻ như danh sách thể loại của ứng dụng xem phim */
 .preferences-page {
     max-width:1080px
 }
@@ -2901,7 +2874,6 @@ th,td {
     }
 }
 
-/* Yêu thích: nút trái tim (rỗng = chưa lưu, tô xanh = đã lưu) trên thẻ sản phẩm, trang chi tiết, trang so sánh */
 .product-card {
     position:relative
 }
@@ -2979,7 +2951,6 @@ th,td {
     display:none !important
 }
 
-/* Trang Yêu thích: khối đầu trang như danh sách "Đã thích", danh sách dạng hàng */
 .favorites-hero {
     display:flex;
     align-items:flex-end;
@@ -3176,8 +3147,6 @@ th,td {
     }
 }
 
-/* So sánh sản phẩm như các web bán đồ điện tử. Thanh so sánh cuối màn hình: tiêu đề, nút thu gọn, ô sản phẩm, ô
-   "+ Thêm sản phẩm"; hộp tìm sản phẩm cùng danh mục; trang so sánh giữ hàng tên sản phẩm khi cuộn, cột trống để thêm */
 body.has-compare-tray {
     padding-bottom:96px
 }

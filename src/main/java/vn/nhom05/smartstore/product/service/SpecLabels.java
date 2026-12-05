@@ -4,11 +4,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Tên tiếng Việt cho thông số mà nhà bán ghi bằng mã (CellphoneS: laptop_ram, display_size, ports_slots...). Chỉ mã trong
- * bảng này được hiển thị, theo đúng thứ tự ở đây; các mã còn lại là dữ liệu kỹ thuật của trang gốc (url_path, image,
- * flash_sale_price, hc_minimum_down_payment...) hoặc bộ lọc trùng lặp (laptop_ram_filter...) nên bị bỏ.
- */
 final class SpecLabels {
     private static final Map<String, String> LABELS = new LinkedHashMap<>();
 
@@ -93,17 +88,14 @@ final class SpecLabels {
         for (String[] row : rows) LABELS.put(row[0], row[1]);
     }
 
-    /** Thông số dạng HTML dùng làm mô tả khi sản phẩm không có mô tả riêng (CellphoneS để trống description). */
     static final List<String> DESCRIPTION_FALLBACK = List.of("key_selling_points", "short_description");
 
     private SpecLabels() {}
 
-    /** Tên tiếng Việt của mã, hoặc null nếu mã không được hiển thị. */
     static String label(String code) {
         return LABELS.get(code);
     }
 
-    /** Các mã được hiển thị bằng đúng tên tiếng Việt này (ví dụ "Ổ cứng" là o_cung_laptop). */
     static List<String> codesFor(String label) {
         return LABELS.entrySet().stream()
                 .filter(e -> e.getValue().equals(label))
@@ -111,7 +103,6 @@ final class SpecLabels {
                 .toList();
     }
 
-    /** Thứ tự hiển thị của mã trong bảng (mã lạ xếp cuối). */
     static int order(String code) {
         int i = 0;
         for (String key : LABELS.keySet()) {

@@ -6,10 +6,6 @@ import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import java.time.Instant;
 import java.util.List;
 
-/**
- * Hồ sơ sở thích trả cho giao diện. completed=false (profile_version 0, các mảng rỗng) khi chưa làm khảo sát. domains có
- * priority 1 (chính) và 2 (phụ); thương hiệu và danh mục không có priority.
- */
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record ExplicitProfileView(
         int profileVersion,

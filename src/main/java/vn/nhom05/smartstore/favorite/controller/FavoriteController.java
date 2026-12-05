@@ -12,7 +12,6 @@ import vn.nhom05.smartstore.favorite.dto.FavoriteState;
 import vn.nhom05.smartstore.favorite.service.FavoriteService;
 import vn.nhom05.smartstore.user.service.AccountService;
 
-/** Sản phẩm yêu thích của khách hàng đang đăng nhập (mã tài khoản lấy từ phiên). */
 @RestController
 @RequestMapping("/api/v1/favorites")
 public class FavoriteController {
@@ -29,7 +28,6 @@ public class FavoriteController {
         return favorites.list(accounts.currentId());
     }
 
-    /** Chỉ mã sản phẩm, để tô trái tim trên các trang danh sách mà không tải cả thẻ sản phẩm. */
     @GetMapping("/ids")
     public List<String> ids() {
         return favorites.ids(accounts.currentId());

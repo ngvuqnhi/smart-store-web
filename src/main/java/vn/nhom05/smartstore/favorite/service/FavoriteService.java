@@ -11,7 +11,6 @@ import vn.nhom05.smartstore.favorite.repository.FavoriteRepository;
 import vn.nhom05.smartstore.product.dto.ProductCard;
 import vn.nhom05.smartstore.product.service.CatalogService;
 
-/** Sản phẩm yêu thích của khách hàng: lưu, bỏ, xem lại; giá và tình trạng luôn lấy theo catalog hiện tại. */
 @Service
 public class FavoriteService {
     static final int MAX_FAVORITES = 500;
@@ -43,7 +42,6 @@ public class FavoriteService {
         return favorites.ids(userId);
     }
 
-    /** Lưu lại sản phẩm đã có thì không lỗi (bấm hai lần không tạo hai dòng). Sản phẩm không có trong catalog trả 404. */
     public FavoriteState add(UUID userId, String productId) {
         if (!catalog.productExists(productId)) throw ApiException.missing();
         if (!favorites.ids(userId).contains(productId) && favorites.count(userId) >= MAX_FAVORITES)
@@ -52,7 +50,6 @@ public class FavoriteService {
         return new FavoriteState(productId, true, favorites.count(userId));
     }
 
-    /** Bỏ được cả sản phẩm đã rời catalog. */
     public FavoriteState remove(UUID userId, String productId) {
         favorites.remove(userId, productId);
         return new FavoriteState(productId, false, favorites.count(userId));

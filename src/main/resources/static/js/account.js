@@ -1,9 +1,7 @@
 'use strict';
 (async () => {
     const api = window.storeApi;
-    // Chỉ dùng đường dẫn nội bộ làm link ("//host" sẽ dẫn ra trang khác).
     const internalPath = path => (typeof path === 'string' && /^\/(?!\/)/.test(path) ? path : null);
-    // Đổi sự kiện thô (page_view, add_to_cart...) thành câu người dùng hiểu được.
     function describeEvent(event) {
         const product = event.productName || 'một sản phẩm';
         const productLink = event.productId ? '/products/' + encodeURIComponent(event.productId) : null;
@@ -28,7 +26,6 @@
             case 'chatbot_open':
                 return {text: 'Mở trợ lý mua sắm', href: null};
             case 'page_view': {
-                // Tiêu đề trang có dạng "Khám phá sản phẩm | Lakehouse Supplier AI"; chỉ giữ phần đầu.
                 const title = String(event.payload?.title || '').split(' | ')[0];
                 return {text: 'Xem trang ' + (title || event.path || ''), href: internalPath(event.path)};
             }
@@ -36,7 +33,6 @@
                 return {text: 'Hoạt động khác', href: null};
         }
     }
-    // Mở trang sản phẩm hay tìm kiếm sinh ra cả page_view lẫn sự kiện chi tiết; chỉ hiện sự kiện chi tiết.
     function duplicatePageView(event, events) {
         if (event.type !== 'page_view') return false;
         const time = new Date(event.occurredAt).getTime();
@@ -55,7 +51,6 @@
             date.toLocaleDateString('vi-VN')
         );
     }
-    // Một dòng tóm tắt bấm được: tiêu đề đậm, dòng phụ nhỏ, chữ hành động bên phải.
     function historyToggle(title, meta, action) {
         const button = api.element('button', undefined, 'history-toggle');
         button.type = 'button';
@@ -78,7 +73,6 @@
         const meta = [activityTime(request.requested_at), request.item_count + ' gợi ý'];
         if (request.needs_text) meta.push('“' + request.needs_text + '”');
         const item = api.element('div', undefined, 'history-item');
-        // Có mã danh mục mà không còn tên: danh mục đã bị đổi/gỡ khi pipeline nạp lại, không phải "mọi danh mục".
         const category =
             request.category_name || (request.category_id ? 'Danh mục không còn trong catalog' : 'Mọi danh mục');
         const toggle = historyToggle(category + ' · ' + budget, meta.join(' · '), 'Xem kết quả');
@@ -90,15 +84,13 @@
                 results.hidden = !results.hidden;
             } else {
                 if (toggle.disabled) return;
-                toggle.disabled = true; // chặn bấm đúp tạo hai danh sách kết quả
+                toggle.disabled = true;
                 try {
                     const detail = await api.request('/api/v1/recommendations/' + request.id);
-                    // eslint-disable-next-line require-atomic-updates -- toggle.disabled bảo đảm chỉ một lần tải chạy
+                    // eslint-disable-next-line require-atomic-updates
                     results = api.element('ol', undefined, 'history-results');
                     for (const result of detail.items) {
                         const li = api.element('li');
-                        // Listing đã bị gỡ khỏi catalog thì không còn tên/mã sản phẩm/nhà bán: ghi rõ, không tạo
-                        // link tới trang không tồn tại và không hiện chữ "null".
                         const name = result.product_name || 'Sản phẩm không còn bán';
                         const link = api.element(result.product_id ? 'a' : 'span', name);
                         if (result.product_id) link.href = '/products/' + encodeURIComponent(result.product_id);
@@ -134,7 +126,6 @@
         item.append(toggle);
         return item;
     }
-    // Nút con mắt trong mọi ô mật khẩu: bấm để xem lại đã nhập gì, bấm lần nữa để ẩn.
     function eyeIcon(name) {
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         svg.setAttribute('class', 'icon');
@@ -169,7 +160,6 @@
     addPasswordToggles();
     try {
         await api.ready;
-        // Khung thông báo của form: lỗi (đỏ, đọc ngay bằng trình đọc màn hình) hoặc thành công (xanh).
         function setStatus(form, text, kind) {
             const status = form.querySelector('.form-status');
             if (!status) return;
@@ -178,7 +168,6 @@
             status.classList.toggle('is-success', kind === 'success');
             status.setAttribute('role', kind === 'error' ? 'alert' : 'status');
         }
-        // Lỗi nhập liệu gắn với một ô cụ thể: đánh dấu ô đó và đưa con trỏ vào.
         class FieldError extends Error {
             constructor(field, message) {
                 super(message);
@@ -193,7 +182,6 @@
                 throw new FieldError(email, 'Email không hợp lệ. Ví dụ đúng: ten@gmail.com');
             }
         }
-        // Số di động Việt Nam về dạng 0912345678 như server; không hợp lệ thì null.
         function normalizePhone(value) {
             let digits = String(value || '').replace(/[\s.()-]/g, '');
             if (digits.startsWith('+84')) digits = '0' + digits.slice(3);
@@ -209,7 +197,6 @@
         function checkCode(field) {
             if (!/^\d{6}$/.test(field.value.trim())) throw new FieldError(field, 'Nhập mã gồm 6 chữ số.');
         }
-        // Chưa gửi email/SMS thật: server trả kèm mã (revealedCode, khi bật app.verification.reveal-code) để hiện trên trang.
         function showRevealedCode(host, sent) {
             if (!host) return;
             host.hidden = !sent?.revealedCode;
@@ -220,7 +207,6 @@
                   sent.revealedCode
                 : '';
         }
-        // Nút "Gửi lại mã" bị khóa trong thời gian chờ, kèm đếm ngược.
         function cooldown(button, seconds) {
             if (!button) return;
             const label = button.dataset.label || button.textContent;
@@ -243,7 +229,6 @@
         function formHandler(id, fn) {
             const form = document.getElementById(id);
             if (!form) return;
-            // Gõ lại vào bất kỳ ô nào thì bỏ thông báo lỗi cũ.
             form.addEventListener('input', event => {
                 event.target.removeAttribute?.('aria-invalid');
                 if (form.querySelector('.form-status.is-error')) setStatus(form, '', null);
@@ -267,7 +252,6 @@
                 }
             });
         }
-        // Đã gửi mã: hiện ô nhập mã và nút Xác nhận; nút gửi thành nút phụ "Gửi lại mã".
         function showSent(f, sent) {
             const state = f.querySelector('[data-state]');
             if (state) state.textContent = 'Đã gửi mã tới ' + sent.target + '. Mã hết hạn sau 10 phút.';
@@ -277,7 +261,6 @@
             button.classList.remove('button-primary');
             button.dataset.label = 'Gửi lại mã';
         }
-        // Mã đã gửi trong phiên trình duyệt này và còn hạn (để tải lại trang vẫn thấy mã).
         function storedCode(key) {
             try {
                 const sent = JSON.parse(sessionStorage.getItem(key));
@@ -286,7 +269,6 @@
                 return null;
             }
         }
-        // Gửi mã qua kênh của form (EMAIL/SMS) tới địa chỉ hiện tại của tài khoản: trang /verify hoặc mục xác thực ở hồ sơ.
         async function sendCode(f, path, key) {
             const button = f.querySelector('[data-resend]');
             setStatus(f, '', null);
@@ -298,7 +280,6 @@
                 f.elements.code.focus();
             } catch (error) {
                 setStatus(f, error.message, 'error');
-                // Vừa gửi trước đó (tải lại trang, tab khác): hiện lại mã đã nhận nếu còn.
                 if (error.status === 429) {
                     const sent = storedCode(key);
                     if (sent) showSent(f, sent);
@@ -306,7 +287,6 @@
                 }
             }
         }
-        // Trang /verify: người dùng chọn nhận mã qua email hoặc SMS; xác thực xong một kênh là đã được đăng nhập.
         async function setupVerifyPage() {
             const steps = document.getElementById('verify-steps');
             if (!steps) return;
@@ -321,7 +301,6 @@
             }
             for (const f of steps.querySelectorAll('form[data-channel]')) {
                 const target = f.dataset.channel === 'EMAIL' ? status.email : status.phone || '';
-                // Nhớ mã theo kênh và địa chỉ nhận, để tài khoản đăng ký sau trong cùng tab không thấy mã của tài khoản trước.
                 const key = 'verify-code-' + f.dataset.channel + ':' + target;
                 f.querySelector('[data-target]').textContent = target;
                 const sent = storedCode(key);
@@ -346,12 +325,10 @@
                         api.navigate(api.landing(result));
                         return;
                     }
-                    // Đã xác thực nhưng không đăng nhập được: tài khoản đang bị khóa.
                     throw new Error('Đã xác thực nhưng tài khoản đang bị khóa. Hãy liên hệ quản trị viên.');
                 });
             }
         }
-        // Trang quên mật khẩu: bước 1 gửi mã tới email/số điện thoại, bước 2 nhập mã và mật khẩu mới.
         function setupForgotPassword() {
             const requestForm = document.getElementById('forgot-request-form');
             const resetForm = document.getElementById('forgot-reset-form');
@@ -367,7 +344,6 @@
                     target: identifier,
                     revealedCode: result.revealedCode,
                 });
-                // Câu chung (không lộ tài khoản có tồn tại hay không) nằm ngay dưới nút "Gửi mã".
                 setStatus(requestForm, result.message, 'success');
                 setStatus(resetForm, '', null);
                 cooldown(resetForm.querySelector('[data-resend]'), result.resendInSeconds || 60);
@@ -407,7 +383,6 @@
             });
         }
         formHandler('login-form', async (form, data) => {
-            // Ô "email" nhận email hoặc số điện thoại.
             const identifier = form.elements.email;
             if (!identifier.value.trim()) {
                 throw new FieldError(identifier, 'Nhập email hoặc số điện thoại để tiếp tục.');
@@ -420,14 +395,12 @@
             try {
                 result = await api.request('/api/v1/auth/login', {method: 'POST', body: new URLSearchParams(data)});
             } catch (error) {
-                // Mật khẩu đúng nhưng chưa xác thực email/số điện thoại: sang bước nhập mã.
                 if (error.status === 403 && error.data?.verificationRequired) {
                     api.navigate('/verify');
                     return;
                 }
                 throw error;
             }
-            // Quản trị viên vào thẳng trang quản trị; khách hàng vào trang cá nhân (hoặc khảo sát nếu chưa làm).
             api.navigate(api.landing(result));
         });
         const loginForm = document.getElementById('login-form');
@@ -455,7 +428,6 @@
                     fullName: data.get('fullName'),
                 },
             });
-            // Tài khoản chưa dùng được cho tới khi nhập đúng mã gửi tới email hoặc số điện thoại.
             api.navigate('/verify');
         });
         await setupVerifyPage();
@@ -467,7 +439,6 @@
         }
         const adminLink = document.querySelector('.admin-link');
         if (adminLink) adminLink.hidden = api.state.user?.role !== 'ADMIN';
-        // Trang cá nhân: email, số điện thoại (kèm trạng thái xác thực) và mật khẩu; mỗi mục có nút sang trang riêng.
         function showAccount(user) {
             const rows = document.getElementById('account-rows');
             if (!rows) return;
@@ -486,7 +457,6 @@
             const change = rows.querySelector('[data-phone-change]');
             change.textContent = user.phone ? 'Đổi' : 'Thêm số';
             change.setAttribute('aria-label', user.phone ? 'Đổi số điện thoại' : 'Thêm số điện thoại');
-            // Vừa đổi/xác thực ở trang riêng xong: báo kết quả một lần rồi bỏ tham số khỏi địa chỉ.
             const messages = {
                 email: 'Đã đổi email. Lần đăng nhập sau dùng ' + user.email + '.',
                 phone: 'Đã lưu số điện thoại ' + user.phone + '. Có thể dùng số này để đăng nhập và lấy lại mật khẩu.',
@@ -501,7 +471,6 @@
                 history.replaceState(null, '', location.pathname);
             }
         }
-        // Trang xác thực nốt email/số điện thoại (/profile/verify?channel=EMAIL|SMS) khi đã đăng nhập bằng kênh kia.
         function setupContactVerify(user) {
             const verify = document.getElementById('contact-verify-form');
             if (!verify) return;
@@ -542,7 +511,6 @@
                 api.navigate('/profile?changed=verified-' + channel.toLowerCase());
             });
         }
-        // Trang đổi email/số điện thoại: bước 1 gửi mã tới địa chỉ mới, bước 2 nhập mã mới đổi thật, rồi về hồ sơ.
         function twoStepChange(startId, confirmId, path, field, check) {
             const confirmForm = document.getElementById(confirmId);
             if (!confirmForm) return;
@@ -606,7 +574,6 @@
             form.elements.fullName.value = api.state.user.fullName || '';
             form.elements.trackingOptOut.checked = api.state.user.trackingOptOut;
             if (api.isAdmin()) {
-                // Admin không dùng chức năng mua sắm nên không có lịch sử, đề xuất, hội thoại hay tùy chọn ghi nhận.
                 form.elements.trackingOptOut.closest('label').hidden = true;
                 form.querySelector('.profile-note')?.remove();
                 for (const id of ['activity-list', 'recommendation-history', 'conversation-history']) {
@@ -634,10 +601,9 @@
                 await api.request('/api/v1/auth/logout', {method: 'POST'});
                 location.href = '/login';
             });
-            if (api.isAdmin()) return; // các mục lịch sử bên dưới chỉ dành cho khách hàng
+            if (api.isAdmin()) return;
             const events = await api.request('/api/v1/me/events');
             const activity = document.getElementById('activity-list');
-            // Lượt mở trang cá nhân và các trang đổi email/số/mật khẩu không giúp người dùng nhớ lại gì nên không hiện.
             const shown = events.filter(
                 event =>
                     !duplicatePageView(event, events) &&

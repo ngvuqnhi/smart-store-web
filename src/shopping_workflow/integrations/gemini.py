@@ -87,6 +87,35 @@ class GeminiModel:
             raise ValueError('timeout must be between 1 and 120 seconds')
         self.timeout = timeout
 
+    def classify(self, query, history=None):
+        """Semantic classification without tools; context is intentionally bounded."""
+        recent = (history or [])[-6:]
+        context = json.dumps(recent, ensure_ascii=False)[:12000]
+        prompt = ("Phân loại theo ý nghĩa và ngữ cảnh, không dựa vào từ khóa. Trả JSON duy nhất. "
+                  "primary_task phải là small_talk, capability hoặc product. Nếu có yêu cầu "
+                  "sản phẩm thì chọn product; câu hỏi về trợ lý nhưng không có yêu cầu sản phẩm "
+                  "chọn capability; lời xã giao thuần túy chọn small_talk. secondary_intents là "
+                  "mảng rỗng hoặc các nhãn greeting, capability_question, product_request, "
+                  "confirmation, answer_to_question, delegation. speech_act là một nhãn mô tả "
+                  "hành động ngôn ngữ. action là respond_fixed, continue_advisor, ask_clarification "
+                  "hoặc use_safe_defaults. Không thêm trường khác.\nLịch sử gần đây:\n" + context)
+        payload = {'contents': [{'role': 'user', 'parts': [{'text': query}]}],
+                   'systemInstruction': {'parts': [{'text': prompt}]},
+                   'generationConfig': {'temperature': 0, 'responseMimeType': 'application/json'}}
+        request = Request('https://generativelanguage.googleapis.com/v1beta/models/' + quote(self.model, safe='') + ':generateContent', data=json.dumps(payload).encode(), headers={'Content-Type': 'application/json', 'x-goog-api-key': self.api_key})
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                result = json.load(response)
+            value = json.loads(result['candidates'][0]['content']['parts'][0]['text'])
+            if not isinstance(value, dict): raise ValueError
+            return value
+        except HTTPError as error:
+            raise ModelUnavailable(f'HTTP {error.code}') from None
+        except (URLError, TimeoutError, OSError):
+            raise ModelUnavailable('Gemini router network error') from None
+        except (KeyError, IndexError, ValueError, TypeError, json.JSONDecodeError):
+            raise ModelUnavailable('Gemini router response was invalid') from None
+
     def generate(self, messages, declarations, system_prompt):
         declarations = [dict(d, parameters=_gemini_schema(d['parameters'])) for d in declarations]
         payload = dict(contents=messages, systemInstruction={'parts': [{'text': system_prompt}]},

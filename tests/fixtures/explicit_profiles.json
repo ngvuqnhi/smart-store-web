@@ -1,0 +1,40 @@
+{
+  "profiles": [
+    {
+      "profile_id": "teacher-education",
+      "description": "Người dùng trong giáo dục, ưu tiên tính cơ động và dùng trong ngày",
+      "profile_version": 1,
+      "domains": ["education"],
+      "preferred_brands": ["lenovo"],
+      "preferred_categories": ["laptop", "monitor"],
+      "budget_band": "15m_20m"
+    },
+    {
+      "profile_id": "software-developer",
+      "description": "Người phát triển phần mềm, quan tâm RAM và khả năng nâng cấp",
+      "profile_version": 2,
+      "domains": ["software_development"],
+      "preferred_brands": ["dell", "lenovo"],
+      "preferred_categories": ["laptop", "ram", "storage"],
+      "budget_band": "20m_30m"
+    },
+    {
+      "profile_id": "streamer-gamer",
+      "description": "Người livestream và chơi game",
+      "profile_version": 3,
+      "domains": ["streaming", "gaming"],
+      "preferred_brands": ["asus", "msi"],
+      "preferred_categories": ["laptop", "gpu", "monitor"],
+      "budget_band": "30m_50m"
+    },
+    {
+      "profile_id": "general-empty",
+      "description": "Profile rỗng để kiểm tra baseline",
+      "profile_version": 4,
+      "domains": [],
+      "preferred_brands": [],
+      "preferred_categories": [],
+      "budget_band": null
+    }
+  ]
+}

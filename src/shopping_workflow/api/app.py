@@ -11,7 +11,15 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from ..agent import Advisor
-from ..config import load_env
+from ..config import load_env, runtime_limits
+
+def _runtime_advisor(model, tools, task_router=None):
+    limits = runtime_limits()
+    return Advisor(model, tools, max_steps=limits.max_steps, max_calls=limits.max_calls,
+                   max_history_chars=limits.max_history_chars,
+                   max_validation_retries=limits.max_validation_retries,
+                   task_router=task_router)
+
 from ..evidence.factory import build_evidence_search
 from ..evidence.ingest import DocumentFileRepository
 from ..integrations.provider import build_model
@@ -47,6 +55,8 @@ class AdvisorOutput(BaseModel):
     selected_products: list[SelectedProduct]
     requirements: dict = Field(default_factory=dict)
     product_cards: list[dict] = Field(default_factory=list)
+    product_table: list[dict] = Field(default_factory=list)
+    progress: list[dict] = Field(default_factory=list)
     criteria_assessments: list[dict] = Field(default_factory=list)
     fit_results: list[dict] = Field(default_factory=list)
     confidence_level: Literal['high', 'medium', 'low'] | None = None
@@ -106,7 +116,11 @@ def create_app(*, store_path='.cache/shopping/sessions.sqlite3', advisor_factory
             repo = FixtureCatalogRepository()
         if evidence_file:
             repo = DocumentFileRepository(repo, evidence_file)
-        return Advisor(build_model(), ProductTools(repo, build_evidence_search(retrieval)))
+        limits = runtime_limits()
+        return Advisor(build_model(timeout=limits.timeout_seconds, budget_usd=limits.budget_usd), ProductTools(repo, build_evidence_search(retrieval)),
+                       max_steps=limits.max_steps, max_calls=limits.max_calls,
+                       max_history_chars=limits.max_history_chars,
+                       max_validation_retries=limits.max_validation_retries)
 
     factory = advisor_factory or default_advisor
 
@@ -116,7 +130,7 @@ def create_app(*, store_path='.cache/shopping/sessions.sqlite3', advisor_factory
         yield
 
     app = FastAPI(title='Shopping Advisor API', version='0.1.0', lifespan=lifespan,
-                  description='Fixture-backed local MVP. Session token required for session resources; never send Gemini keys from frontend.')
+                  description='Catalog-backed shopping advisor. Session token required for session resources; never send provider keys from frontend.')
     if cors_origins:
         if '*' in cors_origins:
             raise ValueError('Configure explicit CORS origins')

@@ -50,7 +50,22 @@ def score_product(product, requirements, assessments=None, evidence=None):
     criteria = _assessment_for(product_id, assessments)
     by_name = {x.get('criterion'): x for x in criteria if x.get('criterion')}
     goals = requirements.get('goals') or requirements.get('soft_intents') or []
+    priority = requirements.get('priority_order') or []
+    # A budget/category-only request establishes eligibility, not personal
+    # suitability. Do not manufacture a fit score from the hard-constraint gate.
+    has_fit_signal = bool(goals or priority)  # catalog criteria alone do not express a user preference
+
     goal_values = [STATUS_SCORE.get(by_name[g].get('status'), 0.0) for g in goals if g in by_name]
+    if not has_fit_signal:
+        return {
+            'eligible': True,
+            'session_fit_score': None,
+            'fit_label': 'mới xác nhận điều kiện giá và nguồn hàng',
+            'fit_breakdown': {'hard_constraints': 1.0},
+            'unknown_penalty': 0.0,
+            'score_meaning': 'No suitability score: the request contains no workload or preference signal yet.',
+            'catalog_coverage': 0.0,
+        }
     if goals:
         # An unassessed goal is unknown, not satisfied by unrelated criteria.
         # This prevents price/RAM assessments from proving a workload goal.

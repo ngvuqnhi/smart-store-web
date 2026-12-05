@@ -28,3 +28,26 @@ def product_cards(selected, pool):
                  offer=deepcopy(pool[item['product_id']]['offer']),
                  attributes=deepcopy(pool[item['product_id']]['attributes']),
                  is_mock=pool[item['product_id']]['is_mock']) for item in selected]
+
+
+def product_table(cards):
+    """Stable, UI-friendly rows; values still come from catalog cards."""
+    rows = []
+    for card in cards:
+        attrs = card.get('attributes') or {}
+        offer = card.get('offer') or {}
+        rows.append({
+            'product_id': card['product_id'],
+            'name': card['name'],
+            'brand': card.get('brand'),
+            'price_vnd': offer.get('price_vnd'),
+            'availability_status': offer.get('availability_status'),
+            'stock_quantity': offer.get('stock_quantity'),
+            'cpu': attrs.get('cpu_model') or attrs.get('cpu_details'),
+            'ram_gb': attrs.get('ram_gb'),
+            'storage_gb': attrs.get('storage_gb'),
+            'display_size_inch': attrs.get('display_size_inch'),
+            'weight_kg': attrs.get('weight_kg'),
+            'warranty': attrs.get('warranty_text'),
+        })
+    return rows

@@ -22,7 +22,28 @@ def _eligible_price(product):
 
 
 def _catalog_value(product, field):
-    """Canonical string form of a catalog fact, or None when unknown."""
+    """Canonical string form of a catalog/pool fact, or None when unknown.
+
+    Criteria may refer to an active constraint (for example ``max_price_vnd``)
+    while catalog facts use the underlying field (``price_vnd``). Normalize
+    those safe aliases here; this does not relax the constraint check.
+    """
+    field = {
+        'max_price_vnd': 'price_vnd',
+        'min_price_vnd': 'price_vnd',
+        'min_ram_gb': 'ram_gb',
+        'max_weight_kg': 'weight_kg',
+    }.get(field, field)
+    # Discovery pool rows expose the selected eligible offer as ``offer``;
+    # raw catalog rows expose offers as a list. Prefer the exact pool offer
+    # shown to the user so price assessments remain grounded in this turn.
+    if field == 'price_vnd':
+        offer = product.get('offer') or {}
+        price = offer.get('price_vnd')
+        if (offer.get('currency') == 'VND'
+                and offer.get('availability_status') == 'IN_STOCK'
+                and type(price) is int and price > 0):
+            return str(price)
     value = _compare_value(product, field)
     if value is None:
         return None
@@ -105,7 +126,7 @@ def fact_check(response, pool, evidence, requirements):
             status = item['status']
             ids = item.get('evidence_ids', [])
             if any((pid, doc) not in evidence for doc in ids):
-                raise ValueError('Criteria evidence must belong to product and be retrieved this turn')
+                raise ValueError(f'Criteria evidence invalid for product {pid}; offending IDs={ids}; allowed IDs={[doc for product_id, doc in evidence if product_id == pid]}')
             actual = _catalog_value(pool[pid], item['criterion'])
             known = actual is not None
             if known and item.get('value') is not None and str(item['value']) != actual:
@@ -113,9 +134,9 @@ def fact_check(response, pool, evidence, requirements):
             if status == 'unknown' and known:
                 raise ValueError('Unknown criterion is available in catalog; use a grounded status')
             if status == 'satisfied' and not known and not ids:
-                raise ValueError('Satisfied criterion requires catalog fact or evidence')
+                raise ValueError(f'Satisfied criterion {item["criterion"]} for product {pid} requires a catalog fact or same-product evidence; use unknown with value=null and evidence_ids=[] when unavailable')
             if status == 'not_satisfied' and not known and not ids:
-                raise ValueError('Not satisfied requires concrete evidence; missing data is unknown')
+                raise ValueError(f'Not satisfied criterion {item["criterion"]} for product {pid} requires a catalog fact or same-product evidence; use unknown with value=null and evidence_ids=[] when unavailable')
             if status == 'partially_met' and not item['reason'].strip():
                 raise ValueError('Partially met criterion requires a reason')
 
@@ -145,6 +166,6 @@ def _check_deliberation(deliberation, pool, evidence, known_prices):
         _check_matched_fact(fact, pool, known_prices)
     for doc in deliberation.get('evidence_ids', []):
         if (deliberation['product_id'], doc) not in evidence:
-            raise ValueError('Deliberation evidence must belong to its product and be retrieved this turn')
+            raise ValueError(f'Deliberation evidence invalid for product {deliberation["product_id"]}; offending IDs={deliberation.get("evidence_ids", [])}; allowed IDs={[doc for product_id, doc in evidence if product_id == deliberation["product_id"]]}')
     # trade_offs and unknowns product membership is already enforced by
     # fact_check rule 1; confidence_notes stay free-form, capped by schema.

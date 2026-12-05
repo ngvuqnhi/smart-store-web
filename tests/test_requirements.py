@@ -85,6 +85,36 @@ class RequirementsTest(unittest.TestCase):
         result = Advisor(model, self.tools, max_steps=5).respond('Tư vấn')
         self.assertEqual('step_limit', result['metadata']['error_code'])
 
+    def test_malformed_requirement_args_are_retried_without_dropping_budget(self):
+        model = ScriptedModel(
+            update(category='laptop', hard_constraints=None),
+            update(category='laptop', hard_constraints={'max_price_vnd': 25000000}),
+            final(),
+        )
+        session = Conversation()
+
+        result = Advisor(model, self.tools).respond('Mình cần laptop dưới 25 triệu', session)
+
+        self.assertEqual('recommended', result['status'])
+        self.assertEqual({'max_price_vnd': 25000000}, session.requirements['hard_constraints'])
+        self.assertLessEqual(result['product_cards'][0]['offer']['price_vnd'], 25000000)
+        error = model.requests[1][-1]['parts'][0]['functionResponse']['response']
+        self.assertEqual('invalid_input', error['status'])
+        self.assertIn('$.hard_constraints: expected object', error['message'])
+
+    def test_malformed_requirement_args_stop_after_retry_limit(self):
+        malformed = update(category='laptop', hard_constraints=None)
+        model = ScriptedModel(malformed, malformed, malformed)
+        session = Conversation()
+
+        result = Advisor(model, self.tools).respond('Mình cần laptop dưới 25 triệu', session)
+
+        self.assertEqual('clarification_needed', result['status'])
+        self.assertEqual('INVALID_TOOL_CALL', result['metadata']['error_code'])
+        self.assertIn('chuyển yêu cầu thành bộ lọc', result['answer'])
+        self.assertEqual(empty_requirements(), session.requirements)
+        self.assertEqual(3, len(model.requests))
+
     def test_failed_turn_does_not_commit_requirements(self):
         model = ScriptedModel(update(category='laptop', hard_constraints={'max_price_vnd': 18000000}))
         session = Conversation()

@@ -10,6 +10,8 @@ from ..schemas.requirements import UPDATE_REQUIREMENTS, empty_requirements
 from .presentation import validate_selected_weights
 from .factcheck import fact_check
 from .graph import build_graph
+from .router import TaskRouter, TaskType, fixed_response
+from .personalization import normalize_profile
 from langgraph.errors import GraphRecursionError
 
 
@@ -22,10 +24,12 @@ class Conversation:
     """In-memory session owned by one caller. Not persistent or thread-safe."""
     messages: list = field(default_factory=list)
     requirements: dict = field(default_factory=empty_requirements)
+    clarification_turns: int = 0
+    max_clarification_turns: int = 2
 
 
 class Advisor:
-    def __init__(self, model: Model, tools, max_steps=12, max_calls=16, max_history_chars=100000, max_validation_retries=3):
+    def __init__(self, model: Model, tools, max_steps=8, max_calls=12, max_history_chars=100000, max_validation_retries=2, explicit_profile=None, task_router=None):
         if type(max_steps) is not int or not 1 <= max_steps <= 30:
             raise ValueError('max_steps must be 1–30')
         if type(max_calls) is not int or not 1 <= max_calls <= 50:
@@ -35,7 +39,9 @@ class Advisor:
         self.model, self.tools = model, tools
         self.max_steps, self.max_calls = max_steps, max_calls
         self.max_validation_retries = max_validation_retries
+        self.explicit_profile = normalize_profile(explicit_profile)
         self.max_history_chars = max_history_chars
+        self.task_router = task_router or TaskRouter()
         self.schemas = {d['name']: d['parameters'] for d in TOOL_SCHEMAS + [UPDATE_REQUIREMENTS]}
         self.graph = build_graph(self)
 
@@ -43,11 +49,20 @@ class Advisor:
         if not isinstance(query, str) or not query.strip() or len(query) > 8000:
             raise ValueError('query must contain 1–8000 characters')
         session = session if session is not None else Conversation()
+        route = self.task_router.route(query, session.messages)
+        if route.task_type != TaskType.PRODUCT:
+            response = fixed_response(route)
+            session.messages = deepcopy(session.messages) + [{'role': 'user', 'parts': [{'text': query}]},
+                                                             {'role': 'model', 'parts': [{'text': response['answer']}]}]
+            return response
         initial = dict(
             messages=deepcopy(session.messages) + [{'role': 'user', 'parts': [{'text': query}]}],
             pool={}, evidence=set(), calls=[], steps=0, calls_used=0,
             response=None, completed=False, requirements=deepcopy(session.requirements),
+            explicit_profile=deepcopy(self.explicit_profile), call_history=[],
             requirements_confirmed=False, discovery_status=None, comparison=None,
+            requirement_failures=0,
+            clarification_turns=session.clarification_turns,
         )
         try:
             state = self.graph.invoke(initial, {'recursion_limit': self.max_steps * 2 + 4})
@@ -56,6 +71,7 @@ class Advisor:
         if state['completed']:
             session.messages = state['messages']
             session.requirements = deepcopy(state['requirements'])
+            session.clarification_turns = state.get('clarification_turns', session.clarification_turns)
         return state['response']
 
     @staticmethod

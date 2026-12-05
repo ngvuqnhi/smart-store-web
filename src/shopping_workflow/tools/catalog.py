@@ -89,9 +89,12 @@ class ProductTools:
     Scores fuse retrieval ranks, never suitability or proof of a claim.
     All eligible products are considered before limiting the discovery result.
     """
-    def __init__(self, repository: CatalogRepository, evidence_search=None):
+    def __init__(self, repository: CatalogRepository, evidence_search=None, chunk_repository=None):
         self.repository = repository
         self.evidence_search = evidence_search or LocalEvidenceSearch()
+        # Optional DE RAG chunk lane (quarantine pilot). A separate namespace
+        # (product_key) from the catalog (product_id); None when not wired.
+        self.chunk_repository = chunk_repository
 
     def _documents(self, ids):
         documents = self.repository.get_documents(ids)
@@ -127,6 +130,45 @@ class ProductTools:
             if counts[key] > limit:
                 raise ValueError('Search exceeded per-product/intent hit limit')
         return evidence
+
+    def search_product_documents(self, product_keys, query, limit=3):
+        """Search DE RAG spec chunks for exact product keys (quarantine pilot).
+
+        Product keys come from the RAG pipeline namespace, not the catalog.
+        The repository is fail-closed and ownership is re-checked per hit.
+        Hits are text passages, not facts: relevance score only, and an
+        empty result means no evidence found, not a negative claim.
+        """
+        try:
+            keys = _strings(product_keys, 'product_keys', 10)
+            if not keys:
+                raise ValueError('product_keys must not be empty')
+            _strings([query], 'query', 1)
+            _limit(limit, 5)
+        except (ValueError, TypeError) as error:
+            return self._result('invalid_input', error_code='INVALID_ARGUMENTS', message=str(error))
+        if self.chunk_repository is None:
+            return self._result('unavailable', error_code='CHUNK_SOURCE_NOT_CONFIGURED',
+                                message='Chunk repository is not configured for this tool.')
+        try:
+            hits = self.chunk_repository.search(product_keys=keys, query=query, limit=limit)
+            found = {h['product_key'] for h in hits}
+            missing = [k for k in keys if not self.chunk_repository.has_product(k)]
+            if self.chunk_repository.retrieval_status != 'quarantined':
+                return self._result('unavailable', error_code='CHUNK_SOURCE_NOT_QUARANTINED')
+            status = 'ok' if hits else ('empty' if not missing else 'partial')
+            result = self._result(status, evidence=hits,
+                                  unknown_product_keys=missing,
+                                  product_keys_with_hits=sorted(found))
+            result['metadata']['chunk_pilot'] = True
+            result['metadata']['retrieval_status'] = self.chunk_repository.retrieval_status
+            result['metadata']['license_status'] = self.chunk_repository.license_status
+            result['metadata']['documents_are_untrusted'] = True
+            result['metadata']['score_meaning'] = 'Lexical relevance only; not suitability or proof of a claim.'
+            return result
+        except Exception:
+            logger.exception('Chunk search failed')
+            return self._result('unavailable', error_code='CHUNK_SOURCE_UNAVAILABLE')
 
     def _result(self, status, products=None, evidence=None, **metadata):
         return dict(

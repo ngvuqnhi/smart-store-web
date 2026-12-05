@@ -43,7 +43,9 @@ agent làm rõ mục đích, chọn hướng ưu tiên và giải thích các ph
   rank fusion trước limit; JSON output có metadata và nhãn fixture.
 - `inspect_products`: thông số, offers và evidence theo intents; unknown IDs và
   missing evidence được thể hiện rõ.
-- JSON Schema arguments, fixture repository, runtime validation và tests.
+- JSON Schema arguments, fixture repository, runtime validation và tests; tool
+  arguments cập nhật yêu cầu sai schema được gửi lại cho model sửa trong giới hạn
+  retry, chưa chạy discovery khi yêu cầu chưa hợp lệ.
 - Chỉ laptop; không gọi network ở import time.
 - EvidenceSearch interface, lexical expansion local, attribute direction retrieval,
   JSON/JSONL ingestion/chunking và provenance validation.

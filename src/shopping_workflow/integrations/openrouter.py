@@ -4,6 +4,7 @@ The agent keeps Gemini-shaped messages internally. This adapter translates only 
 its boundary, so graph/tool validation behavior is provider-independent.
 """
 import json
+from copy import deepcopy
 import os
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -56,6 +57,7 @@ class OpenRouterBudget:
 
 def _to_openai_messages(messages):
     output = []
+    messages = deepcopy(messages)
     # Gemini-shaped history may omit call IDs (especially backend-injected
     # discovery calls). OpenAI-compatible APIs require every tool call/result
     # pair to have a unique ID, including repeated calls across turns.
@@ -68,7 +70,9 @@ def _to_openai_messages(messages):
             for part in parts:
                 if "functionCall" in part:
                     call = part["functionCall"]
-                    call_id = call.get("id") or f"tool-call-{generated}"
+                    # IDs must be unique in this complete request. Provider
+                    # IDs persisted from an earlier turn may be reused.
+                    call_id = f"tool-call-{generated}"
                     generated += 1
                     pending_ids.setdefault(call.get("name"), []).append(call_id)
                     call["id"] = call_id
@@ -76,22 +80,45 @@ def _to_openai_messages(messages):
             for part in parts:
                 if "functionResponse" in part:
                     response = part["functionResponse"]
+                    # A normal model-generated function response is paired with
+                    # the pending assistant tool call.  The graph also injects
+                    # a discovery result after update_requirements; that call
+                    # never appeared in the model output, so it has no valid
+                    # OpenAI tool_call_id.  Keep it as ordinary user context
+                    # instead of fabricating a tool result (the API rejects an
+                    # orphan tool message).
                     if not response.get("id"):
                         ids = pending_ids.get(response.get("name"), [])
-                        response["id"] = ids.pop(0) if ids else f"tool-result-{generated}"
-                        generated += 1
+                        if ids:
+                            response["id"] = ids.pop(0)
+                        else:
+                            response["_orphan_backend_result"] = True
         # Continue with the normal message conversion below.
         if role == "user":
-            tool_parts = [p["functionResponse"] for p in parts if "functionResponse" in p]
+            tool_parts = [p["functionResponse"] for p in parts
+                          if "functionResponse" in p and not p["functionResponse"].get("_orphan_backend_result")]
+            orphan_parts = [p["functionResponse"] for p in parts
+                            if "functionResponse" in p and p["functionResponse"].get("_orphan_backend_result")]
+            user_parts = [p["text"] for p in parts if "text" in p]
             if tool_parts:
                 for item in tool_parts:
-                    output.append({"role": "tool", "tool_call_id": item.get("id", item["name"]),
+                    output.append({"role": "tool", "tool_call_id": item["id"],
                                    "content": json.dumps(item.get("response", {}), ensure_ascii=False)})
-                text = "\n".join(p["text"] for p in parts if "text" in p)
-                if text:
-                    output.append({"role": "user", "content": text})
-            else:
-                output.append({"role": "user", "content": "\n".join(p.get("text", "") for p in parts)})
+            # Backend-generated results are context for the next model call,
+            # not OpenAI tool results.  A labelled user message also works for
+            # a batch containing the regular update_requirements response.
+            if orphan_parts:
+                user_parts.extend(
+                    "[Backend tool result: %s]\n%s" % (
+                        item.get("name", "unknown"),
+                        json.dumps(item.get("response", {}), ensure_ascii=False),
+                    )
+                    for item in orphan_parts
+                )
+            if user_parts:
+                output.append({"role": "user", "content": "\n".join(user_parts)})
+            elif not tool_parts and not orphan_parts:
+                output.append({"role": "user", "content": ""})
         elif role == "model":
             calls = []
             texts = []

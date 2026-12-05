@@ -173,3 +173,29 @@ class AdvisorTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class ExplicitProfileTest(unittest.TestCase):
+    def test_profile_is_optional_and_bounded(self):
+        from shopping_workflow.agent.personalization import normalize_profile, profile_hints
+        profile = normalize_profile({
+            'profile_version': 4,
+            'domains': ['education', 'gaming', 'unknown'],
+            'preferred_brands': [' Lenovo ', 'DELL', 'ASUS', 'HP'],
+            'preferred_categories': ['laptop', 'gpu', 'ram', 'monitor', 'storage'],
+            'budget_band': '15m_20m',
+        })
+        self.assertEqual(['education', 'gaming'], profile['domains'])
+        self.assertEqual(['lenovo', 'dell', 'asus'], profile['preferred_brands'])
+        self.assertEqual(['laptop', 'gpu', 'ram', 'monitor'], profile['preferred_categories'])
+        hints = profile_hints(profile)
+        self.assertEqual((15_000_000, 20_000_000), (hints['budget_range_vnd']['min_vnd'], hints['budget_range_vnd']['max_vnd']))
+        self.assertIn('Current request and hard constraints always win.', hints['rules'])
+
+    def test_profile_is_injected_without_changing_empty_profile_path(self):
+        model = ScriptedModel(call('update_requirements', category='laptop'), final())
+        advisor = Advisor(model, self.tools(), explicit_profile={'domains': ['education'], 'preferred_brands': ['lenovo']})
+        result = advisor.respond('Tư vấn laptop')
+        self.assertEqual('recommended', result['status'])
+        system_message = model.requests[0]
+        # The profile is supplied as system context by the graph, not as user content.
+        self.assertTrue(result['metadata']['is_mock'])

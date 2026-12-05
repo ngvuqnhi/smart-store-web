@@ -12,7 +12,7 @@ UPDATE_REQUIREMENTS = {
         'At the start of EVERY user turn, record or confirm the active requirements before discovery. '
         'Patch only fields explicitly changed by the user; preserve all others. '
         'An empty patch confirms unchanged requirements. Call alone. '
-        'Use remove_hard_constraints to remove constraints explicitly withdrawn by the user. '
+        'Use remove_hard_constraints to remove constraints explicitly withdrawn by the user. hard_constraints must be an object mapping field to value; if there are no hard constraints, omit it or use {} (never null, list, or string). '
         'soft_intents, goals, priority_order, assumptions and open_questions replace their '
         'respective lists when supplied; include all still-relevant items. Goals and assumptions '
         'are explanatory only and never become hard filters.'
@@ -61,6 +61,7 @@ def apply_patch(current, patch, *, known_categories=None):
     updated.setdefault('soft_intents', [])
     updated.setdefault('hard_constraints', {})
     updated.setdefault('revision', 0)
+    previous_category = updated.get('category', '')
     if 'category' in patch:
         raw_category = patch['category']
         resolved = resolve_category(raw_category, known_categories or ())
@@ -72,6 +73,15 @@ def apply_patch(current, patch, *, known_categories=None):
         updated['category'] = resolved['category'] or raw_category
         if updated['category'] != raw_category:
             updated['category_input'] = raw_category
+        # Requirements are category-scoped. Do not carry laptop constraints
+        # into an independent RAM/component query (or vice versa).
+        if previous_category and updated['category'] != previous_category:
+            updated['hard_constraints'] = {}
+            updated['soft_intents'] = []
+            updated['goals'] = []
+            updated['priority_order'] = []
+            updated['assumptions'] = []
+            updated['open_questions'] = []
     additions = {canonical_key(k): v for k, v in patch.get('hard_constraints', {}).items()}
     # Reject contradictory equality aliases instead of silently dropping one.
     for key, value in patch.get('hard_constraints', {}).items():

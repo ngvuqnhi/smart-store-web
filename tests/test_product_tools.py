@@ -166,7 +166,7 @@ class ProductToolsTest(unittest.TestCase):
             self.assertEqual('invalid_input', self.tools.get_offers(**args)['status'])
 
     def test_tool_schemas_are_serializable(self):
-        self.assertEqual(['discover_products', 'compare_products', 'get_offers', 'inspect_products'], [s['name'] for s in TOOL_SCHEMAS])
+        self.assertEqual(['discover_products', 'compare_products', 'get_offers', 'search_product_documents', 'inspect_products'], [s['name'] for s in TOOL_SCHEMAS])
         json.dumps(TOOL_SCHEMAS, allow_nan=False)
 
 

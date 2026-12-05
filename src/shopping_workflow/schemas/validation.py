@@ -19,9 +19,9 @@ def validate(value, schema, path='$'):
     if kind == 'object':
         properties = schema.get('properties', {})
         if set(schema.get('required', [])) - value.keys():
-            raise ValueError(f'{path}: missing required fields')
+            raise ValueError(f"{path}: missing required fields: {', '.join(sorted(set(schema.get('required', [])) - value.keys()))}")
         if schema.get('additionalProperties') is False and value.keys() - properties.keys():
-            raise ValueError(f'{path}: unknown fields')
+            raise ValueError(f"{path}: unknown fields: {', '.join(sorted(value.keys() - properties.keys()))}")
         for key, item in value.items():
             if key in properties:
                 validate(item, properties[key], f'{path}.{key}')

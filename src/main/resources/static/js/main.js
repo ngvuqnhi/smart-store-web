@@ -51,4 +51,14 @@
             other.setAttribute('aria-pressed', String(other === thumb));
         }
     });
+    document.addEventListener('click', event => {
+        const opener = event.target.closest('[data-dialog-open]');
+        if (opener) {
+            const dialog = document.getElementById(opener.dataset.dialogOpen);
+            if (dialog instanceof HTMLDialogElement && !dialog.open) dialog.showModal();
+            return;
+        }
+        if (event.target.closest('[data-dialog-close]')) event.target.closest('dialog')?.close();
+        else if (event.target instanceof HTMLDialogElement && event.target.open) event.target.close();
+    });
 })();

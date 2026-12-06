@@ -6,7 +6,8 @@ function setup() {
     const calls = [];
     const sandbox = {
         window: {},
-        document: {documentElement: {classList: {toggle() {}}}},
+        document: {documentElement: {classList: {toggle() {}}}, querySelectorAll: () => []},
+        location: {pathname: '/', search: ''},
         Headers,
         URLSearchParams,
         BigInt,

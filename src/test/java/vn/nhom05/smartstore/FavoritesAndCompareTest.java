@@ -120,13 +120,13 @@ class FavoritesAndCompareTest {
     @Test
     void onlyCustomersHaveFavorites() throws Exception {
         mvc.perform(get("/api/v1/favorites")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/favorites")).andExpect(redirectedUrl("/login"));
+        mvc.perform(get("/favorites")).andExpect(redirectedUrl("/login?next=%2Ffavorites"));
         MockHttpSession admin = login("admin@example.test", "DemoAdmin123!");
         mvc.perform(get("/api/v1/favorites").session(admin)).andExpect(status().isForbidden());
         mvc.perform(get("/favorites").session(admin)).andExpect(status().isForbidden());
         mvc.perform(get("/favorites").session(customer().session()))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("id=\"favorites-list\"")));
+                .andExpect(content().string(containsString("id=\"favorites-grid\"")));
     }
 
     @Test
@@ -139,6 +139,49 @@ class FavoritesAndCompareTest {
                 .andExpect(jsonPath("$[0].name").value("Sản phẩm không còn trên catalog"));
         mvc.perform(delete("/api/v1/favorites/999999999").session(a.session()).with(csrf()))
                 .andExpect(jsonPath("$.count").value(0));
+    }
+
+    @Test
+    void favoritesPageReusesProductCardsAndSortsOnTheServer() throws Exception {
+        Login a = customer();
+        String laptop = productId("Dell Latitude 7420 16GB");
+        String monitor = productId("Dell P2723D");
+        for (String id : java.util.List.of(laptop, monitor))
+            mvc.perform(put("/api/v1/favorites/" + id).session(a.session()).with(csrf()))
+                    .andExpect(status().isOk());
+        db.update("INSERT INTO app.favorites(user_id,product_key) VALUES (?::uuid,'999999999')", a.id());
+        var cards = catalog.cardsOf(java.util.List.of(laptop, monitor));
+        boolean laptopCheaper = cards.get(laptop)
+                        .bestOffer()
+                        .price()
+                        .compareTo(cards.get(monitor).bestOffer().price())
+                < 0;
+        String cheap = laptopCheaper ? laptop : monitor;
+        String dear = laptopCheaper ? monitor : laptop;
+
+        String html = mvc.perform(get("/favorites").param("sort", "price-asc").session(a.session()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("class=\"page-heading\"")))
+                .andExpect(content().string(containsString("<option value=\"price-asc\" selected=\"selected\">")))
+                .andExpect(content().string(containsString("class=\"product-card is-unavailable\"")))
+                .andExpect(content().string(containsString("Sản phẩm không còn trên catalog")))
+                .andExpect(content().string(containsString("data-compare=\"" + laptop + "\"")))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(html.indexOf("data-favorite=\"" + cheap + "\""))
+                .isPositive()
+                .isLessThan(html.indexOf("data-favorite=\"" + dear + "\""));
+        assertThat(html.indexOf("data-favorite=\"" + dear + "\""))
+                .isLessThan(html.indexOf("data-favorite=\"999999999\""));
+        assertThat(html.indexOf("id=\"favorites-empty\" hidden")).isPositive();
+
+        String recent = mvc.perform(get("/favorites").session(a.session()))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(recent.indexOf("data-favorite=\"999999999\""))
+                .isLessThan(recent.indexOf("data-favorite=\"" + laptop + "\""));
     }
 
     @Test

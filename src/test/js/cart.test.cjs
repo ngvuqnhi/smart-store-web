@@ -63,6 +63,40 @@ test('nút "Thêm vào giỏ" tăng số lượng thêm 1 và ghi add_to_cart', 
     }
 });
 
+test('bấm nhanh hai nút cho cùng chào bán vẫn cộng đủ hai lần', async () => {
+    let finishFirst;
+    const page = load({
+        html: cartHtml + '<button data-add-cart="o1">Thêm từ bảng giá</button>',
+        user: customer,
+        route: r => {
+            if (r.path === '/api/v1/cart' && r.method === 'GET') return json(200, cartWith(0));
+            if (r.method === 'PUT') {
+                if (!finishFirst)
+                    return new Promise(resolve => {
+                        finishFirst = () => resolve(json(200, cartWith(r.body.quantity)));
+                    });
+                return json(200, cartWith(r.body.quantity));
+            }
+        },
+        scripts: ['cart.js'],
+    });
+    try {
+        await until(() => page.document.querySelector('[data-cart-count]').textContent === '0');
+        for (const button of page.document.querySelectorAll('[data-add-cart]')) button.click();
+        await until(() => finishFirst);
+        finishFirst();
+        await until(() => page.requests.filter(r => r.method === 'PUT').length === 2);
+        await settle();
+        assert.deepEqual(
+            page.requests.filter(r => r.method === 'PUT').map(r => r.body.quantity),
+            [1, 2],
+        );
+        assert.equal(page.document.querySelector('[data-cart-count]').textContent, '2');
+    } finally {
+        page.close();
+    }
+});
+
 test('mỗi món trong giỏ ghi tên sản phẩm, nhà bán và dẫn về trang sản phẩm', async () => {
     const page = cartPage(1);
     try {

@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import vn.nhom05.smartstore.common.ApiException;
 import vn.nhom05.smartstore.user.dto.CodeSent;
 import vn.nhom05.smartstore.user.provider.CodeSender;
@@ -31,7 +32,7 @@ public class VerificationService {
     }
 
     static final Duration TTL = Duration.ofMinutes(10);
-    static final Duration RESEND_AFTER = Duration.ofSeconds(60);
+    public static final Duration RESEND_AFTER = Duration.ofSeconds(60);
     static final int MAX_ATTEMPTS = 5;
     static final int MAX_PER_HOUR = 5;
 
@@ -52,7 +53,9 @@ public class VerificationService {
         this.revealCode = revealCode;
     }
 
+    @Transactional
     public CodeSent send(UUID userId, Purpose purpose, String channel, String target) {
+        codes.lockUser(userId);
         Instant now = Instant.now();
         Instant last = codes.lastSentAt(userId, purpose.name());
         if (last != null && last.plus(RESEND_AFTER).isAfter(now)) {
@@ -72,7 +75,10 @@ public class VerificationService {
         return new CodeSent(channel, mask(target), TTL.toSeconds(), RESEND_AFTER.toSeconds(), revealCode ? code : null);
     }
 
+    // Lần nhập sai phải được lưu cả khi trả lỗi; khóa tài khoản giữ các lần gửi/xác nhận nối tiếp nhau.
+    @Transactional(noRollbackFor = ApiException.class)
     public String confirm(UUID userId, Purpose purpose, String code) {
+        codes.lockUser(userId);
         var latest = codes.latestUnused(userId, purpose.name())
                 .filter(c -> c.expiresAt().isAfter(Instant.now()))
                 .orElseThrow(() -> ApiException.invalid("Mã đã hết hạn hoặc chưa được gửi. Hãy gửi lại mã."));

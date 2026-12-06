@@ -5,6 +5,7 @@
     const MAX = 3;
     const api = window.storeApi;
     const page = document.querySelector('[data-compare-page]');
+    const focused = document.querySelector('.auth-page, .preferences-page, .error-page');
 
     function read() {
         try {
@@ -87,7 +88,7 @@
 
     let tray;
     function renderTray() {
-        if (page) return;
+        if (page || focused) return;
         document.body.classList.toggle('has-compare-tray', selected.length > 0);
         if (!selected.length) {
             tray?.remove();

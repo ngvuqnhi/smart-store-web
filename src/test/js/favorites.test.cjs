@@ -68,94 +68,67 @@ test('khách chưa đăng nhập bấm trái tim thì sang trang đăng nhập, 
     }
 });
 
-const favorites = [
-    {
-        productId: 'p1',
-        name: 'Laptop Dell',
-        addedAt: '2026-11-30T03:00:00Z',
-        product: {
-            id: 'p1',
-            name: 'Laptop Dell',
-            brand: 'Dell',
-            categoryName: 'Laptop',
-            retailerCount: 3,
-            bestOffer: {price: '25000000.00', supplierName: 'FPT Shop', availability: 'IN_STOCK'},
-        },
-    },
-    {
-        productId: 'p2',
-        name: 'Chuột Logitech',
-        addedAt: '2026-11-29T03:00:00Z',
-        product: {
-            id: 'p2',
-            name: 'Chuột Logitech',
-            brand: 'Logitech',
-            categoryName: 'Chuột',
-            retailerCount: 1,
-            bestOffer: {price: '500000.00', supplierName: 'Phong Vũ', availability: 'IN_STOCK'},
-        },
-    },
-    {productId: '999', name: 'Sản phẩm không còn trên catalog', addedAt: '2026-11-01T03:00:00Z', product: null},
-];
+const favoritesHtml = `<div data-favorites-toolbar><strong data-favorites-total>3</strong>
+        <form action="/favorites"><select name="sort" data-favorites-sort>
+        <option value="recent">Mới lưu nhất</option><option value="name">Tên A–Z</option></select></form></div>
+    <div id="favorites-grid">
+        <article class="product-card"><button data-favorite="p1" aria-pressed="false"></button></article>
+        <article class="product-card"><button data-favorite="p2" aria-pressed="false"></button></article>
+        <article class="product-card is-unavailable"><button data-favorite="999" aria-pressed="true"></button></article>
+    </div>
+    <div id="favorites-empty" hidden></div>`;
 
 function favoritesPage() {
-    const html = `<span data-favorites-owner></span><span data-favorites-total></span>
-        <div data-favorites-toolbar hidden><select data-favorites-sort><option value="recent">Mới</option>
-        <option value="price-asc">Giá tăng</option><option value="name">Tên</option></select></div>
-        <div id="favorites-list"></div><div id="favorites-empty" hidden></div>`;
-    let items = [...favorites];
+    let ids = ['p1', 'p2', '999'];
     const page = load({
-        html,
+        html: favoritesHtml,
         user: customer,
         url: 'http://localhost/favorites',
         route: r => {
-            if (r.path === '/api/v1/favorites/ids')
-                return json(
-                    200,
-                    items.map(i => i.productId),
-                );
-            if (r.path === '/api/v1/favorites') return json(200, items);
+            if (r.path === '/api/v1/favorites/ids') return json(200, ids);
             if (r.method === 'DELETE') {
-                items = items.filter(i => '/api/v1/favorites/' + i.productId !== r.path);
-                return json(200, {favorite: false, count: items.length});
+                ids = ids.filter(id => '/api/v1/favorites/' + id !== r.path);
+                return json(200, {favorite: false, count: ids.length});
             }
             return undefined;
         },
-        scripts: ['compare.js', 'favorites.js'],
+        scripts: ['favorites.js'],
     });
-    const names = () => [...page.document.querySelectorAll('.favorite-row .favorite-name')].map(n => n.textContent);
-    return {...page, names};
+    const $ = selector => page.document.querySelector(selector);
+    return {...page, $};
 }
 
-test('trang Yêu thích liệt kê mới lưu trước, sắp xếp được, giữ mục đã rời catalog để bỏ', async () => {
+test('bỏ thích trên trang Yêu thích thì thẻ biến mất và số đếm giảm; hết thẻ thì hiện trang trống', async () => {
     const page = favoritesPage();
     try {
-        await until(() => page.document.querySelectorAll('.favorite-row').length === 3);
-        assert.deepEqual(page.names(), ['Laptop Dell', 'Chuột Logitech', 'Sản phẩm không còn trên catalog']);
-        assert.equal(page.document.querySelector('[data-favorites-total]').textContent, '3 sản phẩm');
-        assert.match(page.document.querySelector('[data-favorites-owner]').textContent, /Khách thử/);
-        assert.equal(page.document.querySelector('[data-favorites-toolbar]').hidden, false);
-        assert.ok(page.document.querySelector('[data-favorite-row="999"]').classList.contains('is-unavailable'));
-        assert.equal(page.document.querySelectorAll('input[data-compare]').length, 2);
-        const sort = page.document.querySelector('[data-favorites-sort]');
-        sort.value = 'price-asc';
-        sort.dispatchEvent(new page.window.Event('change'));
-        assert.deepEqual(page.names().slice(0, 2), ['Chuột Logitech', 'Laptop Dell']);
+        await until(() => page.$('[data-favorite="p1"]').getAttribute('aria-pressed') === 'true');
+        page.$('[data-favorite="p1"]').click();
+        await until(() => !page.$('[data-favorite="p1"]'));
+        assert.equal(page.$('[data-favorites-total]').textContent, '2');
+        assert.equal(page.$('#favorites-empty').hidden, true);
+        for (const id of ['p2', '999']) {
+            page.$(`[data-favorite="${id}"]`).click();
+            await until(() => !page.$(`[data-favorite="${id}"]`));
+        }
+        assert.equal(page.$('#favorites-empty').hidden, false);
+        assert.equal(page.$('[data-favorites-toolbar]').hidden, true);
     } finally {
         page.close();
     }
 });
 
-test('bỏ thích trên trang Yêu thích thì dòng biến mất; hết mục thì hiện trang trống', async () => {
+test('đổi kiểu sắp xếp thì gửi form để server sắp lại danh sách', async () => {
     const page = favoritesPage();
     try {
-        await until(() => page.document.querySelectorAll('.favorite-row').length === 3);
-        for (const id of ['p1', 'p2', '999']) {
-            page.document.querySelector(`[data-favorite-row="${id}"] [data-favorite]`).click();
-            await until(() => !page.document.querySelector(`[data-favorite-row="${id}"]`));
-        }
-        assert.equal(page.document.getElementById('favorites-empty').hidden, false);
-        assert.equal(page.document.querySelector('[data-favorites-toolbar]').hidden, true);
+        let submitted = 0;
+        page.window.HTMLFormElement.prototype.requestSubmit = function () {
+            submitted++;
+        };
+        await until(() => page.$('[data-favorite="p1"]').getAttribute('aria-pressed') === 'true');
+        const sort = page.$('[data-favorites-sort]');
+        sort.value = 'name';
+        sort.dispatchEvent(new page.window.Event('change', {bubbles: true}));
+        assert.equal(submitted, 1);
     } finally {
         page.close();
     }

@@ -37,6 +37,7 @@ import vn.nhom05.smartstore.user.dto.RegisterRequest;
 import vn.nhom05.smartstore.user.dto.VerificationRequest;
 import vn.nhom05.smartstore.user.dto.VerificationStatus;
 import vn.nhom05.smartstore.user.service.AccountService;
+import vn.nhom05.smartstore.user.service.VerificationService;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -101,9 +102,9 @@ public class AccountController {
                 "message",
                 "Nếu email hoặc số điện thoại đã đăng ký và xác thực, mã đặt lại mật khẩu đã được gửi. Mã hết hạn sau 10"
                         + " phút.");
-        // Thông báo giống nhau dù tài khoản có tồn tại hay không.
+        result.put("resendInSeconds", VerificationService.RESEND_AFTER.toSeconds());
+        // Cả mã trạng thái và các trường phản hồi giống nhau; mã thử chỉ có khi bật reveal-code.
         accounts.requestPasswordReset(body.identifier()).ifPresent(sent -> {
-            result.put("resendInSeconds", sent.resendInSeconds());
             if (sent.revealedCode() != null) result.put("revealedCode", sent.revealedCode());
         });
         return result;

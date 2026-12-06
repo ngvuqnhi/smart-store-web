@@ -15,6 +15,7 @@ public record Product(
         List<Spec> specs,
         String specsFrom,
         List<Offer> offers,
+        List<ProductVariant> variants,
         String topCategoryId,
         String topCategoryName) {
     @JsonProperty

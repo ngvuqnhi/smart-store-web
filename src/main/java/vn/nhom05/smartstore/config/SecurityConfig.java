@@ -5,6 +5,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.context.annotation.Bean;
@@ -159,7 +161,12 @@ public class SecurityConfig {
                         res.setCharacterEncoding("UTF-8");
                         res.setContentType("application/json");
                         res.getWriter().write("{\"message\":\"Bạn cần đăng nhập.\"}");
-                    } else res.sendRedirect(req.getContextPath() + "/login");
+                    } else {
+                        String target =
+                                req.getRequestURI() + (req.getQueryString() == null ? "" : "?" + req.getQueryString());
+                        res.sendRedirect(req.getContextPath() + "/login?next="
+                                + URLEncoder.encode(target, StandardCharsets.UTF_8));
+                    }
                 })
                 .accessDeniedHandler((req, res, ex) -> {
                     if (ex instanceof CsrfException

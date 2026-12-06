@@ -89,6 +89,7 @@
         }
         async function send(path, method, body) {
             try {
+                if (typeof body === 'function') body = body();
                 cart = await api.request('/api/v1/cart' + path, {method, body});
                 render();
                 window.storeToast?.('Đã lưu giỏ nhu cầu.');
@@ -114,16 +115,16 @@
             const button = event.target.closest('[data-add-cart]');
             if (!button || button.disabled) return;
             if (!api.state.user) {
-                location.href = '/login';
+                api.navigate(api.authUrl('/login'));
                 return;
             }
             button.disabled = true;
             try {
                 await cartReady;
                 const offer = button.dataset.addCart;
-                const old = cart.items.find(i => i.offerId === offer);
-                const saved = await mutate('/items/' + offer, 'PUT', {
-                    quantity: Math.min(99, (old?.quantity || 0) + 1),
+                const saved = await mutate('/items/' + offer, 'PUT', () => {
+                    const old = cart.items.find(i => i.offerId === offer);
+                    return {quantity: Math.min(99, (old?.quantity || 0) + 1)};
                 });
                 if (saved) window.storeTrack?.('add_to_cart', {offer});
             } catch (error) {

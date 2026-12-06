@@ -41,7 +41,7 @@
             if (!api.state.user) {
                 log.replaceChildren(api.element('p', 'Đăng nhập để lưu và tiếp tục hội thoại.'));
                 const link = api.element('a', 'Đăng nhập');
-                link.href = '/login';
+                link.href = api.authUrl('/login');
                 log.append(link);
                 return;
             }
@@ -79,7 +79,7 @@
         form.addEventListener('submit', async event => {
             event.preventDefault();
             if (!api.state.user) {
-                location.href = '/login';
+                api.navigate(api.authUrl('/login'));
                 return;
             }
             const content = input.value.trim();

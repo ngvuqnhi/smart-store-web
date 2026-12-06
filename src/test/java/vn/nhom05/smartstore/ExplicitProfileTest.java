@@ -177,8 +177,8 @@ class ExplicitProfileTest {
         mvc.perform(get("/api/v1/me/explicit-profile").session(admin)).andExpect(status().isForbidden());
         mvc.perform(get("/onboarding").session(admin)).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/me/explicit-profile")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/onboarding")).andExpect(redirectedUrl("/login"));
-        mvc.perform(get("/profile/preferences")).andExpect(redirectedUrl("/login"));
+        mvc.perform(get("/onboarding")).andExpect(redirectedUrl("/login?next=%2Fonboarding"));
+        mvc.perform(get("/profile/preferences")).andExpect(redirectedUrl("/login?next=%2Fprofile%2Fpreferences"));
         Login a = customer();
         mvc.perform(get("/onboarding").session(a.session()))
                 .andExpect(status().isOk())

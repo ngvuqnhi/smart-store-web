@@ -1,5 +1,6 @@
 package vn.nhom05.smartstore.home.controller;
 
+import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -7,6 +8,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
+import vn.nhom05.smartstore.product.dto.CatalogFilter;
 import vn.nhom05.smartstore.product.service.CatalogService;
 
 @Controller
@@ -45,10 +47,27 @@ public class StorefrontController {
             @RequestParam(defaultValue = "") String category,
             @RequestParam(defaultValue = "featured") String sort,
             @RequestParam(defaultValue = "false") boolean inStock,
+            @RequestParam(required = false) String brand,
+            @RequestParam(required = false) Integer ram,
+            @RequestParam(required = false) Integer storage,
+            @RequestParam(required = false) String cpu,
+            @RequestParam(required = false) String gpu,
+            @RequestParam(required = false) String supplier,
+            @RequestParam(required = false) BigDecimal minPrice,
+            @RequestParam(required = false) BigDecimal maxPrice,
             @RequestParam(defaultValue = "0") int page,
             Model model) {
         model.addAttribute("categories", catalog.categories());
-        model.addAttribute("result", catalog.page(q, category, sort, inStock, page, PRODUCTS_PER_PAGE));
+        var filters = new CatalogFilter(brand, ram, storage, cpu, gpu, supplier, minPrice, maxPrice);
+        var result = catalog.page(q, category, sort, inStock, page, PRODUCTS_PER_PAGE, filters);
+        model.addAttribute("result", result);
+        model.addAttribute("filters", filters);
+        model.addAttribute("facets", catalog.facets(q, category));
+        model.addAttribute("suppliers", catalog.suppliers());
+        model.addAttribute(
+                "hasOldPrices",
+                result.items().stream()
+                        .anyMatch(p -> !p.bestOffer().freshness().state().equals("recent")));
         model.addAttribute("q", q);
         model.addAttribute("category", category);
         model.addAttribute("categoryName", catalog.categoryName(category));
@@ -62,6 +81,8 @@ public class StorefrontController {
         var product = catalog.product(id);
         model.addAttribute("product", product);
         model.addAttribute("products", catalog.related(product, 4));
+        model.addAttribute("specSections", catalog.specSections(product.specs()));
+        model.addAttribute("warranties", catalog.warranties(product));
         return page(model, product.name(), "products", "product/detail");
     }
 
@@ -97,11 +118,6 @@ public class StorefrontController {
     @GetMapping("/cart")
     String cart(Model model) {
         return page(model, "Giỏ nhu cầu mua sắm", "cart", "cart/index");
-    }
-
-    @GetMapping("/favorites")
-    String favorites(Model model) {
-        return page(model, "Sản phẩm yêu thích", "favorites", "user/favorites");
     }
 
     @GetMapping("/compare")

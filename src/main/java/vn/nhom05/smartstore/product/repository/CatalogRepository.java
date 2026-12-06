@@ -307,6 +307,21 @@ public class CatalogRepository {
                 specNames.toArray());
     }
 
+    public List<SpecValue> specValues(Collection<Long> productKeys, Collection<String> specNames) {
+        if (productKeys.isEmpty() || specNames.isEmpty()) return List.of();
+        List<Object> args = new ArrayList<>(productKeys);
+        args.addAll(specNames);
+        return db.query(
+                "SELECT product_key, spec_name, coalesce(raw_value, normalized_value) AS value"
+                        + " FROM public.product_specifications"
+                        + " WHERE product_key IN (" + placeholders(productKeys.size()) + ")"
+                        + " AND spec_name IN (" + placeholders(specNames.size()) + ")"
+                        + " AND coalesce(raw_value, normalized_value) IS NOT NULL"
+                        + " ORDER BY product_key, product_spec_key",
+                (r, n) -> new SpecValue(r.getLong("product_key"), r.getString("spec_name"), r.getString("value")),
+                args.toArray());
+    }
+
     public List<Offer> buyableOffers(Collection<Long> productKeys, BigDecimal maxBudget) {
         if (productKeys.isEmpty()) return List.of();
         List<Object> args = new ArrayList<>(productKeys);

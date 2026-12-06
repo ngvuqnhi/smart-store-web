@@ -748,7 +748,7 @@ class BackendIntegrationTest {
         mvc.perform(get("/api/v1/products/" + laptopId()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.offers", hasSize(6)))
-                .andExpect(jsonPath("$.variants").doesNotExist());
+                .andExpect(jsonPath("$.variants", hasSize(2)));
         mvc.perform(get("/api/v1/offers/" + available() + "/history"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)));

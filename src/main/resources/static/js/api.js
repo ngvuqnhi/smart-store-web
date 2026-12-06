@@ -47,7 +47,7 @@
         }
         document.documentElement.classList.toggle('is-admin', isAdmin());
         const surveyPending = state.user?.role === 'CUSTOMER' && state.user.explicitProfileCompleted === false;
-        if (surveyPending && location.pathname !== '/onboarding') window.storeApi.navigate('/onboarding');
+        if (surveyPending && location.pathname !== '/onboarding') window.storeApi.navigate(authUrl('/onboarding'));
         return state;
     })();
     ready.catch(error => window.storeToast?.(error.message));
@@ -55,7 +55,30 @@
         return state.user?.role === 'ADMIN';
     }
     const navigate = url => window.location.assign(url);
-    const landing = result =>
-        result?.role === 'ADMIN' ? '/admin' : result?.explicitProfileCompleted === false ? '/onboarding' : '/profile';
-    window.storeApi = {state, request, money, element, ready, isAdmin, navigate, landing};
+    const AUTH_PAGE = /^\/(login|register|verify|forgot-password|onboarding)(\/|$)/;
+    const CUSTOMER_PAGE = /^\/(favorites|cart|profile\/preferences)(\/|$)/;
+    function safePath(value) {
+        if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return null;
+        return AUTH_PAGE.test(value.split(/[?#]/)[0]) ? null : value;
+    }
+    function nextPath() {
+        return safePath(new URLSearchParams(location.search).get('next'));
+    }
+    function authUrl(path, params = {}) {
+        const query = new URLSearchParams(params);
+        const back = AUTH_PAGE.test(location.pathname) ? nextPath() : safePath(location.pathname + location.search);
+        if (back && back !== '/') query.set('next', back);
+        const text = query.toString();
+        return text ? path + '?' + text : path;
+    }
+    function landing(result) {
+        const next = nextPath();
+        if (result?.role === 'ADMIN') return next && !CUSTOMER_PAGE.test(next) ? next : '/admin';
+        if (result?.explicitProfileCompleted === false) return authUrl('/onboarding');
+        return next || '/';
+    }
+    for (const link of document.querySelectorAll('a[href="/login"], a[href="/register"]')) {
+        link.setAttribute('href', authUrl(link.getAttribute('href')));
+    }
+    window.storeApi = {state, request, money, element, ready, isAdmin, navigate, landing, nextPath, authUrl};
 })();

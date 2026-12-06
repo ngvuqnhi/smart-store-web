@@ -1,89 +1,100 @@
-# Kiến trúc Smart Store Web
+# Kiến trúc
 
-Đối chiếu code và cấu hình ngày **01/12/2026**.
-
-Backend hiện chạy trên Java 21, Spring Boot 3.5, Spring MVC/Thymeleaf, Spring Security, JDBC, Flyway và PostgreSQL 14+ (Compose dùng 16.6; lượt kiểm thử local dùng 14.19). Production đọc catalog thật trên database dùng chung Neon (database `web_app`, schema `public` của pipeline; chuyển từ Supabase ngày 24/11); dev/test dùng bản sao cùng cấu trúc với dữ liệu mẫu. AI vẫn là tích hợp đang chờ.
+Java 21, Spring Boot 3.5 (Spring MVC, Thymeleaf, Spring Security), JDBC, Flyway, PostgreSQL 14+. Môi trường chung dùng database `web_app` trên Neon: catalog trong schema `public` do pipeline ghi, dữ liệu của web trong schema `app`. Dev và test dùng PostgreSQL trên máy với bản sao cùng cấu trúc catalog.
 
 ```text
 Trình duyệt ──HTML / JSON + session + CSRF──> Spring Boot
                                                │
                          ┌─────────────────────┼──────────────────────┐
                          ↓                     ↓                      ↓
-              public.* (pipeline)            app.*           Provider gợi ý/chat
-                catalog chỉ đọc        dữ liệu cá nhân ghi      bộ lọc/kịch bản
-                ↑            ↑                 │
-  Neon web_app (prod) db/dev/V5 (dev/test)     └── events chờ gửi DE
+              public.* (pipeline)            app.*           Provider đề xuất/chat
+                catalog chỉ đọc        dữ liệu của web          bộ lọc / kịch bản
 ```
 
-## Các lớp và trách nhiệm
+## Cấu trúc mã nguồn
 
 Backend theo MVC, chia theo chức năng; mỗi chức năng có cùng các lớp:
 
 ```text
 vn.nhom05.smartstore.<chức năng>
-├── controller/   nhận request, lấy tài khoản/phiên, gọi service, trả kết quả (không SQL, không nghiệp vụ)
+├── controller/   nhận request, lấy tài khoản từ phiên, gọi service (không SQL, không nghiệp vụ)
 ├── service/      nghiệp vụ: kiểm tra dữ liệu, quyền sở hữu, transaction, gọi provider
 ├── repository/   SQL duy nhất ở đây (JdbcTemplate, tham số hóa)
 ├── dto/          record request/response
-└── provider/     điểm thay nguồn bên ngoài (recommendation, chatbot: AI; user: gửi email/SMS)
+└── provider/     điểm thay nguồn bên ngoài (AI, gửi email/SMS)
 ```
 
-| Chức năng | Trách nhiệm hiện tại |
+| Chức năng | Trách nhiệm |
 | --- | --- |
-| `home/controller` | Render trang Thymeleaf qua `CatalogService`. |
-| `product` | So sánh thông số tối đa 3 sản phẩm (`CatalogService.compare`, trang `/compare`). Catalog từ schema `public` của pipeline: chỉ mục tìm kiếm trong bộ nhớ (`CatalogIndex`), sản phẩm, chào bán, lịch sử giá, URL chuyển trang; không ghi catalog. |
-| `user`, `config` | BCrypt, đăng nhập bằng email hoặc số điện thoại qua API, session, CSRF, role/status được đọc lại mỗi request. Xác thực tài khoản bằng mã 6 chữ số (`VerificationService`): đăng ký, quên mật khẩu, đổi email/số điện thoại; mã chỉ lưu bản băm. `CodeSender` là điểm gửi email/SMS, hiện `SimulatedCodeSender` chỉ ghi log. |
-| `cart` | Giỏ tài khoản, khóa dòng giỏ khi upsert, số lượng nhu cầu; không suy ra tồn kho số lượng. Món không khả dụng (hết hàng, chưa có giá, nhà bán ẩn, tin đã rời catalog) được giữ, xếp cuối, không tính vào tổng. |
-| `tracking` | Kiểm tra batch, đối chiếu product–offer, gắn user từ phiên, chống trùng bằng UUID. |
-| `recommendation` | Lọc theo danh mục/ngân sách/bộ lọc; gọi provider ngoài transaction rồi lưu request/result trong một transaction. Provider chưa nối AI. |
-| `chatbot` | Kiểm tra chủ sở hữu; lưu tin khách, gọi provider ngoài transaction, rồi lưu trả lời (khóa hội thoại khi ghi để đảm bảo sequence_no). Chỉ gắn thẻ cho mã sản phẩm đang bán. |
-| `admin` | Thống kê, quản lý quyền/trạng thái tài khoản, kiểm tra độ mới catalog. Không chỉnh giá. |
-| `favorite` | Sản phẩm yêu thích theo tài khoản (lưu, bỏ, xem lại; tối đa 500). Thẻ sản phẩm lấy qua `CatalogService.cardsOf`; mục đã rời catalog vẫn giữ để khách tự bỏ. |
-| `preference` | Hồ sơ sở thích (khảo sát 4 câu, Explicit Profile v1): lĩnh vực và ngân sách là danh sách cố định, danh mục và thương hiệu kiểm tra theo catalog (`CatalogService.categoryByCode`, `brands`). Lưu nguyên câu trả lời người dùng chọn, không suy đoán. API nội bộ cho AI xác thực bằng token dịch vụ, không dùng phiên. |
-| `common` | Định dạng lỗi API, `ApiException`, JSON, định dạng tiền/tìm kiếm, khóa phiên. |
+| `home` | Render các trang storefront (danh sách, chi tiết, so sánh, nhà cung cấp, giỏ, tài khoản) |
+| `product` | Đọc catalog `public`: chỉ mục tìm kiếm trong bộ nhớ (`CatalogIndex`), chi tiết sản phẩm, chào bán, lịch sử giá, chuyển trang nhà bán; nhóm thông số (`specSections`), bảo hành theo nhà bán (`warranties`), so sánh tối đa 3 sản phẩm (`compare`). Không ghi catalog |
+| `user`, `config` | Đăng ký, xác thực bằng mã (`VerificationService`, gửi qua `CodeSender`), đăng nhập bằng email hoặc số điện thoại, hồ sơ, đổi email/số điện thoại/mật khẩu; Spring Security, CSRF, BCrypt |
+| `cart` | Giỏ theo tài khoản, số lượng nhu cầu; giữ món không khả dụng ở cuối giỏ |
+| `favorite` | Sản phẩm yêu thích (tối đa 500); trang `/favorites` render phía máy chủ bằng thẻ sản phẩm dùng chung, sắp xếp ở service |
+| `preference` | Hồ sơ sở thích (khảo sát 4 câu); kiểm tra mã danh mục và thương hiệu theo catalog; API nội bộ cho AI xác thực bằng token dịch vụ |
+| `tracking` | Nhận batch sự kiện, gắn tài khoản từ phiên, chống trùng bằng UUID |
+| `recommendation` | Lọc ứng viên trên chỉ mục, kiểm tra lại giá trên database; gọi provider ngoài transaction rồi lưu yêu cầu và kết quả |
+| `chatbot` | Hội thoại theo tài khoản; lưu tin USER, gọi provider ngoài transaction, lưu trả lời và thẻ sản phẩm |
+| `admin` | Thống kê, quản lý vai trò/trạng thái tài khoản, độ mới catalog theo nhà bán |
+| `common` | Lỗi API, định dạng tiền và chuỗi tìm kiếm, tên hiển thị tiếng Việt cho danh mục và nhà bán |
 
-`ArchitectureTest` kiểm tra quy ước này mỗi lần `./mvnw verify`: chỉ repository dùng JdbcTemplate, controller không gọi thẳng repository, service không đọc HttpSession/request, mọi lớp nằm đúng thư mục lớp, không import `*`.
+`ArchitectureTest` kiểm tra quy ước mỗi lần `./mvnw verify`: chỉ repository dùng JdbcTemplate, controller không gọi repository, service không đọc HTTP request, các chức năng gọi service của nhau chứ không dùng repository của chức năng khác, không import `*`. Flyway là nguồn DDL duy nhất.
 
-SQL dùng tham số; Flyway là nguồn DDL duy nhất. DTO catalog được dùng chung cho JSON và Thymeleaf. JSON giữ nguyên hợp đồng cũ: một số response (lịch sử đề xuất, hội thoại, admin) dùng khóa snake_case qua `@JsonNaming`. 
+## Đọc catalog
 
-### Đọc catalog nhanh với ~30 nghìn sản phẩm
+- **Chỉ mục trong bộ nhớ (`CatalogIndex`).** Nạp khi khởi động và làm mới nền theo `app.catalog-refresh` (mặc định 10 phút); lỗi làm mới thì giữ bản cũ. Mỗi sản phẩm giữ vài trường: tên đã bỏ dấu, danh mục, giá, số nhà bán, tình trạng, cấu hình đã đọc. Tìm kiếm, lọc, sắp xếp, đếm và phân trang chạy trên chỉ mục.
+- **Database chỉ cho phần hiển thị.** Trang danh sách một truy vấn lấy chào bán tốt nhất của đúng các sản phẩm trên trang; trang chi tiết vài truy vấn theo khóa (sản phẩm, chào bán, ảnh, thông số, bảo hành).
+- **So sánh trực tiếp trên cột bigint** của pipeline để dùng index. Bảng `app` lưu mã dạng chữ nên khi ghép bảng thì đổi kiểu phía `app`.
+- **Quy đổi dữ liệu pipeline** gom ở `CatalogRepository`: giá 0 là chưa có giá; `is_pre_order`, `stock_status`, `stock_quantity` quyết định tình trạng. `is_active`/`is_current` là cờ chất lượng của bản Gold, không phải trạng thái bán, nên web không lọc theo hai cờ này; chỉ ẩn chào bán khi nhà bán bị tắt (`retailers.is_active`).
+- **Cấu hình (`ProductConfig`).** RAM và ổ cứng đọc từ thông số (tên tiếng Việt hoặc mã của CellphoneS), thiếu thì đọc từ tên theo vị trí trong dãy cấu hình; CPU (kể cả `Ultra 5-225H`, `Core 7-240H`), kích thước màn hình (`27 inch`, `23.8Inch`, `65"`, `15.6″`) và kết nối (Wi-Fi, 4G/LTE, 5G, Cellular) đọc từ tên; dãy cấu hình viết gọn `16GD5/ 512G` cũng đọc được. Giá trị không chắc chắn để trống. Hai nhà bán ghi cùng một màn hình khi số tròn và số lẻ lệch dưới 0.6 inch (24 và 23.8) hoặc hai số lẻ lệch 0.1 inch (21.45 và 21.5).
+- **Gom model.** Sản phẩm cùng `product_group_key` là một model, nhưng chỉ so giá các tin cùng cấu hình; nhóm có nhiều tin ở một nhà bán hoặc ghi khác kích thước màn hình, kết nối chỉ giữ các tin trùng mã máy trong tên (`ModelCodes`). Tin trùng tên tuyệt đối của cùng nhà bán (máy trưng bày) được coi là một sản phẩm. Danh sách hiện mỗi model cùng cấu hình một thẻ.
+- **Phiên bản cùng dòng máy (`ProductFamilies`).** Các tin cùng hãng, cùng danh mục có tên giống nhau ngoài dung lượng, kích thước màn hình hoặc kết nối là các phiên bản của một dòng máy: RAM/ổ cứng của laptop, PC; bộ nhớ của điện thoại, ổ lưu trữ; kích thước của tivi, màn hình, màn hình tương tác, túi laptop; Wi-Fi/5G của máy tính bảng. Số inch nằm trong mã máy (Dell P2422H/P2722H, Samsung LS24…/LS27…, LG 43QNED80/55QNED80) cũng được nhận ra; CPU không phải phiên bản (i5-12400 và 12400F là hai CPU). Laptop, PC không ghi dung lượng trong tên được gom theo mã máy: cùng mã gốc, chỉ khác đuôi SKU (`S503MER-514400060W`/`-514400061W`, `X1504MA-BQ…`, `PHN16S-I51-…`); mỗi SKU là một nút dẫn tới đúng thẻ so giá của nó, cấu hình gộp từ mọi tin trong thẻ, CPU/GPU lấy thêm từ thông số `cpu`, `vga` khi tên không ghi. Cùng mã SKU mà khác RAM (bản nâng "– 32GB") là hai phiên bản. Nhãn chỉ ghi chiều khác nhau giữa các phiên bản, ví dụ `65 inch`, `11 inch · 5G · Lưu trữ 256 GB`, `Core i5-14400 · RAM 16 GB · Lưu trữ 512 GB`; SKU trùng cấu hình (khác màu, hệ điều hành) ghi thêm mã SKU. Phiên bản không phá nhóm so giá giữa các nhà bán: một tin chỉ bị tách khỏi nhóm của pipeline khi trong nhóm có tin không ghi rõ cùng dung lượng, CPU, GPU hoặc ghi khác kích thước màn hình, kết nối.
+- **Bộ lọc và độ mới.** Bộ lọc hãng, RAM, bộ nhớ, CPU, GPU, nhà bán, khoảng giá chạy trên chỉ mục; CPU/GPU đọc từ tên, bỏ phụ kiện nhắc tên máy và số nhân GPU. Giá ghi nhận từ 3 ngày trở lên được gắn nhãn "Dữ liệu cũ" (`DataFreshness`).
+- **Nội dung (`ProductContent`, `SpecLabels`).** Thông số dạng mã được dịch theo danh sách cho phép; sản phẩm thiếu thông số mượn của tin cùng model (ghi rõ nguồn). Mô tả HTML đi qua danh sách thẻ an toàn và bỏ từng câu quảng cáo. Ảnh dùng chung cho nhiều sản phẩm khác tên (logo, banner) bị bỏ.
+- **Danh mục.** Hai bộ danh mục của pipeline được gộp theo tên tiếng Việt; lọc theo mục gộp gồm mọi danh mục cùng tên và toàn bộ danh mục hậu duệ, có kiểm tra đã thăm để không lặp vô hạn nếu dữ liệu có chu trình. Không viết cứng khóa vì pipeline cấp lại khóa khi nạp lại.
+- **Dev/test cùng cấu trúc production.** `db/dev/V5__public_catalog_mirror.sql` dựng các bảng `public` từ dữ liệu mẫu, gồm cả các trường hợp khó của dữ liệu thật, để test chạy đúng câu SQL của production.
 
-- **Chỉ mục trong bộ nhớ (`CatalogIndex`)**: mỗi sản phẩm vài trường (tên đã bỏ dấu, danh mục, giá thấp nhất, giá mua được thấp nhất để sắp xếp đúng giá trên thẻ, số nhà bán, còn hàng, danh sách nhà bán, cấu hình RAM/ổ cứng/CPU đã đọc bằng `ProductConfig`). Nạp sẵn ngay khi ứng dụng khởi động (~1,4 giây trên Neon khi khởi động ngày 24/11; trước đó 3–9 giây trên Supabase gói Nano khi dữ liệu chưa có sẵn trong bộ nhớ) và làm mới nền định kỳ `app.catalog-refresh` (mặc định 10 phút); lỗi làm mới thì giữ bản cũ. Tìm kiếm không dấu, lọc, sắp xếp, đếm, phân trang và kiểm tra mã sản phẩm của sự kiện chạy trên chỉ mục trong vài mili giây.
-- **Đề xuất**: lọc ứng viên trên chỉ mục (mua được, danh mục, giá mua được thấp nhất, thương hiệu, RAM/ổ cứng so với cấu hình đã đọc qua `SpecMatch`), rồi database kiểm tra chính xác giá và tình trạng từng chào bán theo lô 50 sản phẩm rẻ nhất, dừng khi lô sau không thể rẻ hơn. Trên Supabase gói Nano (trước 24/11), thiếu RAM và bảng thông số bị phình làm truy vấn quét cả danh mục mất 5–11 giây; cách này còn 0,1–0,6 giây.
-- **Database chỉ cho phần hiển thị**: mỗi trang danh sách một truy vấn lấy chào bán tốt nhất của đúng 24 sản phẩm; trang chi tiết bốn truy vấn theo khóa (sản phẩm, chào bán, ảnh, thông số); trang nhà bán một truy vấn cho các sản phẩm của trang.
-- **Luôn so sánh trực tiếp trên cột bigint** của pipeline để dùng index (ép kiểu cột, ví dụ `listing_key::text = ?`, làm truy vấn chậm hơn ~700 lần). Bảng `app` lưu mã dạng chữ nên khi ghép bảng thì đổi kiểu phía `app` (`CASE WHEN x ~ '^[0-9]+$' THEN x::bigint END`).
-- **Quy đổi dữ liệu pipeline** gom ở `CatalogRepository.PRICE`/`AVAILABILITY` (giá 0 là chưa có giá; `REPORTED` + số lượng là còn/hết hàng). Nội dung crawl được làm sạch ở `ProductContent`: mô tả HTML qua danh sách thẻ an toàn (jsoup), tách ô nhiều URL ảnh, chỉ hiện thông số đã chuẩn hóa hoặc thông số thô có tên đọc được.
-- **Dev/test cùng cấu trúc production**: `db/dev/V5__public_catalog_mirror.sql` dựng các bảng `public` (khóa bigint, `product_catalog_current`, cùng index) từ dữ liệu mẫu, gồm cả các trường hợp khó của dữ liệu thật, để test chạy đúng câu SQL của production. `V5_1` cập nhật theo dữ liệu ngày 21/11: trạng thái danh mục `CONFIGURED_UNVERIFIED`/`UNKNOWN` và danh mục gốc không có cha nhưng có sản phẩm.
-- **Cấu hình (`ProductConfig`)**: RAM và ổ cứng lấy từ thông số của pipeline (tên tiếng Việt hoặc mã CellphoneS như `laptop_ram`, `o_cung_laptop`, cùng bảng tên với trang chi tiết), thiếu thì đọc tên theo vị trí: dãy cấu hình "(i5/ 16GB/ 512GB SSD)" có mục đầu là RAM, dung lượng đi với SSD/HDD là ổ cứng; bỏ bộ nhớ card đồ họa (RTX 3050 6GB). CPU chỉ đọc tên (i5-1235u, ultra7-255u, r5-3500u) vì thông số CPU mỗi nhà bán ghi một kiểu. Giá trị không chắc chắn để trống: hai tin chỉ khác cấu hình khi cùng biết một thuộc tính mà giá trị khác nhau.
-- **So sánh giá theo model và cấu hình (`product_group_key`)**: pipeline tạo một sản phẩm cho mỗi trang nhà bán (một listing) và gom cùng model vào `product_groups`, nên theo hướng dẫn của nhóm dữ liệu, web coi các sản phẩm cùng `product_group_key` là một model, **nhưng chỉ so giá các tin cùng cấu hình**: nhóm có tin mâu thuẫn RAM/ổ cứng/CPU được tách thành từng cấu hình, tin không rõ cấu hình trong nhóm như vậy hiển thị riêng, để không mượn giá hay thông số của cấu hình khác (dữ liệu 24/11: 2/346 nhóm, ví dụ Acer Aspire Lite 14 bản 8GB và 16GB). Danh sách, tìm kiếm, trang chủ và "Có thể bạn quan tâm" hiện **mỗi model cùng cấu hình một thẻ** (ghi số nơi bán và giá tốt nhất); số sản phẩm của danh mục cũng đếm theo model để khớp danh sách. Trang chi tiết hiện giá của chính nhà bán đang xem ở khung đầu trang và chào bán của cả model (mỗi listing giữ nhà bán, URL riêng, giá tăng dần, thời điểm ghi nhận `observed_at` theo giờ Việt Nam); thẻ sản phẩm lấy số nhà bán và giá tốt nhất của cả model; trang so sánh mỗi model một dòng. Nhóm có một nhà bán xuất hiện hai lần là gom nhầm nhiều model/cấu hình (ngày 21/11 có 9/146 nhóm, ví dụ "HP EliteBook 6 G1i" gom 35 sản phẩm): web tách theo mã máy đầy đủ trong tên (`ModelCodes`, ví dụ BQ9M6PT, 21QX00LJVN), chỉ ghép hai nhà bán khác nhau có cùng mã và mã đó không lặp ở hai sản phẩm của cùng một nhà bán; phần không tách được hiển thị riêng. Tin của **cùng một nhà bán trùng tên tuyệt đối** (Phong Vũ đăng mỗi máy trưng bày/demo thành một SKU: 1.107 sản phẩm trong 298 nhóm tên, ví dụ 25 tin "Màn hình LCD ASUS VY249HGR") được coi là một sản phẩm: cùng thẻ, và bảng giá giữ **mỗi nhà bán một dòng** (tin đang xem, nếu không thì tin mua được rẻ nhất); tin trùng tên chưa có nhóm cũng gộp thành một thẻ. Dữ liệu mẫu có nhiều listing trên một sản phẩm vẫn chạy như cũ.
-- **Không dùng `is_active`/`is_current` làm trạng thái bán** (nhóm dữ liệu xác nhận 22/11): đó là cờ chất lượng của bản Gold (quan sát valid, VERIFIED, không xung đột, phân loại được). Một nguồn crawl lỗi làm cả nguồn thành false (FPT Shop, Phong Vũ) trong khi sản phẩm vẫn bán trên sàn, và cờ đổi theo từng lần chạy Gold. Web hiện mọi sản phẩm/listing; giá và tình trạng lấy từ quan sát hiện hành nếu có, không thì quan sát mới nhất (`CatalogRepository.LATEST_SNAPSHOT`), luôn kèm thời điểm ghi nhận; tình trạng bán lấy từ `is_pre_order`, `stock_status`, `stock_quantity`. Chỉ ẩn chào bán khi nhà bán bị tắt (`retailers.is_active`).
-- **Thông số và mô tả**: mỗi nhà bán có dữ liệu khác nhau (Phúc Anh/Thuận/Hoàng Hà/FPT: bảng thông số tên tiếng Việt; CellphoneS: thông số tên dạng mã như `laptop_ram`, mô tả trống; Phong Vũ: chỉ có mô tả, pipeline chưa lấy bảng thông số). Web dịch mã của CellphoneS theo danh sách cho phép (`SpecLabels`, mã khác như `url_path`, `flash_sale_price` bị bỏ), lấy "điểm nổi bật" (`key_selling_points`) làm mô tả khi trống, và mượn bảng thông số của tin đăng cùng model khi sản phẩm không có (ghi rõ nguồn). Trường `description` không đồng đều nên trang chi tiết gọi là **"Thông tin thêm"** và ghi nhà bán đã đăng; `ProductContent` bỏ từng câu quảng cáo: banner khuyến mãi hết hạn (CellphoneS: 2.267/2.455 mô tả và `short_description`), giá lúc crawl, giao hàng, câu SEO "Mua … giá rẻ … free ship" (Hoàng Hà, FPT Shop), AppleCare+, "Test", dòng "TẠI ĐÂY"; dòng gạch đầu dòng thành danh sách; còn dưới 20 ký tự hoặc chỉ lặp tên thì ẩn mục.
-- **Ảnh**: ảnh dùng chung cho từ 20 sản phẩm khác tên trở lên là logo/banner của trang mà crawler lấy nhầm (FPT Shop: cả 195 tin là logo hoặc banner đầu trang) nên bị bỏ (`CatalogIndex.siteImages`); tin không còn ảnh mượn ảnh của tin cùng model, không có thì hiện khung trống. Thẻ sản phẩm dùng bản thu nhỏ của CDN CellphoneS (`/358x/`, ~20 KB thay vì PNG gốc tới 735 KB; trang danh sách trước đó tải ~5,8 MB ảnh). "Có thể bạn quan tâm" ưu tiên còn hàng rồi giá gần sản phẩm đang xem.
-- **Danh mục trùng tên được gộp**: pipeline có hai bộ danh mục (cấu hình và gốc nhà bán), nhiều mục cùng tên tiếng Việt (`computer_components`/`components`/`pc_components` đều là "Linh kiện máy tính"). Web gộp mục cùng tên thành một, mã đại diện là khóa nhỏ nhất; lọc theo mục gộp gồm mọi danh mục cùng tên và danh mục con, mã cũ vẫn dùng được.
-- **Danh mục**: không lọc theo giá trị "đang dùng" của `category_status` (pipeline đã đổi từ `active` sang `CONFIGURED_UNVERIFIED`/`UNKNOWN`), chỉ bỏ danh mục ngừng dùng. Link trên giao diện lấy từ dữ liệu, không ghi cứng khóa danh mục vì pipeline có thể cấp lại khóa khi nạp lại.
+## Trang chi tiết sản phẩm
 
-## Phiên và quyền
+Thanh thông tin nhanh dưới tên sản phẩm gồm năm mục:
 
-Session JSESSIONID ở bộ nhớ ứng dụng; cookie HttpOnly, SameSite=Lax, Secure ở prod. Tài khoản chưa xác thực email lẫn số điện thoại không đăng nhập được (xác thực một trong hai là đủ, người dùng chọn): `DaoAuthenticationProvider` kiểm tra sau khi mật khẩu đúng (mật khẩu sai vẫn chỉ trả 401, không lộ trạng thái), ghi mã tài khoản vào phiên ở trạng thái chờ xác thực và trả 403 `verificationRequired`. Xác thực xong thì web tự đăng nhập và đổi mã phiên. Tài khoản tạo trước ngày 25/11 (V6) và hai tài khoản thử được coi là đã xác thực email. Trang HTML công khai theo GET, trừ `/cart`, `/profile` (cùng các trang đổi riêng `/profile/email`, `/profile/phone`, `/profile/password`, `/profile/verify`), `/admin`, cùng `/favorites`, `/onboarding` và `/profile/preferences` (khảo sát sở thích, chỉ khách hàng; khách hàng chưa làm khảo sát được giao diện đưa tới `/onboarding`); đường dẫn lạ trả trang 404, tham số sai trả trang 4xx (`templates/error`). Vai trò/trạng thái tài khoản được đọc lại mỗi request, trừ CSS/JS/ảnh (mỗi trang ~10 tệp, database ở xa). Tất cả thao tác ghi, kể cả login và register, cần CSRF. Trang HTML riêng tư chuyển tới `/login`; API trả 401. Account ID lấy từ phiên, không nhận userId/role từ body đăng ký hoặc API cá nhân. Khóa hoặc hạ quyền được áp dụng cho phiên đang dùng. Phiên mất khi restart; dữ liệu nghiệp vụ vẫn lưu DB.
+| Mục | Hành vi |
+| --- | --- |
+| Mô tả | Cuộn tới mục "Mô tả sản phẩm" (chỉ hiện khi có mô tả) |
+| Thông số | Mở hộp thoại thông số đầy đủ, chia nhóm theo cùng bộ từ khóa với trang so sánh |
+| So sánh | Thêm sản phẩm vào thanh so sánh |
+| Bảo hành | Mở hộp thoại bảo hành theo từng nhà bán của cùng model, đọc từ `product_specifications` (`warranty_information`, `Bảo hành`, `Bảo hành chi tiết`, `Thời gian bảo hành`); nhà bán đang xem đứng đầu, kèm link tới trang nhà bán |
+| Yêu thích | Lưu hoặc bỏ sản phẩm yêu thích |
 
-Quy tắc đọc/ghi hiện được thực hiện trong code, chưa cưỡng chế bằng credential riêng: catalog `public` chỉ được runtime đọc, dù role `webui_app` là chủ mọi bảng trong `web_app`; seed dev/test mô phỏng dữ liệu đầu ra pipeline. Schema `serving` trong V1 là thiết kế cũ, web không còn đọc. Ở local và trên Neon, cùng một tài khoản DB chạy Flyway và ứng dụng. Khi triển khai thật phải tách credential migration/pipeline/runtime và cấp SELECT cho runtime trên catalog `public`. Các bảng `public` chép từ Supabase còn bật RLS không policy (chủ bảng không bị chặn); không đưa password database vào frontend.
+Hộp thoại dùng phần tử `<dialog>` gốc của trình duyệt (`main.js`): đóng bằng nút ✕, phím Esc hoặc bấm ra ngoài; trên điện thoại hiển thị dạng bảng trượt từ dưới lên.
+
+## Phiên, quyền và điều hướng
+
+- Session JSESSIONID trong bộ nhớ ứng dụng, hết hạn sau 30 phút; cookie HttpOnly, SameSite=Lax, Secure ở `prod`. Mọi thao tác ghi, kể cả đăng nhập và đăng ký, cần CSRF. Form tài khoản khai báo `method="post"` để mật khẩu, mã và email không bao giờ nằm trên URL.
+- Vai trò và trạng thái tài khoản được đọc lại mỗi request (trừ tài nguyên tĩnh) để khóa hoặc hạ quyền có hiệu lực ngay. Mã tài khoản lấy từ phiên, không nhận từ body.
+- Tài khoản chưa xác thực email lẫn số điện thoại không đăng nhập được: kiểm tra chạy sau khi mật khẩu đúng, nên mật khẩu sai vẫn chỉ trả 401.
+- Trang công khai theo GET, trừ `/cart`, `/favorites`, `/profile/**`, `/onboarding`, `/admin`. Trang riêng tư khi chưa đăng nhập chuyển tới `/login?next=<trang đang mở>`; API trả 401.
+- **Sau khi đăng nhập hoặc đăng ký**, giao diện quay lại trang trong tham số `next`; tham số được giữ qua các bước xác thực, khảo sát sở thích và quên mật khẩu. Chỉ chấp nhận đường dẫn nội bộ (bắt đầu bằng `/`, không phải `//`), bỏ qua các trang đăng nhập/đăng ký. Không có `next` thì khách hàng về trang chủ, admin vào `/admin`; admin không được đưa tới trang chỉ dành cho khách hàng.
+- Khách hàng chưa làm khảo sát sở thích được đưa tới `/onboarding?next=<trang đang mở>` từ mọi trang.
 
 ## Trình duyệt
 
-`api.js` lấy CSRF và tài khoản hiện tại, truyền cookie cùng nguồn, xử lý lỗi. Tiền JSON là chuỗi decimal; formatter dùng BigInt cho phần nguyên để tránh mất chính xác. `account.js`, `cart.js`, `recommendation.js`, `chatbot.js` gọi API thật. `tracking.js` giữ hàng đợi tạm trong sessionStorage, gửi UUID cố định, bỏ những bản đã được xác nhận. Không còn giỏ hoặc lịch sử cá nhân chính trong localStorage. Hàng đợi tracking là tạm thời, không bảo đảm giao nhận; đọc [tracking-events.md](tracking-events.md) về giới hạn owner/session và opt-out. Thêm vào giỏ chờ dữ liệu giỏ ban đầu tải xong trước khi tính số lượng mới.
+| Script | Vai trò |
+| --- | --- |
+| `api.js` | CSRF, tài khoản hiện tại, gọi API, định dạng tiền (BigInt cho phần nguyên), xác định trang quay lại sau đăng nhập, gắn `next` vào các link Đăng nhập/Đăng ký |
+| `main.js` | Menu, thông báo, ảnh sản phẩm, hộp thoại `<dialog>` |
+| `account.js` | Đăng nhập, đăng ký, xác thực, quên mật khẩu, trang cá nhân; đổi nút tài khoản trên header và ẩn link chỉ dành cho khách khi đã đăng nhập |
+| `cart.js`, `favorites.js`, `compare.js` | Giỏ, trái tim yêu thích và trang Yêu thích, thanh so sánh (trạng thái tạm trong `localStorage`, ẩn ở trang tài khoản, khảo sát và trang lỗi) |
+| `preferences.js` | Khảo sát sở thích dạng chọn thẻ |
+| `recommendation.js`, `chatbot.js` | Đề xuất, trợ lý chat |
+| `tracking.js` | Hàng đợi sự kiện trong `sessionStorage`, UUID cố định khi gửi lại; xem [tracking-events.md](tracking-events.md) |
+| `admin.js` | Trang quản trị |
 
-## Giới hạn triển khai hiện tại
+## Giới hạn hiện tại
 
-- Ảnh sản phẩm lấy thẳng từ CDN của nhà bán; ảnh hỏng hoặc bị chặn thì hiện icon danh mục (ảnh nhỏ hỏng thì ẩn).
-- Catalog chưa có bộ lọc cấu hình/ngân sách riêng; API đề xuất hỗ trợ brand/ram/storage, form chỉ có RAM. Bảng so sánh giá chỉ gồm các model pipeline đã gom được ở từ hai nhà bán (22/11: 374 model khi tính cả listing ngoài bản Gold hiện hành).
-- Profile hiện 50 events, 100 request và 100 hội thoại gần nhất; UI chưa tải thêm. Tin nhắn hội thoại chưa phân trang.
-- Dashboard là 5 số đếm; trang độ mới nguồn đếm mọi listing và dùng MAX timestamp (thấy được nguồn crawl chậm như FPT Shop dừng ở 20/10), chưa có kiểm tra chất lượng dữ liệu.
-- Provider mẫu chưa thực hiện cá nhân hóa, hiểu nhu cầu tự do hay ngữ cảnh hội thoại. Service đề xuất ghi FALLBACK; schema dành sẵn SUCCESS/FAILED cho bước sau.
-
-## Ranh giới tích hợp đang chờ
-
-- Gold: ID chung theo cấu hình, ánh xạ source listing, ID ổn định, độ mới/nhịp đồng bộ và trạng thái tồn kho.
-- RecommendationProvider: hiện FALLBACK, không score/cá nhân hóa, không diễn giải nhu cầu tự do; thay provider khi hợp đồng AI được chốt.
-- ChatProvider: trả lời theo kịch bản, có nhãn rõ ràng. Không gọi nhà cung cấp AI, không cần API key.
-- Events: lưu bền vững trong app.events; chưa có worker gửi DE. synced_at chỉ được cập nhật sau xác nhận ingest ở bước tích hợp.
-- Không có endpoint nhà bán gửi giá hoặc tự đăng ký SELLER.
+- Ảnh sản phẩm lấy thẳng từ CDN của nhà bán; ảnh lỗi thì hiện icon danh mục.
+- Trang danh sách chưa có bộ lọc cấu hình/ngân sách riêng (thuộc chức năng đề xuất).
+- Trang cá nhân hiện 50 sự kiện, 100 yêu cầu đề xuất và 100 hội thoại gần nhất; chưa phân trang.
+- Provider đề xuất trả `FALLBACK`, không có điểm hay cá nhân hóa; provider chat trả lời theo kịch bản. Thay provider khi hợp đồng AI được chốt.
+- `app.events` chưa có worker gửi cho nhóm dữ liệu; `synced_at` chỉ cập nhật sau khi có xác nhận tiếp nhận.
+- Quy tắc pipeline ghi `public`, web chỉ đọc được thực hiện trong code; chưa tách credential riêng cho migration, pipeline và web.

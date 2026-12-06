@@ -51,7 +51,7 @@
             api.request('/api/v1/me/explicit-profile'),
         ]);
         if (onboarding && current.completed) {
-            api.navigate('/profile/preferences');
+            api.navigate(api.nextPath() || '/profile/preferences');
             return;
         }
         const limits = options.limits;
@@ -174,7 +174,7 @@
                         budget_band: selected.budget_band[0],
                     },
                 });
-                api.navigate('/profile?changed=preferences');
+                api.navigate(onboarding ? api.nextPath() || '/' : '/profile?changed=preferences');
             } catch (error) {
                 setStatus(error.message, 'error');
                 submit.disabled = false;

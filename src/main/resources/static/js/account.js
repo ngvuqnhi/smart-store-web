@@ -379,7 +379,7 @@
                         confirmPassword: data.get('confirmPassword'),
                     },
                 });
-                api.navigate('/login?reset=1');
+                api.navigate(api.authUrl('/login', {reset: 1}));
             });
         }
         formHandler('login-form', async (form, data) => {
@@ -396,7 +396,7 @@
                 result = await api.request('/api/v1/auth/login', {method: 'POST', body: new URLSearchParams(data)});
             } catch (error) {
                 if (error.status === 403 && error.data?.verificationRequired) {
-                    api.navigate('/verify');
+                    api.navigate(api.authUrl('/verify'));
                     return;
                 }
                 throw error;
@@ -428,7 +428,7 @@
                     fullName: data.get('fullName'),
                 },
             });
-            api.navigate('/verify');
+            api.navigate(api.authUrl('/verify'));
         });
         await setupVerifyPage();
         setupForgotPassword();
@@ -437,6 +437,7 @@
             loginLink.href = '/profile';
             loginLink.textContent = 'Tài khoản';
         }
+        if (api.state.user) for (const link of document.querySelectorAll('[data-guest-only]')) link.hidden = true;
         const adminLink = document.querySelector('.admin-link');
         if (adminLink) adminLink.hidden = api.state.user?.role !== 'ADMIN';
         function showAccount(user) {

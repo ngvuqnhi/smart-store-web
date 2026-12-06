@@ -10,5 +10,7 @@ public record ProductCard(
         String imageUrl,
         int retailerCount,
         Offer bestOffer,
+        String configuration,
+        int variantCount,
         String topCategoryId,
         String topCategoryName) {}

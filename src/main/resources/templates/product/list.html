@@ -1,15 +1,30 @@
 <!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments/head :: head(${pageTitle})}"></head><body><header th:replace="~{fragments/header :: header}"></header>
 <main id="main-content" class="container page-content">
 <div class="page-heading"><p class="eyebrow">Sản phẩm</p><h1 th:text="${categoryName != null ? categoryName : 'Khám phá sản phẩm'}">Khám phá sản phẩm</h1><p>Công nghệ cho công việc. Lựa chọn phù hợp với bạn.</p></div>
-<form class="filter-bar panel" th:action="@{/products}" method="get">
+<form class="catalog-filters panel" th:action="@{/products}" method="get" aria-label="Lọc sản phẩm">
+<div class="catalog-filter-primary">
   <label class="search-field">Tìm kiếm<input type="search" name="q" th:value="${q}" maxlength="200" placeholder="Tên sản phẩm, thương hiệu... (gõ không dấu cũng được)"></label>
   <label>Danh mục<select name="category"><option value="">Tất cả danh mục</option><option th:if="${categoryName != null and !#lists.contains(categories.![id], category)}" th:value="${category}" th:text="${categoryName}" selected></option><option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name + ' (' + #numbers.formatInteger(c.productCount, 1, 'POINT') + ')'}" th:selected="${category == c.id}"></option></select></label>
   <label>Sắp xếp<select name="sort"><option value="featured" th:selected="${sort == 'featured'}">Nổi bật</option><option value="price-asc" th:selected="${sort == 'price-asc'}">Giá thấp đến cao</option><option value="price-desc" th:selected="${sort == 'price-desc'}">Giá cao đến thấp</option></select></label>
-  <label class="checkbox-label"><input type="checkbox" name="inStock" value="true" th:checked="${inStock}">Chỉ còn hàng</label>
-  <button class="button button-primary" type="submit">Áp dụng</button>
+  </div>
+  <details class="catalog-filter-details" open>
+    <summary>Cấu hình, khoảng giá và nhà bán</summary>
+    <div class="catalog-filter-grid">
+      <label>Thương hiệu<select name="brand"><option value="">Tất cả thương hiệu</option><option th:if="${!filters.brand.isEmpty() and !#lists.contains(facets.brands.![code], filters.brand)}" th:value="${filters.brand}" th:text="${filters.brand}" selected></option><option th:each="b : ${facets.brands}" th:value="${b.code}" th:text="${b.name}" th:selected="${filters.brand == b.code}"></option></select></label>
+      <label th:if="${!facets.ram.isEmpty() or filters.ram != null}">RAM<select name="ram"><option value="">Tất cả dung lượng</option><option th:if="${filters.ram != null and !#lists.contains(facets.ram, filters.ram)}" th:value="${filters.ram}" th:text="${filters.ram + ' GB'}" selected></option><option th:each="v : ${facets.ram}" th:value="${v}" th:text="${v + ' GB'}" th:selected="${filters.ram == v}"></option></select></label>
+      <label th:if="${!facets.storage.isEmpty() or filters.storage != null}">Ổ lưu trữ<select name="storage"><option value="">Tất cả dung lượng</option><option th:if="${filters.storage != null and !#lists.contains(facets.storage, filters.storage)}" th:value="${filters.storage}" th:text="${filters.storage + ' GB'}" selected></option><option th:each="v : ${facets.storage}" th:value="${v}" th:text="${v >= 1024 and v % 1024 == 0 ? (v / 1024) + ' TB' : v + ' GB'}" th:selected="${filters.storage == v}"></option></select></label>
+      <label th:if="${!facets.cpus.isEmpty() or !filters.cpu.isEmpty()}">CPU<select name="cpu"><option value="">Tất cả CPU</option><option th:if="${!filters.cpu.isEmpty() and !#lists.contains(facets.cpus, filters.cpu)}" th:value="${filters.cpu}" th:text="${#strings.toUpperCase(filters.cpu)}" selected></option><option th:each="v : ${facets.cpus}" th:value="${v}" th:text="${#strings.toUpperCase(v)}" th:selected="${filters.cpu == v}"></option></select></label>
+      <label th:if="${!facets.gpus.isEmpty() or !filters.gpu.isEmpty()}">GPU<select name="gpu"><option value="">Tất cả GPU</option><option th:if="${!filters.gpu.isEmpty() and !#lists.contains(facets.gpus, filters.gpu)}" th:value="${filters.gpu}" th:text="${#strings.toUpperCase(filters.gpu)}" selected></option><option th:each="v : ${facets.gpus}" th:value="${v}" th:text="${#strings.toUpperCase(v)}" th:selected="${filters.gpu == v}"></option></select></label>
+      <label>Nhà bán<select name="supplier"><option value="">Tất cả nhà bán</option><option th:each="s : ${suppliers}" th:value="${s.id}" th:text="${s.name}" th:selected="${filters.supplier == s.id}"></option></select></label>
+      <label>Giá từ (₫)<input type="number" name="minPrice" min="0" max="1000000000000" step="1" inputmode="numeric" th:value="${filters.minPrice}" placeholder="Không giới hạn"></label>
+      <label>Giá đến (₫)<input type="number" name="maxPrice" min="0" max="1000000000000" step="1" inputmode="numeric" th:value="${filters.maxPrice}" placeholder="Không giới hạn"></label>
+    </div>
+  </details>
+  <div class="catalog-filter-actions"><label class="checkbox-label"><input type="checkbox" name="inStock" value="true" th:checked="${inStock}">Chỉ còn hàng theo lần ghi nhận</label><button class="button button-primary" type="submit">Áp dụng bộ lọc</button></div>
 </form>
 <div class="results-heading"><p><strong th:text="${#numbers.formatInteger(result.total, 1, 'POINT')}"></strong> sản phẩm <span th:if="${!#strings.isEmpty(q)}">cho “<span th:text="${q}"></span>”</span></p><a class="text-link" th:href="@{/products}">Xóa bộ lọc</a></div>
+<p class="catalog-data-notice" th:if="${hasOldPrices}">Một số giá và tình trạng hàng đã lâu chưa cập nhật hoặc chưa rõ thời điểm ghi nhận. Xem nhãn trên từng sản phẩm và kiểm tra lại tại nhà bán trước khi mua.</p>
 <div class="product-grid"><th:block th:each="p : ${result.items}"><article th:replace="~{fragments/catalog :: card(${p})}"></article></th:block></div>
 <div class="empty-state panel" th:if="${#lists.isEmpty(result.items)}"><svg class="icon"><use th:href="@{/images/icons.svg#search}"/></svg><h2>Chưa tìm thấy sản phẩm</h2><p>Thử từ khóa ngắn hơn hoặc chọn danh mục khác.</p><a class="button button-primary" th:href="@{/products}">Xem tất cả sản phẩm</a></div>
-<nav th:replace="~{fragments/catalog :: pager(${result}, @{/products(q=${q},category=${category},sort=${sort},inStock=${inStock})})}"></nav>
+<nav th:replace="~{fragments/catalog :: pager(${result}, @{/products(q=${q},category=${category},sort=${sort},inStock=${inStock},brand=${filters.brand},ram=${filters.ram},storage=${filters.storage},cpu=${filters.cpu},gpu=${filters.gpu},supplier=${filters.supplier},minPrice=${filters.minPrice},maxPrice=${filters.maxPrice})})}"></nav>
 </main><footer th:replace="~{fragments/footer :: footer}"></footer></body></html>

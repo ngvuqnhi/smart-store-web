@@ -18,6 +18,10 @@ public class VerificationCodeRepository {
         this.db = db;
     }
 
+    public void lockUser(UUID userId) {
+        db.queryForObject("SELECT id FROM app.users WHERE id=? FOR UPDATE", UUID.class, userId);
+    }
+
     public void insert(UUID userId, String purpose, String channel, String target, String codeHash, Instant expiresAt) {
         db.update(
                 "UPDATE app.verification_codes SET used_at=now() WHERE user_id=? AND purpose=? AND used_at IS NULL",

@@ -40,6 +40,10 @@ public class FavoriteRepository {
         return db.queryForObject("SELECT count(*) FROM app.favorites WHERE user_id=?", Integer.class, userId);
     }
 
+    public void lockUser(UUID userId) {
+        db.queryForObject("SELECT id FROM app.users WHERE id=? FOR UPDATE", UUID.class, userId);
+    }
+
     public void add(UUID userId, String productId) {
         db.update(
                 "INSERT INTO app.favorites(user_id,product_key) VALUES (?,?) ON CONFLICT (user_id,product_key) DO NOTHING",

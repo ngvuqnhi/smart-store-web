@@ -1,5 +1,6 @@
 package vn.nhom05.smartstore.product.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -44,7 +45,17 @@ public record Offer(
             DateTimeFormatter.ofPattern("HH:mm · dd/MM/yyyy").withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
 
     public String crawledLabel() {
-        return crawledAt == null ? null : CRAWLED.format(Instant.parse(crawledAt));
+        if (crawledAt == null) return null;
+        try {
+            return CRAWLED.format(Instant.parse(crawledAt));
+        } catch (java.time.format.DateTimeParseException ignored) {
+            return null;
+        }
+    }
+
+    @JsonProperty
+    public DataFreshness freshness() {
+        return DataFreshness.at(crawledAt, Instant.now());
     }
 
     public String stockLabel() {

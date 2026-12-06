@@ -100,4 +100,4 @@ UNION ALL SELECT 'trigger', count(*) FROM pg_trigger t JOIN pg_class c ON c.oid 
 UNION ALL SELECT 'bảng bật RLS', count(*) FROM pg_class
     WHERE relnamespace::regnamespace::text IN $in_list AND relrowsecurity
 UNION ALL SELECT 'extension vector', count(*) FROM pg_extension WHERE extname = 'vector'"
-echo "Xong: dữ liệu và cấu trúc ở đích khớp nguồn."
+echo "Xong: số dòng từng bảng và các thống kê cấu trúc đã kiểm tra khớp nguồn. Chưa đối chiếu nội dung từng dòng hoặc toàn bộ định nghĩa DDL."

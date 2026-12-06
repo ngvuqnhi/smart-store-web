@@ -1,18 +1,27 @@
 package vn.nhom05.smartstore.product.service;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /** Cấu hình đọc từ thông số hoặc tên sản phẩm; giá trị không chắc chắn để null. */
-record ProductConfig(Integer ramGb, Integer storageGb, String cpu) {
+record ProductConfig(Integer ramGb, Integer storageGb, String cpu, Double screenInch, String network) {
     static final ProductConfig UNKNOWN = new ProductConfig(null, null, null);
+    static final String WIFI = "Wi-Fi";
+
+    static final Pattern SCREEN = Pattern.compile(
+            "(?<![\\w.,])(\\d{1,3}(?:[.,]\\d{1,2})?)(?:\\s*-?\\s*inch(?:es)?\\b|\\s*(?:\"|”|″|'')|in\\b)");
+    static final Pattern NETWORK = Pattern.compile("(?<![\\d.])\\b(5g|4g|lte|cellular|wi-?fi)\\b");
 
     private static final Pattern NUMBER = Pattern.compile("(?<![\\d.x])(\\d{1,4}(?:\\.\\d)?)(gb|tb)(?!\\d)");
     private static final Pattern RAM_MARKED = Pattern.compile(
@@ -21,15 +30,23 @@ record ProductConfig(Integer ramGb, Integer storageGb, String cpu) {
             "(?<![\\d.x])(\\d{2,4}gb|\\d(?:\\.\\d)?tb)\\s*(?:ssd|hdd|emmc|nvme|pcie|ufs|m\\.2)|(?<![\\d.x])(\\d(?:\\.\\d)?tb)");
     private static final Pattern GPU_MEMORY = Pattern.compile(
             "(?:rtx|gtx|quadro|radeon|\\barc|\\bmx|\\brx)\\s*[a-z]*\\s*\\d{3,4}[a-z]*(?:\\s*(?:ti|super|xt))?\\s*\\d{1,2}gb|\\d{1,2}gb\\s*(?:gddr|vram)");
-    private static final Pattern BARE_ITEM = Pattern.compile("^(\\d{1,4})gb$");
+    private static final Pattern BARE_ITEM = Pattern.compile("^(\\d{1,4})(gb|gd\\d|g)$");
 
     private static final List<Pattern> CPU = List.of(
-            Pattern.compile("\\b(?:core\\s*)?i([3579])[\\s-]?(\\d{4,5}[a-z]{0,2})\\b"),
-            Pattern.compile("\\b(?:core\\s*)?ultra\\s*([579])\\s*(\\d{3}[a-z]{0,2})\\b"),
-            Pattern.compile("\\bcore\\s*([357])\\s*(\\d{3}[a-z]{0,2})\\b"),
+            Pattern.compile("(?<![\\w-])(?:core\\s*)?i([3579])[\\s-]?(\\d{4,5}[a-z]{0,2})\\b"),
+            Pattern.compile("\\b(?:core\\s*)?ultra\\s*([579])[\\s-]*(\\d{3}[a-z]{0,2})\\b"),
+            Pattern.compile("\\bcore\\s*([357])[\\s-]*(\\d{3}[a-z]{0,2})\\b"),
             Pattern.compile("\\bryzen\\s*ai\\s*([579])\\s*(?:hx\\s*)?(\\d{3}[a-z]{0,2})\\b"),
             Pattern.compile("\\b(?:ryzen|r)\\s*([3579])\\s*(?:ai\\s*)?(?:pro\\s*)?(\\d{3,4}[a-z]{0,3})\\b"));
     private static final String[] CPU_PREFIX = {"i", "ultra", "core", "rai", "r"};
+    private static final Pattern CPU_CODE = Pattern.compile("(i|ultra|core|rai|r)(\\d)-(.+)");
+    private static final Pattern MAC = Pattern.compile(
+            "^(?:(?:laptop|may tinh(?: xach tay| de ban| all in one)?|pc(?: dong bo)?|apple)\\s+)*(?:macbook|imac|mac\\s*mini|mac\\s*studio|mac\\s*pro)\\b");
+    private static final Pattern APPLE_CHIP = Pattern.compile("\\bm([1-9][0-9]?)(?:\\s+(pro|max|ultra))?\\b");
+
+    ProductConfig(Integer ramGb, Integer storageGb, String cpu) {
+        this(ramGb, storageGb, cpu, null, null);
+    }
 
     static ProductConfig of(String compactName, Map<String, String> specs) {
         Integer ram = fromSpec(specs.get("ram"));
@@ -55,7 +72,7 @@ record ProductConfig(Integer ramGb, Integer storageGb, String cpu) {
                 }
             }
         }
-        return new ProductConfig(ram, storage, cpu(compactName));
+        return new ProductConfig(ram, storage, cpu(compactName), screen(compactName), network(compactName));
     }
 
     boolean known() {
@@ -66,7 +83,44 @@ record ProductConfig(Integer ramGb, Integer storageGb, String cpu) {
         return differs(ramGb, other.ramGb) || differs(storageGb, other.storageGb) || differs(cpu, other.cpu);
     }
 
-    private ProductConfig merge(ProductConfig other) {
+    boolean conflictsInScreenOrNetwork(ProductConfig other) {
+        return (screenInch != null && other.screenInch != null && !sameScreen(screenInch, other.screenInch))
+                || differs(network, other.network);
+    }
+
+    /** Hai nhà bán ghi cùng một màn hình: số tròn với số lẻ lệch dưới 0.6 inch (24 và 23.8), hai số lẻ lệch 0.1 inch. */
+    static boolean sameScreen(double a, double b) {
+        double gap = Math.abs(a - b);
+        return gap <= 0.1 + 1e-9 || ((a == Math.rint(a) || b == Math.rint(b)) && gap <= 0.6 + 1e-9);
+    }
+
+    /** Tên CPU để hiển thị: i5-14400 → Core i5-14400, ultra5-225h → Core Ultra 5 225H, rai9-465 → Ryzen AI 9 465. */
+    static String cpuLabel(String cpu) {
+        if (cpu == null) return null;
+        if (cpu.startsWith("apple-"))
+            return "Apple "
+                    + Arrays.stream(cpu.substring(6).split("-"))
+                            .map(part -> part.substring(0, 1).toUpperCase(Locale.ROOT) + part.substring(1))
+                            .collect(Collectors.joining(" "));
+        Matcher m = CPU_CODE.matcher(cpu);
+        if (!m.matches()) return cpu.toUpperCase(Locale.ROOT);
+        String model = m.group(3).toUpperCase(Locale.ROOT);
+        return switch (m.group(1)) {
+            case "i" -> "Core i" + m.group(2) + "-" + model;
+            case "ultra" -> "Core Ultra " + m.group(2) + " " + model;
+            case "core" -> "Core " + m.group(2) + " " + model;
+            case "rai" -> "Ryzen AI " + m.group(2) + " " + model;
+            default -> "Ryzen " + m.group(2) + " " + model;
+        };
+    }
+
+    static String inches(double value) {
+        return value == Math.rint(value)
+                ? Long.toString((long) value)
+                : BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
+    }
+
+    ProductConfig merge(ProductConfig other) {
         return new ProductConfig(
                 ramGb != null ? ramGb : other.ramGb,
                 storageGb != null ? storageGb : other.storageGb,
@@ -137,7 +191,9 @@ record ProductConfig(Integer ramGb, Integer storageGb, String cpu) {
         if (!name.contains("/")) return values;
         for (String item : name.split("[/()]")) {
             Matcher m = BARE_ITEM.matcher(item.trim());
-            if (m.matches()) values.add(Integer.parseInt(m.group(1)));
+            // "16GD5" là RAM 16 GB DDR5, "512G" là 512 GB; "4G", "5G" là mạng di động.
+            if (m.matches() && (!m.group(2).equals("g") || Integer.parseInt(m.group(1)) >= 8))
+                values.add(Integer.parseInt(m.group(1)));
         }
         return values;
     }
@@ -149,8 +205,45 @@ record ProductConfig(Integer ramGb, Integer storageGb, String cpu) {
         return values;
     }
 
+    private static Double screen(String name) {
+        List<Double> values = new ArrayList<>();
+        Matcher m = SCREEN.matcher(name);
+        while (m.find()) {
+            double value = Double.parseDouble(m.group(1).replace(',', '.'));
+            if (value >= 1 && value <= 300) values.add(value);
+        }
+        if (values.isEmpty() || !values.stream().allMatch(v -> sameScreen(v, values.getFirst()))) return null;
+        return values.stream()
+                .max(Comparator.comparingInt(v -> inches(v).length()))
+                .orElseThrow();
+    }
+
+    private static String network(String name) {
+        Set<String> cellular = new LinkedHashSet<>();
+        boolean wifi = false;
+        Matcher m = NETWORK.matcher(name);
+        while (m.find())
+            switch (m.group(1)) {
+                case "5g" -> cellular.add("5G");
+                case "4g", "lte" -> cellular.add("4G");
+                case "cellular" -> cellular.add("Cellular");
+                default -> wifi = true;
+            }
+        if (cellular.size() == 1) return cellular.iterator().next();
+        return cellular.isEmpty() && wifi ? WIFI : null;
+    }
+
+    static String cpuOf(String text) {
+        return text == null ? null : cpu(SpecMatch.compact(text));
+    }
+
     private static String cpu(String name) {
         Set<String> found = new LinkedHashSet<>();
+        if (MAC.matcher(name).find()) {
+            Matcher apple = APPLE_CHIP.matcher(name);
+            while (apple.find())
+                found.add("apple-m" + apple.group(1) + (apple.group(2) == null ? "" : "-" + apple.group(2)));
+        }
         for (int i = 0; i < CPU.size(); i++) {
             Matcher m = CPU.get(i).matcher(name);
             while (m.find()) found.add(CPU_PREFIX[i] + m.group(1) + "-" + m.group(2));

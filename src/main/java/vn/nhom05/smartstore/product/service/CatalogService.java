@@ -5,24 +5,30 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import vn.nhom05.smartstore.common.ApiException;
 import vn.nhom05.smartstore.common.CatalogLabels;
 import vn.nhom05.smartstore.common.Formats;
 import vn.nhom05.smartstore.product.dto.Brand;
+import vn.nhom05.smartstore.product.dto.CatalogFacets;
+import vn.nhom05.smartstore.product.dto.CatalogFilter;
 import vn.nhom05.smartstore.product.dto.Category;
 import vn.nhom05.smartstore.product.dto.Comparison;
 import vn.nhom05.smartstore.product.dto.ComparisonRow;
@@ -31,9 +37,12 @@ import vn.nhom05.smartstore.product.dto.PageResult;
 import vn.nhom05.smartstore.product.dto.PricePoint;
 import vn.nhom05.smartstore.product.dto.Product;
 import vn.nhom05.smartstore.product.dto.ProductCard;
+import vn.nhom05.smartstore.product.dto.ProductVariant;
 import vn.nhom05.smartstore.product.dto.Spec;
+import vn.nhom05.smartstore.product.dto.SpecSection;
 import vn.nhom05.smartstore.product.dto.Supplier;
 import vn.nhom05.smartstore.product.dto.SupplierOffer;
+import vn.nhom05.smartstore.product.dto.Warranty;
 import vn.nhom05.smartstore.product.repository.CatalogRepository;
 import vn.nhom05.smartstore.product.repository.CatalogRepository.ProductRow;
 import vn.nhom05.smartstore.product.repository.CatalogRepository.SpecRow;
@@ -191,13 +200,94 @@ public class CatalogService {
 
     public PageResult<ProductCard> page(
             String query, String category, String sort, boolean inStock, int page, int size) {
+        return page(query, category, sort, inStock, page, size, CatalogFilter.ALL);
+    }
+
+    public PageResult<ProductCard> page(
+            String query, String category, String sort, boolean inStock, int page, int size, CatalogFilter filters) {
         checkPage(page, size);
         if (query.length() > 200) throw ApiException.invalid("Từ khóa tối đa 200 ký tự.");
         if (!SORTS.contains(sort)) throw ApiException.invalid("Kiểu sắp xếp không hợp lệ.");
-        List<Entry> matches = onePerModel(matching(query, category, e -> !inStock || e.inStock()).stream()
+        List<Entry> candidates = matching(query, category, e -> matchesConfig(e, filters));
+        if (!filters.supplier().isEmpty()) {
+            Long retailer = CatalogRepository.key(filters.supplier());
+            if (retailer == null || suppliers().stream().noneMatch(s -> s.id().equals(retailer.toString())))
+                throw ApiException.invalid("Nhà bán không hợp lệ.");
+            List<Long> keys = candidates.stream()
+                    .filter(e -> e.soldBy(retailer))
+                    .map(Entry::key)
+                    .toList();
+            Map<String, Offer> offers = new HashMap<>();
+            // Chia nhỏ danh sách tham số SQL khi catalog lớn.
+            for (int start = 0; start < keys.size(); start += 500)
+                for (Offer offer :
+                        catalog.retailerOffers(retailer, keys.subList(start, Math.min(start + 500, keys.size()))))
+                    if ((!inStock || offer.available()) && filters.acceptsPrice(offer.price()))
+                        offers.putIfAbsent(offer.productId(), offer);
+            Comparator<Entry> order = FEATURED;
+            if (!sort.equals("featured")) {
+                Comparator<BigDecimal> prices =
+                        sort.equals("price-asc") ? Comparator.naturalOrder() : Comparator.reverseOrder();
+                order = Comparator.comparing((Entry e) -> offers.get(e.id()).price(), Comparator.nullsLast(prices))
+                        .thenComparing(FEATURED);
+            }
+            List<Entry> matches = onePerModel(candidates.stream()
+                    .filter(e -> offers.containsKey(e.id()))
+                    .sorted(order)
+                    .toList());
+            return new PageResult<>(cards(slice(matches, page, size), offers), page, size, matches.size());
+        }
+        List<Entry> matches = onePerModel(candidates.stream()
+                .filter(e -> (!inStock || e.inStock()) && filters.acceptsPrice(e.shownPrice()))
                 .sorted(order(sort))
                 .toList());
         return new PageResult<>(cards(slice(matches, page, size)), page, size, matches.size());
+    }
+
+    private static boolean matchesConfig(Entry e, CatalogFilter f) {
+        return (f.brand().isEmpty() || brandCode(e.brand()).equals(brandCode(f.brand())))
+                && (f.ram() == null || f.ram().equals(e.config().ramGb()))
+                && (f.storage() == null || f.storage().equals(e.config().storageGb()))
+                && (f.cpu().isEmpty() || f.cpu().equals(e.config().cpu()))
+                && (f.gpu().isEmpty() || f.gpu().equals(ProductFamilies.gpu(e.name())));
+    }
+
+    public CatalogFacets facets(String query, String category) {
+        List<Entry> entries = matching(query, category, e -> true);
+        Set<String> brands = entries.stream().map(e -> brandCode(e.brand())).collect(Collectors.toSet());
+        Set<Long> retailers = entries.stream()
+                .flatMapToLong(e -> Arrays.stream(e.retailerKeys()))
+                .boxed()
+                .collect(Collectors.toSet());
+        return new CatalogFacets(
+                brands().stream().filter(b -> brands.contains(b.code())).toList(),
+                entries.stream()
+                        .map(e -> e.config().ramGb())
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .sorted()
+                        .toList(),
+                entries.stream()
+                        .map(e -> e.config().storageGb())
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .sorted()
+                        .toList(),
+                entries.stream()
+                        .map(e -> e.config().cpu())
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .sorted()
+                        .toList(),
+                entries.stream()
+                        .map(e -> ProductFamilies.gpu(e.name()))
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .sorted()
+                        .toList(),
+                suppliers().stream()
+                        .filter(s -> retailers.contains(Long.parseLong(s.id())))
+                        .toList());
     }
 
     public List<ProductCard> featured(int limit) {
@@ -301,12 +391,18 @@ public class CatalogService {
     }
 
     private List<ProductCard> cards(List<Entry> entries) {
+        return cards(entries, null);
+    }
+
+    private List<ProductCard> cards(List<Entry> entries, Map<String, Offer> selectedOffers) {
         if (entries.isEmpty()) return List.of();
         Snapshot s = index.get();
         Set<Long> keys = new HashSet<>();
         for (Entry e : entries) keys.addAll(s.sameModel(e.key()));
-        Map<String, Offer> bestOfProduct = catalog.bestOffers(keys).stream()
-                .collect(Collectors.toMap(Offer::productId, Function.identity(), (a, b) -> a));
+        Map<String, Offer> bestOfProduct = selectedOffers != null
+                ? selectedOffers
+                : catalog.bestOffers(keys).stream()
+                        .collect(Collectors.toMap(Offer::productId, Function.identity(), (a, b) -> a));
         return entries.stream()
                 .map(e -> {
                     Category category =
@@ -321,11 +417,15 @@ public class CatalogService {
                             category == null ? "store" : category.icon(),
                             firstImage(e),
                             e.retailerCount(),
-                            s.sameModel(e.key()).stream()
-                                    .map(member -> bestOfProduct.get(Long.toString(member)))
-                                    .filter(Objects::nonNull)
-                                    .min(Offer.BEST)
-                                    .orElse(Offer.none(e.id())),
+                            selectedOffers != null
+                                    ? selectedOffers.get(e.id())
+                                    : s.sameModel(e.key()).stream()
+                                            .map(member -> bestOfProduct.get(Long.toString(member)))
+                                            .filter(Objects::nonNull)
+                                            .min(Offer.BEST)
+                                            .orElse(Offer.none(e.id())),
+                            configurationLabel(s.modelConfig(e.key())),
+                            s.variantCount(e.key()),
                             top == null ? CatalogLabels.UNCATEGORIZED_ID : top.id(),
                             top == null ? CatalogLabels.UNCATEGORIZED_NAME : top.name());
                 })
@@ -372,9 +472,146 @@ public class CatalogService {
                     specs,
                     specsFrom,
                     offers,
+                    variants(row.key()),
                     top == null ? CatalogLabels.UNCATEGORIZED_ID : top.id(),
                     top == null ? CatalogLabels.UNCATEGORIZED_NAME : top.name());
         });
+    }
+
+    public List<ProductVariant> variants(long productKey) {
+        Snapshot s = index.get();
+        List<Long> family = s.sameFamily(productKey);
+        if (family.size() < 2) return skuVariants(productKey, s.skuFamilies().getOrDefault(productKey, List.of()));
+        Set<Long> current = new HashSet<>(s.sameModel(productKey));
+        var variantKey = ProductFamilies.variantKey(
+                family.stream().map(k -> s.byKey().get(k).config()).toList());
+        Map<ProductConfig, Set<Long>> variants = new LinkedHashMap<>();
+        for (Long key : family)
+            variants.computeIfAbsent(variantKey.apply(s.byKey().get(key).config()), c -> new LinkedHashSet<>())
+                    .addAll(s.sameModel(key));
+        Map<String, List<Offer>> offers =
+                catalog
+                        .offersOfProducts(variants.values().stream()
+                                .flatMap(Set::stream)
+                                .distinct()
+                                .toList())
+                        .stream()
+                        .filter(Offer::active)
+                        .collect(Collectors.groupingBy(Offer::productId));
+        return variants.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey(VARIANT_ORDER))
+                .map(v -> {
+                    List<Offer> all = v.getValue().stream()
+                            .flatMap(k -> offers.getOrDefault(k.toString(), List.of()).stream())
+                            .toList();
+                    Offer best = all.stream()
+                            .min(Offer.BEST)
+                            .orElse(Offer.none(v.getValue().iterator().next().toString()));
+                    boolean selected = v.getValue().stream().anyMatch(current::contains);
+                    String destination = selected ? Long.toString(productKey) : best.productId();
+                    return new ProductVariant(
+                            destination,
+                            variantLabel(v.getKey()),
+                            (int) all.stream().map(Offer::supplierId).distinct().count(),
+                            best,
+                            selected);
+                })
+                .toList();
+    }
+
+    private List<ProductVariant> skuVariants(long productKey, List<ProductFamilies.Version> versions) {
+        if (versions.size() < 2) return List.of();
+        Map<String, List<Offer>> offers =
+                catalog
+                        .offersOfProducts(versions.stream()
+                                .flatMap(v -> v.keys().stream())
+                                .distinct()
+                                .toList())
+                        .stream()
+                        .filter(Offer::active)
+                        .collect(Collectors.groupingBy(Offer::productId));
+        List<String> labels = skuLabels(versions);
+        List<ProductVariant> variants = new ArrayList<>();
+        for (int i = 0; i < versions.size(); i++) {
+            var version = versions.get(i);
+            List<Offer> all = version.keys().stream()
+                    .flatMap(k -> offers.getOrDefault(k.toString(), List.of()).stream())
+                    .toList();
+            Offer best = all.stream()
+                    .min(Offer.BEST)
+                    .orElse(Offer.none(version.keys().getFirst().toString()));
+            boolean selected = version.keys().contains(productKey);
+            variants.add(new ProductVariant(
+                    selected ? Long.toString(productKey) : best.productId(),
+                    labels.get(i),
+                    (int) all.stream().map(Offer::supplierId).distinct().count(),
+                    best,
+                    selected));
+        }
+        return variants;
+    }
+
+    /** Nhãn chỉ ghi CPU, GPU, dung lượng khác nhau giữa các SKU; SKU trùng cấu hình (khác màu, hệ điều hành) ghi thêm mã. */
+    private static List<String> skuLabels(List<ProductFamilies.Version> versions) {
+        boolean cpu = differsWhereStated(versions, v -> v.config().cpu());
+        boolean gpu = differsWhereStated(versions, ProductFamilies.Version::gpu);
+        boolean capacities = differs(versions, v -> v.config().ramGb())
+                || differs(versions, v -> v.config().storageGb());
+        List<String> labels = versions.stream()
+                .map(v -> {
+                    List<String> parts = new ArrayList<>();
+                    if (cpu && v.config().cpu() != null)
+                        parts.add(ProductConfig.cpuLabel(v.config().cpu()));
+                    if (gpu && v.gpu() != null) parts.add(ProductFamilies.gpuLabel(v.gpu()));
+                    if (capacities) parts.add(configurationLabel(v.config()));
+                    return String.join(" · ", parts);
+                })
+                .toList();
+        List<String> result = new ArrayList<>();
+        for (int i = 0; i < versions.size(); i++) {
+            String label = labels.get(i);
+            String code = versions.get(i).code().toUpperCase(Locale.ROOT);
+            result.add(
+                    label.isEmpty()
+                            ? "Mã " + code
+                            : Collections.frequency(labels, label) > 1 ? label + " · " + code : label);
+        }
+        return result;
+    }
+
+    private static <T> boolean differsWhereStated(List<T> items, Function<T, Object> value) {
+        return items.stream().map(value).filter(Objects::nonNull).distinct().count() > 1;
+    }
+
+    private static <T> boolean differs(List<T> items, Function<T, Object> value) {
+        return items.stream().map(value).allMatch(Objects::nonNull)
+                && items.stream().map(value).distinct().count() > 1;
+    }
+
+    private static final Comparator<ProductConfig> VARIANT_ORDER = Comparator.comparing(
+                    ProductConfig::screenInch, Comparator.nullsFirst(Comparator.<Double>naturalOrder()))
+            .thenComparing(c -> c.network() == null ? "" : c.network().equals(ProductConfig.WIFI) ? " " : c.network())
+            .thenComparing(ProductConfig::ramGb, Comparator.nullsFirst(Comparator.<Integer>naturalOrder()))
+            .thenComparing(ProductConfig::storageGb, Comparator.nullsFirst(Comparator.<Integer>naturalOrder()));
+
+    private static String variantLabel(ProductConfig c) {
+        List<String> parts = new ArrayList<>();
+        if (c.screenInch() != null) parts.add(ProductConfig.inches(c.screenInch()) + " inch");
+        if (c.network() != null) parts.add(c.network());
+        String configuration = configurationLabel(c);
+        if (!configuration.isEmpty()) parts.add(configuration);
+        return String.join(" · ", parts);
+    }
+
+    private static String configurationLabel(ProductConfig c) {
+        List<String> parts = new ArrayList<>();
+        if (c.ramGb() != null) parts.add("RAM " + c.ramGb() + " GB");
+        if (c.storageGb() != null) parts.add("Lưu trữ " + capacity(c.storageGb()));
+        return String.join(" · ", parts);
+    }
+
+    private static String capacity(int gb) {
+        return gb >= 1024 && gb % 1024 == 0 ? (gb / 1024) + " TB" : gb + " GB";
     }
 
     public Product product(String id) {
@@ -411,6 +648,12 @@ public class CatalogService {
         return key != null && index.get().byKey().containsKey(key);
     }
 
+    public String canonicalProductId(String id) {
+        Long key = CatalogRepository.key(id);
+        if (key == null) throw ApiException.missing();
+        return Long.toString(key);
+    }
+
     public Map<String, ProductCard> cardsOf(Collection<String> ids) {
         Snapshot s = index.get();
         List<Entry> entries = ids.stream()
@@ -429,6 +672,7 @@ public class CatalogService {
         List<String> unique = ids.stream()
                 .map(String::trim)
                 .filter(id -> !id.isEmpty())
+                .map(id -> CatalogRepository.key(id) == null ? id : canonicalProductId(id))
                 .distinct()
                 .toList();
         Snapshot s = index.get();
@@ -499,6 +743,47 @@ public class CatalogService {
                 > 1;
         return new Comparison(columns, rows, missing, unique.size() > MAX_COMPARE, mixed);
     }
+
+    public List<SpecSection> specSections(List<Spec> specs) {
+        Map<Integer, List<Spec>> groups = new TreeMap<>();
+        for (Spec spec : specs)
+            groups.computeIfAbsent(specGroup(specKey(spec.name())), g -> new ArrayList<>())
+                    .add(spec);
+        return groups.entrySet().stream()
+                .map(e -> new SpecSection(SPEC_GROUPS.get(e.getKey()).name(), e.getValue()))
+                .toList();
+    }
+
+    public List<Warranty> warranties(Product product) {
+        Map<String, Long> keys = new LinkedHashMap<>();
+        for (Offer offer : product.offers()) {
+            Long key = CatalogRepository.key(offer.productId());
+            if (key != null) keys.put(offer.productId(), key);
+        }
+        Map<Long, Set<String>> text = new HashMap<>();
+        for (CatalogRepository.SpecValue row : catalog.specValues(keys.values(), WARRANTY_SPECS))
+            for (String line : ProductContent.lines(row.value()))
+                text.computeIfAbsent(row.productKey(), k -> new LinkedHashSet<>())
+                        .add(WARRANTY_TERM.matcher(line).matches() ? "Bảo hành " + line : line);
+        return product.offers().stream()
+                .sorted(Comparator.comparing((Offer o) -> !o.productId().equals(product.id())))
+                .map(o -> new Warranty(
+                        o.id(),
+                        o.supplierName(),
+                        o.productId(),
+                        o.productId().equals(product.id()),
+                        text.getOrDefault(keys.get(o.productId()), Set.of()).stream()
+                                .limit(MAX_WARRANTY_LINES)
+                                .toList()))
+                .toList();
+    }
+
+    private static final List<String> WARRANTY_SPECS =
+            List.of("warranty_information", "Bảo hành", "Bảo hành chi tiết", "Thời gian bảo hành");
+
+    private static final Pattern WARRANTY_TERM = Pattern.compile("(?iu)\\d+\\s*(ngày|tháng|năm)\\b.*");
+
+    private static final int MAX_WARRANTY_LINES = 6;
 
     private record SpecGroup(String name, List<String> keywords) {}
 

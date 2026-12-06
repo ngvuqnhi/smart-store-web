@@ -149,6 +149,19 @@ final class ProductContent {
         return specs;
     }
 
+    static List<String> lines(String value) {
+        if (value == null) return List.of();
+        String text = BREAK.matcher(value.replaceAll("\\r?\\n", LINE_MARK)).replaceAll(LINE_MARK);
+        if (text.indexOf('<') >= 0 || text.indexOf('&') >= 0)
+            text = Jsoup.parse(text).text();
+        List<String> lines = new ArrayList<>();
+        for (String part : text.split(LINE_MARK)) {
+            String line = part.replaceAll("\\s+", " ").trim().replaceAll("^[-•*+]\\s*", "");
+            if (!line.isEmpty() && line.length() <= MAX_SPEC_VALUE) lines.add(line);
+        }
+        return lines;
+    }
+
     static String descriptionFromSpecs(List<SpecRow> rows) {
         for (String name : SpecLabels.DESCRIPTION_FALLBACK)
             for (SpecRow row : rows)
@@ -193,6 +206,7 @@ final class ProductContent {
             text = Jsoup.parse(text).text();
         }
         text = text.replaceAll("\\s+", " ").trim();
+        text = text.replaceAll(LINE_MARK + "\\s*[-•*+]\\s+", LINE_MARK);
         text = text.replaceAll("^[\\s" + LINE_MARK + "]+|[\\s" + LINE_MARK + "]+$", "");
         text = text.replaceAll("[\\s,]*" + LINE_MARK + "[\\s," + LINE_MARK + "]*", ", ");
         if (text.startsWith("- ")) text = text.substring(2).trim();

@@ -107,10 +107,10 @@ test('sửa lại ô nhập thì khung lỗi biến mất', async () => {
     }
 });
 
-test('đăng nhập đúng: quản trị viên vào trang quản trị, khách hàng vào trang cá nhân', async () => {
+test('đăng nhập đúng mà không có trang trước: quản trị viên vào trang quản trị, khách hàng về trang chủ', async () => {
     for (const [role, target] of [
         ['ADMIN', '/admin'],
-        ['CUSTOMER', '/profile'],
+        ['CUSTOMER', '/'],
     ]) {
         const p = authPage(loginHtml, {login: () => json(200, {authenticated: true, role})});
         try {
@@ -199,7 +199,7 @@ const verifyHtml = `<div id="verify-steps">${['EMAIL', 'SMS']
     )
     .join('')}</div><p id="verify-missing" hidden></p>`;
 
-test('trang xác thực: chọn nhận mã qua SMS, nhập đúng một kênh là vào trang cá nhân', async () => {
+test('trang xác thực: chọn nhận mã qua SMS, nhập đúng một kênh là đăng nhập và về trang chủ', async () => {
     const status = {email: 'mo***@example.test', phone: '091****678', emailVerified: false, phoneVerified: false};
     const sent = [];
     const p = load({
@@ -253,7 +253,7 @@ test('trang xác thực: chọn nhận mã qua SMS, nhập đúng một kênh l�
         sms().elements.code.value = '123456';
         sms().requestSubmit();
         await until(() => navigated.length === 1);
-        assert.deepEqual(navigated, ['/profile']);
+        assert.deepEqual(navigated, ['/']);
     } finally {
         p.close();
     }
@@ -338,5 +338,109 @@ test('quên mật khẩu: gửi mã theo số điện thoại, nhập mã và m�
         });
     } finally {
         p.close();
+    }
+});
+
+async function loginFrom(query, result) {
+    const p = authPage(loginHtml, {url: 'http://localhost/login' + query, login: () => result});
+    try {
+        await settle();
+        p.fill({email: 'x@example.test', password: 'DungMatKhau123'});
+        p.submit();
+        await until(() => p.navigated.length === 1);
+        return p.navigated[0];
+    } finally {
+        p.close();
+    }
+}
+
+test('đăng nhập từ một trang đang xem thì quay lại đúng trang đó', async () => {
+    const next = '?next=' + encodeURIComponent('/products/201?tab=specs');
+    const customer = json(200, {authenticated: true, role: 'CUSTOMER', explicitProfileCompleted: true});
+    assert.equal(await loginFrom(next, customer), '/products/201?tab=specs');
+    const admin = () => json(200, {authenticated: true, role: 'ADMIN', explicitProfileCompleted: true});
+    assert.equal(await loginFrom(next, admin()), '/products/201?tab=specs');
+    assert.equal(await loginFrom('?next=%2Ffavorites', admin()), '/admin', 'admin không có trang Yêu thích');
+    const pending = json(200, {authenticated: true, role: 'CUSTOMER', explicitProfileCompleted: false});
+    assert.equal(await loginFrom(next, pending), '/onboarding' + next);
+    const unverified = json(403, {message: 'Tài khoản chưa xác thực.', verificationRequired: true});
+    assert.equal(await loginFrom(next, unverified), '/verify' + next);
+});
+
+test('next trỏ ra ngoài web hoặc về trang đăng nhập thì bị bỏ qua, về trang chủ', async () => {
+    for (const bad of [
+        'https://evil.example/x',
+        '//evil.example',
+        '/\\evil.example',
+        '/login',
+        '/register?next=/cart',
+    ]) {
+        const ok = json(200, {authenticated: true, role: 'CUSTOMER', explicitProfileCompleted: true});
+        assert.equal(await loginFrom('?next=' + encodeURIComponent(bad), ok), '/', bad);
+    }
+});
+
+test('đăng ký từ một trang đang xem thì mang trang đó sang bước xác thực', async () => {
+    const p = authPage(registerHtml, {url: 'http://localhost/register?next=%2Fcart'});
+    try {
+        await settle();
+        p.fill({
+            email: 'moi@example.test',
+            phone: '0912345678',
+            password: 'DuDaiMatKhau1',
+            confirmation: 'DuDaiMatKhau1',
+        });
+        p.submit();
+        await until(() => p.navigated.length === 1);
+        assert.deepEqual(p.navigated, ['/verify?next=%2Fcart']);
+    } finally {
+        p.close();
+    }
+});
+
+test('link Đăng nhập/Đăng ký trên trang gắn kèm trang đang xem; trang chủ thì để trống', async () => {
+    const links = '<a class="login-link" href="/login">Đăng nhập</a><a href="/register">Tạo tài khoản</a>';
+    const product = load({html: links, url: 'http://localhost/products/201?tab=specs'});
+    const home = load({html: links, url: 'http://localhost/'});
+    const login = load({html: links, url: 'http://localhost/login?next=%2Fcart'});
+    try {
+        const hrefs = page => [...page.document.querySelectorAll('a')].map(a => a.getAttribute('href'));
+        const next = encodeURIComponent('/products/201?tab=specs');
+        assert.deepEqual(hrefs(product), ['/login?next=' + next, '/register?next=' + next]);
+        assert.deepEqual(hrefs(home), ['/login', '/register']);
+        assert.deepEqual(hrefs(login), ['/login?next=%2Fcart', '/register?next=%2Fcart']);
+        await Promise.all([product, home, login].map(p => p.window.storeApi.ready.catch(() => {})));
+        await settle();
+    } finally {
+        [product, home, login].forEach(p => p.close());
+    }
+});
+
+test('đã đăng nhập thì nút trên header thành "Tài khoản" và ẩn link Đăng nhập/Tạo tài khoản ở chân trang', async () => {
+    const html =
+        '<a class="login-link" href="/login">Đăng nhập</a>' +
+        '<footer><a href="/login" data-guest-only>Đăng nhập</a><a href="/register" data-guest-only>Tạo tài khoản</a>' +
+        '<a href="/profile">Trang cá nhân</a></footer>';
+    const user = {id: 'u1', email: 'khach@example.test', role: 'CUSTOMER', explicitProfileCompleted: true};
+    const signedIn = load({html, user, scripts: ['account.js']});
+    const guest = load({html, scripts: ['account.js']});
+    try {
+        await until(() => signedIn.document.querySelector('.login-link').textContent === 'Tài khoản');
+        assert.equal(signedIn.document.querySelector('.login-link').getAttribute('href'), '/profile');
+        assert.deepEqual(
+            [...signedIn.document.querySelectorAll('[data-guest-only]')].map(a => a.hidden),
+            [true, true],
+        );
+        await guest.window.storeApi.ready.catch(() => {});
+        await settle();
+        assert.deepEqual(
+            [...guest.document.querySelectorAll('[data-guest-only]')].map(a => a.hidden),
+            [false, false],
+        );
+    } finally {
+        await signedIn.window.storeApi.ready.catch(() => {});
+        await settle();
+        signedIn.close();
+        guest.close();
     }
 });

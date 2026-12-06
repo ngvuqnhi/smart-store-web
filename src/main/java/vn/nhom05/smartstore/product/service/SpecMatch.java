@@ -4,12 +4,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import vn.nhom05.smartstore.common.Formats;
 
 final class SpecMatch {
     static final Map<String, List<String>> SPEC_NAMES = Map.of(
             "ram", withCodes("Dung lượng RAM", "Bộ nhớ RAM", "RAM"),
             "storage", withCodes("Ổ cứng", "Dung lượng ổ cứng", "Bộ nhớ trong", "Dung lượng lưu trữ"));
+    /** Thông số chỉ dùng để đặt nhãn phiên bản khi tên không ghi CPU, GPU; không dùng cho bộ lọc hay gom so giá. */
+    static final Map<String, List<String>> LABEL_SPECS =
+            Map.of("cpu", withCodes("CPU"), "gpu", withCodes("Card đồ họa", "GPU", "Card màn hình", "Chip đồ họa"));
 
     private static final Pattern VALUE = Pattern.compile("(\\d{1,4})(gb|tb)");
 
@@ -45,7 +49,7 @@ final class SpecMatch {
     }
 
     static String filterOf(String specName) {
-        return SPEC_NAMES.entrySet().stream()
+        return Stream.concat(SPEC_NAMES.entrySet().stream(), LABEL_SPECS.entrySet().stream())
                 .filter(e -> e.getValue().contains(specName))
                 .map(Map.Entry::getKey)
                 .findFirst()

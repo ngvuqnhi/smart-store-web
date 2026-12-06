@@ -212,3 +212,20 @@ test('trang so sánh: lưu đúng các cột, tô giá rẻ nhất, ẩn nhóm k
         await finish(page);
     }
 });
+
+test('trang đăng nhập, khảo sát và trang lỗi không hiện thanh so sánh dù đang có sản phẩm chọn sẵn', async () => {
+    const saved = [{id: 'p1', name: 'Sản phẩm p1', category: 'pc', categoryName: 'Máy tính'}];
+    for (const cls of ['auth-page', 'preferences-page', 'error-page']) {
+        const page = load({
+            html: `<main class="${cls}"></main>`,
+            before: window => window.localStorage.setItem(KEY, JSON.stringify(saved)),
+            scripts: ['compare.js'],
+        });
+        try {
+            assert.equal(page.document.querySelector('.compare-tray'), null, cls);
+            assert.equal(page.document.body.classList.contains('has-compare-tray'), false, cls);
+        } finally {
+            await finish(page);
+        }
+    }
+});

@@ -1,10 +1,12 @@
 package vn.nhom05.smartstore;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
@@ -27,6 +29,8 @@ import vn.nhom05.smartstore.product.dto.Category;
 import vn.nhom05.smartstore.product.dto.Offer;
 import vn.nhom05.smartstore.product.dto.ProductCard;
 import vn.nhom05.smartstore.product.dto.Spec;
+import vn.nhom05.smartstore.product.dto.SpecSection;
+import vn.nhom05.smartstore.product.dto.Warranty;
 import vn.nhom05.smartstore.product.repository.CatalogRepository;
 import vn.nhom05.smartstore.product.service.CatalogIndex;
 import vn.nhom05.smartstore.product.service.CatalogService;
@@ -284,6 +288,46 @@ class StorefrontTest {
     }
 
     @Test
+    void detailQuickbarShowsGroupedSpecsAndWarrantyOfEachRetailer() throws Exception {
+        db.update("INSERT INTO public.product_specifications (product_spec_key, product_key, spec_name, raw_value,"
+                + " source) VALUES (99901, 201, 'warranty_information',"
+                + " '- Bảo hành 12 tháng chính hãng<br>- 1 đổi 1 trong 15 ngày', 'sample')");
+        try {
+            var cellphones = catalog.product("201");
+            assertThat(catalog.warranties(cellphones))
+                    .extracting(Warranty::supplierName, Warranty::current, Warranty::lines)
+                    .containsExactly(
+                            tuple("CellphoneS", true, List.of("Bảo hành 12 tháng chính hãng", "1 đổi 1 trong 15 ngày")),
+                            tuple("Phúc Anh", false, List.of()));
+            assertThat(cellphones.specs())
+                    .contains(new Spec("Bảo hành", "Bảo hành 12 tháng chính hãng, 1 đổi 1 trong 15 ngày"));
+            assertThat(catalog.specSections(cellphones.specs()))
+                    .extracting(SpecSection::name)
+                    .containsExactly("Bộ xử lý (CPU)", "RAM", "Lưu trữ", "Kết nối và cổng", "Thông tin khác");
+            mvc.perform(get("/products/201"))
+                    .andExpect(content().string(containsString("href=\"#mo-ta\"")))
+                    .andExpect(content().string(containsString("id=\"mo-ta\"")))
+                    .andExpect(content().string(containsString("data-dialog-open=\"spec-dialog\"")))
+                    .andExpect(content().string(containsString("data-dialog-open=\"warranty-dialog\"")))
+                    .andExpect(content().string(containsString("<li>1 đổi 1 trong 15 ngày</li>")))
+                    .andExpect(content().string(containsString("Nhà bán chưa ghi thông tin bảo hành")))
+                    .andExpect(content().string(containsString("data-favorite=\"201\"")))
+                    .andExpect(content().string(containsString("data-compare=\"201\"")));
+        } finally {
+            db.update("DELETE FROM public.product_specifications WHERE product_spec_key = 99901");
+        }
+        db.update("INSERT INTO public.product_specifications (product_spec_key, product_key, spec_name, raw_value,"
+                + " source) VALUES (99902, 202, 'Bảo hành', '24 tháng', 'sample')");
+        try {
+            assertThat(catalog.warranties(catalog.product("201")))
+                    .extracting(Warranty::lines)
+                    .containsExactly(List.of(), List.of("Bảo hành 24 tháng"));
+        } finally {
+            db.update("DELETE FROM public.product_specifications WHERE product_spec_key = 99902");
+        }
+    }
+
+    @Test
     void retailerDuplicatesShowAsOneProductWithOnePriceRowPerRetailer() throws Exception {
         assertThat(catalog.page("VY249HGR", "", "featured", false, 0, 10).items())
                 .singleElement()
@@ -534,6 +578,18 @@ class StorefrontTest {
     }
 
     @Test
+    void accountFormsNeverSendCredentialsInTheUrl() throws Exception {
+        for (String path : new String[] {"/login", "/register", "/forgot-password", "/verify"}) {
+            String page = mvc.perform(get(path)).andReturn().getResponse().getContentAsString();
+            String html = page.substring(page.indexOf("<main"), page.indexOf("</main>"));
+            assertThat(html).contains("<form");
+            assertThat(html.split("<form").length - 1)
+                    .as(path)
+                    .isEqualTo(html.split("<form method=\"post\"").length - 1);
+        }
+    }
+
+    @Test
     void privatePagesRequireLogin() throws Exception {
         for (String path : new String[] {
             "/profile",
@@ -547,6 +603,7 @@ class StorefrontTest {
             "/cart",
             "/admin"
         }) mvc.perform(get(path)).andExpect(status().is3xxRedirection());
+        mvc.perform(get("/favorites?sort=name")).andExpect(redirectedUrl("/login?next=%2Ffavorites%3Fsort%3Dname"));
     }
 
     @Test

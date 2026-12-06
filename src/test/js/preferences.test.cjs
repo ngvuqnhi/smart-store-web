@@ -48,7 +48,7 @@ function question(field) {
     return `<section data-question="${field}" hidden><span data-count></span><div data-choices></div></section>`;
 }
 
-function surveyPage({mode = 'onboarding', profile = empty, user = customer} = {}) {
+function surveyPage({mode = 'onboarding', profile = empty, user = customer, query = ''} = {}) {
     const html = `<main data-preferences-mode="${mode}"><form id="preferences-form"><p data-loading>Đang tải</p>
         ${question('domains')}${question('preferred_categories')}${question('preferred_brands')}${question('budget_band')}
         <p class="form-status"></p><button type="submit" data-submit>Lưu</button></form></main>`;
@@ -56,7 +56,7 @@ function surveyPage({mode = 'onboarding', profile = empty, user = customer} = {}
     const page = load({
         html,
         user,
-        url: 'http://localhost/' + (mode === 'edit' ? 'profile/preferences' : 'onboarding'),
+        url: 'http://localhost/' + (mode === 'edit' ? 'profile/preferences' : 'onboarding') + query,
         route: r => {
             if (r.path === '/api/v1/me/explicit-profile/options') return json(200, options);
             if (r.path === '/api/v1/me/explicit-profile' && r.method === 'GET') return json(200, profile);
@@ -120,29 +120,34 @@ test('ngân sách chỉ chọn một; thiếu lĩnh vực hoặc ngân sách th�
     }
 });
 
-test('hoàn tất gửi đúng mã theo thứ tự chọn rồi về trang cá nhân', async () => {
-    const page = surveyPage();
-    try {
-        await until(() => page.tile('domains', 'education'));
-        page.tile('domains', 'gaming').click();
-        page.tile('domains', 'education').click();
-        page.tile('preferred_categories', 'monitor').click();
-        page.tile('preferred_brands', 'lenovo').click();
-        page.tile('preferred_brands', 'other').click();
-        page.tile('budget_band', '15m_20m').click();
-        page.document.getElementById('preferences-form').requestSubmit();
-        await until(() => page.navigated.length === 1);
-        assert.deepEqual(page.puts, [
-            {
-                domains: ['gaming', 'education'],
-                preferred_categories: ['monitor'],
-                preferred_brands: ['lenovo', 'other'],
-                budget_band: '15m_20m',
-            },
-        ]);
-        assert.deepEqual(page.navigated, ['/profile?changed=preferences']);
-    } finally {
-        page.close();
+test('hoàn tất khảo sát gửi đúng mã theo thứ tự chọn rồi quay lại trang đang xem, không có thì về trang chủ', async () => {
+    for (const [query, target] of [
+        ['', '/'],
+        ['?next=%2Fproducts%2F201', '/products/201'],
+    ]) {
+        const page = surveyPage({query});
+        try {
+            await until(() => page.tile('domains', 'education'));
+            page.tile('domains', 'gaming').click();
+            page.tile('domains', 'education').click();
+            page.tile('preferred_categories', 'monitor').click();
+            page.tile('preferred_brands', 'lenovo').click();
+            page.tile('preferred_brands', 'other').click();
+            page.tile('budget_band', '15m_20m').click();
+            page.document.getElementById('preferences-form').requestSubmit();
+            await until(() => page.navigated.length === 1);
+            assert.deepEqual(page.puts, [
+                {
+                    domains: ['gaming', 'education'],
+                    preferred_categories: ['monitor'],
+                    preferred_brands: ['lenovo', 'other'],
+                    budget_band: '15m_20m',
+                },
+            ]);
+            assert.deepEqual(page.navigated, [target], query);
+        } finally {
+            page.close();
+        }
     }
 });
 
@@ -226,7 +231,7 @@ test('khách hàng chưa làm khảo sát bị đưa tới /onboarding từ tran
     const admin = gatePage({id: 'a1', role: 'ADMIN', explicitProfileCompleted: false}, 'http://localhost/products');
     try {
         await Promise.all([pending, onSurvey, done, admin].map(p => p.window.storeApi.ready));
-        assert.deepEqual(pending.navigated, ['/onboarding']);
+        assert.deepEqual(pending.navigated, ['/onboarding?next=%2Fproducts']);
         assert.deepEqual(onSurvey.navigated, []);
         assert.deepEqual(done.navigated, []);
         assert.deepEqual(admin.navigated, []);
@@ -235,7 +240,7 @@ test('khách hàng chưa làm khảo sát bị đưa tới /onboarding từ tran
     }
 });
 
-test('sau đăng nhập: admin vào quản trị, khách chưa khảo sát vào /onboarding, còn lại vào trang cá nhân', async () => {
+test('sau đăng nhập không có trang trước: admin vào quản trị, khách chưa khảo sát vào /onboarding, còn lại về trang chủ', async () => {
     const page = load({});
     try {
         await page.window.storeApi.ready;
@@ -243,8 +248,8 @@ test('sau đăng nhập: admin vào quản trị, khách chưa khảo sát vào 
         const {landing} = page.window.storeApi;
         assert.equal(landing({role: 'ADMIN', explicitProfileCompleted: true}), '/admin');
         assert.equal(landing({role: 'CUSTOMER', explicitProfileCompleted: false}), '/onboarding');
-        assert.equal(landing({role: 'CUSTOMER', explicitProfileCompleted: true}), '/profile');
-        assert.equal(landing({role: 'CUSTOMER'}), '/profile');
+        assert.equal(landing({role: 'CUSTOMER', explicitProfileCompleted: true}), '/');
+        assert.equal(landing({role: 'CUSTOMER'}), '/');
     } finally {
         page.close();
     }

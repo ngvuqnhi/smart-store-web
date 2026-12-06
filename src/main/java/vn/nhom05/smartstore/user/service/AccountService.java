@@ -159,9 +159,15 @@ public class AccountService implements UserDetailsService {
                 .filter(c -> "ACTIVE".equals(c.status()))
                 .map(c -> byId(c.id()))
                 .filter(a -> phone != null ? a.phoneVerified() : a.emailVerified());
-        return account.map(a -> phone != null
-                ? verification.send(a.id(), VerificationService.Purpose.RESET_PASSWORD, "SMS", a.phone())
-                : verification.send(a.id(), VerificationService.Purpose.RESET_PASSWORD, "EMAIL", a.email()));
+        try {
+            return account.map(a -> phone != null
+                    ? verification.send(a.id(), VerificationService.Purpose.RESET_PASSWORD, "SMS", a.phone())
+                    : verification.send(a.id(), VerificationService.Purpose.RESET_PASSWORD, "EMAIL", a.email()));
+        } catch (ApiException ex) {
+            // Vẫn hạn chế gửi mã, nhưng không tiết lộ tài khoản qua phản hồi 429 ở route công khai.
+            if (ex.getStatusCode().value() == 429) return Optional.empty();
+            throw ex;
+        }
     }
 
     public void resetPassword(PasswordResetRequest request) {

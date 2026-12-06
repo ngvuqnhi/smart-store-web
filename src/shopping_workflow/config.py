@@ -72,7 +72,7 @@ def load_env(path=Path('.env')):
             raise ValueError(f'Invalid env assignment at line {line_number}')
         key, value = line.split('=', 1)
         key, value = key.strip(), value.strip()
-        if key not in {'GEMINI_API_KEY', 'GEMINI_MODEL', 'GEMINI_EMBEDDING_MODEL', 'GEMINI_ROUTER_MODEL', 'OPENROUTER_API_KEY', 'OPENROUTER_MODEL', 'OPENROUTER_MAX_USD', 'LLM_PROVIDER', 'GOLD_PG_DSN', 'SHOPPING_MODEL_TIMEOUT_SECONDS', 'SHOPPING_MAX_STEPS', 'SHOPPING_MAX_CALLS', 'SHOPPING_MAX_HISTORY_CHARS', 'SHOPPING_MAX_VALIDATION_RETRIES'}:
+        if key not in {'GEMINI_API_KEY', 'GEMINI_MODEL', 'GEMINI_EMBEDDING_MODEL', 'GEMINI_ROUTER_MODEL', 'OPENROUTER_API_KEY', 'OPENROUTER_MODEL', 'OPENROUTER_MAX_USD', 'LLM_PROVIDER', 'GOLD_PG_DSN', 'SESSION_STORE', 'SESSION_DATABASE_URL', 'SESSION_DATABASE_PATH', 'SHOPPING_MODEL_TIMEOUT_SECONDS', 'SHOPPING_MAX_STEPS', 'SHOPPING_MAX_CALLS', 'SHOPPING_MAX_HISTORY_CHARS', 'SHOPPING_MAX_VALIDATION_RETRIES'}:
             continue
         if value[:1] in ('"', "'"):
             if len(value) < 2 or value[-1] != value[0]:

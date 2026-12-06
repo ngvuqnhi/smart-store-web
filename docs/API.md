@@ -18,7 +18,8 @@ Chọn Gold PostgreSQL serving repository (cần PG đã sync sample/Gold và ex
 .venv/bin/python -m pip install -e '.[api,gold]'
 export GOLD_PG_DSN='postgresql://.../gold_serving'
 PYTHONPATH=src .venv/bin/python -m shopping_workflow.api \
-  --repository gold --gold-dsn "$GOLD_PG_DSN"
+  --repository gold --gold-dsn "$GOLD_PG_DSN" \
+  --session-store postgres --session-database-url "$SESSION_DATABASE_URL"
 ```
 
 Dev trên macOS nếu psycopg báo thiếu `libpq`, cài binary wheel trong cùng `.venv`:
@@ -150,7 +151,24 @@ API call mới. Không hứa exactly-once cho dịch vụ ngoài.
 
 ## Lưu trữ và phạm vi
 
-- SQLite mặc định `.cache/shopping/sessions.sqlite3` (Git ignore); đổi bằng `--database`.
+- SQLite mặc định `.cache/shopping/sessions.sqlite3` (Git ignore), phù hợp local/offline.
+- Khi deploy Render/Neon, dùng `SESSION_STORE=postgres` và `SESSION_DATABASE_URL` trỏ tới database application riêng (ví dụ `shopping_advisor_app`), không dùng `GOLD_PG_DSN`.
+- Schema PostgreSQL nằm ở `src/shopping_workflow/api/session_schema.sql`; `PostgresSessionStore` cũng tự khởi tạo bằng `CREATE TABLE IF NOT EXISTS`.
+- Gold serving database và session database là hai storage boundary độc lập: Gold do DE sync, session do API ghi.
+- `SESSION_DATABASE_PATH` có thể dùng để override đường dẫn SQLite local.
+
+*Note: schema SQLite vẫn giữ nguyên cho test/offline; API contract không đổi khi chuyển storage.*
+
+Environments:
+
+```env
+SESSION_STORE=postgres
+SESSION_DATABASE_URL=postgresql://.../shopping_advisor_app?sslmode=require
+GOLD_PG_DSN=postgresql://.../<gold-database>?sslmode=require
+```
+
+Không commit connection string hoặc credentials.
+
 - Lưu history hiển thị, raw Gemini context, requirements và version. Restart cùng
   đường dẫn DB vẫn tiếp tục phiên nếu client giữ token.
 - Đây là application-level session persistence, không phải LangGraph checkpointer

@@ -1,6 +1,5 @@
 """SQLite conversations with capability tokens, idempotency and leased turns."""
 from contextlib import contextmanager
-from dataclasses import dataclass
 import hashlib
 import hmac
 import json
@@ -10,26 +9,11 @@ import sqlite3
 import time
 from uuid import uuid4
 
-from ..agent import Conversation
 from ..schemas.requirements import empty_requirements
 
 
-class SessionNotFound(Exception):
-    pass
+from .session_types import SessionNotFound, SessionConflict, TurnLease
 
-
-class SessionConflict(Exception):
-    pass
-
-
-@dataclass
-class TurnLease:
-    session_id: str
-    lease_id: str
-    request_id: str
-    query: str
-    version: int
-    conversation: Conversation
 
 
 class SessionStore:
@@ -117,6 +101,7 @@ class SessionStore:
             lease_id = secrets.token_hex(16)
             db.execute('UPDATE sessions SET lease_id=?,busy_until=? WHERE id=?',
                        (lease_id, time.time()+self.lease_seconds, session_id))
+            from ..agent.advisor import Conversation
             return TurnLease(session_id, lease_id, request_id, query, row['version'],
                              Conversation(messages=json.loads(row['messages']),
                                           requirements=json.loads(row['requirements'])))

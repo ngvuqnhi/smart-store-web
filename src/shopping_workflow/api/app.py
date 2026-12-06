@@ -1,6 +1,7 @@
 """FastAPI factory with injected advisor for offline integration tests."""
 from contextlib import asynccontextmanager
 import logging
+import os
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -89,9 +90,10 @@ class SessionSnapshot(BaseModel):
     has_more: bool
     next_after: int
 
-def create_app(*, store_path='.cache/shopping/sessions.sqlite3', advisor_factory=None,
+def create_app(*, store_path=None, advisor_factory=None,
                retrieval='local', evidence_file=None, cors_origins=(),
-               repository='fixture', gold_dsn=None):
+               repository='fixture', gold_dsn=None, session_store=None,
+               session_database_url=None):
     """No network/key access at import time. Capability auth is for a local MVP,
     not a replacement for the web application's user authentication.
 
@@ -126,7 +128,20 @@ def create_app(*, store_path='.cache/shopping/sessions.sqlite3', advisor_factory
 
     @asynccontextmanager
     async def lifespan(app):
-        app.state.store = SessionStore(store_path)
+        load_env()
+        # Session storage is application-owned and independent from Gold.
+        selected_store = (session_store or os.environ.get('SESSION_STORE', 'sqlite')).strip().lower()
+        if selected_store == 'sqlite':
+            path = store_path or os.environ.get('SESSION_DATABASE_PATH', '.cache/shopping/sessions.sqlite3')
+            app.state.store = SessionStore(path)
+        elif selected_store == 'postgres':
+            dsn = session_database_url or os.environ.get('SESSION_DATABASE_URL')
+            if not dsn:
+                raise RuntimeError('PostgreSQL session store requires SESSION_DATABASE_URL')
+            from .postgres_store import PostgresSessionStore
+            app.state.store = PostgresSessionStore(dsn)
+        else:
+            raise RuntimeError('SESSION_STORE must be sqlite or postgres')
         yield
 
     app = FastAPI(title='Shopping Advisor API', version='0.1.0', lifespan=lifespan,

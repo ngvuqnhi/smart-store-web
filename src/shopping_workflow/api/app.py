@@ -130,7 +130,11 @@ def create_app(*, store_path=None, advisor_factory=None,
     async def lifespan(app):
         load_env()
         # Session storage is application-owned and independent from Gold.
-        selected_store = (session_store or os.environ.get('SESSION_STORE', 'sqlite')).strip().lower()
+        selected_store = (session_store or os.environ.get('SESSION_STORE') or 'sqlite').strip().lower()
+        if selected_store in {'sqlite', 'sqlite3'}:
+            selected_store = 'sqlite'
+        elif selected_store in {'postgres', 'postgresql', 'psycopg'}:
+            selected_store = 'postgres'
         if selected_store == 'sqlite':
             path = store_path or os.environ.get('SESSION_DATABASE_PATH', '.cache/shopping/sessions.sqlite3')
             app.state.store = SessionStore(path)

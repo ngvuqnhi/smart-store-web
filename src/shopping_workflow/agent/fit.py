@@ -3,6 +3,50 @@
 from ..retrieval.filters import parse_request, matches
 
 WEIGHTS = {'goals': 0.35, 'evidence': 0.15, 'priority': 0.10}
+
+
+def _text_signal(values, terms):
+    text = ' '.join(str(value).casefold() for value in values)
+    return any(term in text for term in terms)
+
+
+def _programming_signal(product):
+    """Estimate catalog alignment, not real-world performance."""
+    attrs = product.get('attributes') or {}
+    cpu = attrs.get('cpu_model') or attrs.get('cpu_details') or attrs.get('cpu_family')
+    ram = attrs.get('ram_gb')
+    storage = attrs.get('storage_gb')
+    score = sum((bool(cpu), isinstance(ram, (int, float)) and ram >= 16,
+                 isinstance(storage, (int, float)) and storage >= 512)) / 3
+    return round(score, 3)
+
+
+def _lightweight_signal(product):
+    """Soft preference signal from catalog weight; never filters a product."""
+    weight = (product.get('attributes') or {}).get('weight_kg')
+    if not isinstance(weight, (int, float)):
+        return 0.0
+    if weight <= 1.1:
+        return 1.0
+    if weight <= 1.2:
+        return 0.8
+    if weight <= 1.4:
+        return 0.5
+    return 0.2
+
+
+def _catalog_preference_signal(product, goals, soft_intents):
+    values = list(goals) + list(soft_intents)
+    score = None
+    notes = []
+    if _text_signal(values, ('lập trình', 'programming', 'code', 'developer', 'phát triển')):
+        score = _programming_signal(product)
+        notes.append('catalog programming-readiness signal; not a performance benchmark')
+    if _text_signal(values, ('nhẹ', 'mỏng', 'di chuyển', 'portable', 'light')):
+        light = _lightweight_signal(product)
+        score = light if score is None else (score + light) / 2
+        notes.append('weight-based lightweight preference signal')
+    return score, notes
 STATUS_SCORE = {'satisfied': 1.0, 'partially_met': 0.5, 'unknown': 0.0, 'not_satisfied': 0.0}
 
 
@@ -56,6 +100,8 @@ def score_product(product, requirements, assessments=None, evidence=None):
     has_fit_signal = bool(goals or priority)  # catalog criteria alone do not express a user preference
 
     goal_values = [STATUS_SCORE.get(by_name[g].get('status'), 0.0) for g in goals if g in by_name]
+    preference_score, preference_notes = _catalog_preference_signal(
+        product, goals, requirements.get('soft_intents') or [])
     if not has_fit_signal:
         return {
             'eligible': True,
@@ -67,11 +113,14 @@ def score_product(product, requirements, assessments=None, evidence=None):
             'catalog_coverage': 0.0,
         }
     if goals:
-        # An unassessed goal is unknown, not satisfied by unrelated criteria.
-        # This prevents price/RAM assessments from proving a workload goal.
-        goal_score = sum(goal_values) / len(goals) if goal_values else 0.0
+        # Prefer explicit criteria assessments. If the model did not create a
+        # matching workload criterion, use only the bounded catalog signal for
+        # known intents; this is alignment, not proof of performance.
+        goal_score = sum(goal_values) / len(goals) if goal_values else (preference_score or 0.0)
     else:
-        goal_score = 1.0
+        goal_score = preference_score if preference_score is not None else 1.0
+    if preference_score is not None and goals:
+        goal_score = (goal_score + preference_score) / 2
     catalog_known = sum(_catalog_value(product, x.get('criterion')) is not None for x in criteria)
     evidence_count = sum(bool(x.get('evidence_ids')) for x in criteria)
     # Evidence coverage measures direct evidence only. Catalog facts are
@@ -93,9 +142,14 @@ def score_product(product, requirements, assessments=None, evidence=None):
                  'evidence_coverage': evidence_coverage, 'catalog_coverage': catalog_coverage,
                  'priority_alignment': priority_score}
     score = round(max(0.0, min(1.0, 0.40 + WEIGHTS['goals'] * goal_score + WEIGHTS['evidence'] * evidence_coverage + WEIGHTS['priority'] * priority_score - unknown_penalty)) * 100)
-    return {'eligible': True, 'session_fit_score': score, 'fit_label': 'phù hợp cao trong pool hiện tại' if score >= 75 else 'phù hợp một phần trong pool hiện tại' if score >= 50 else 'phù hợp thấp trong pool hiện tại', 'fit_breakdown': breakdown, 'unknown_penalty': round(unknown_penalty, 3),
-            'score_meaning': 'relative session fit within the eligible discovery pool; not probability or guarantee',
-            'catalog_coverage': round(catalog_coverage, 3)}
+    result = {'eligible': True, 'session_fit_score': score,
+              'fit_label': 'phù hợp cao trong pool hiện tại' if score >= 75 else 'phù hợp một phần trong pool hiện tại' if score >= 50 else 'phù hợp thấp trong pool hiện tại',
+              'fit_breakdown': breakdown, 'unknown_penalty': round(unknown_penalty, 3),
+              'score_meaning': 'relative session fit within the eligible discovery pool; not probability or guarantee',
+              'catalog_coverage': round(catalog_coverage, 3)}
+    if preference_notes:
+        result['fit_notes'] = preference_notes
+    return result
 
 
 def confidence(assessments=None, requirements=None):

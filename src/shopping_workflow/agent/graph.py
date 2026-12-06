@@ -349,7 +349,6 @@ def build_graph(advisor):
                 response['comparison'] = deepcopy(state['comparison'])
             response['metadata'] = dict(is_mock=advisor.tools.repository.is_mock,
                 source=advisor.tools.repository.name, tool_calls=calls_used - 1,
-                progress=public_progress(state.get('call_history')),
                 validation_retries=state.get('validation_failures', 0))
             if _debug_metadata_enabled():
                 response['metadata']['debug'] = {

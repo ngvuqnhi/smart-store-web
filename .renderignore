@@ -1,0 +1,16 @@
+# Local/session artifacts
+.cache/
+.venv/
+.env
+*.sqlite3
+
+# Smoke outputs and draft review packages
+DE_Draft/batch=rag-retailer-evidence-ai-handoff-sample-v1-20261129/
+developer_*.jsonl
+teacher_*.jsonl
+personalization_smoke_results.jsonl
+scripts/run_personalization_smoke.py
+
+# Local-only files
+*.pyc
+__pycache__/

@@ -1,0 +1,44 @@
+services:
+  - type: web
+    name: shopping-advisor-api-staging
+    runtime: python
+    branch: AI_develop
+    buildCommand: pip install -e '.[api,gold]'
+    startCommand: PYTHONPATH=src uvicorn shopping_workflow.api.server:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.11"
+      - key: CATALOG_REPOSITORY
+        value: gold
+      - key: RETRIEVAL_PROVIDER
+        value: local
+      - key: SESSION_STORE
+        value: postgres
+      - key: GOLD_PG_DSN
+        sync: false
+      - key: SESSION_DATABASE_URL
+        sync: false
+      - key: LLM_PROVIDER
+        value: openrouter
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_MODEL
+        value: anthropic/claude-haiku-5.5
+      - key: OPENROUTER_MAX_USD
+        value: "2"
+      - key: SHOPPING_MODEL_TIMEOUT_SECONDS
+        value: "60"
+      - key: SHOPPING_MAX_STEPS
+        value: "8"
+      - key: SHOPPING_MAX_CALLS
+        value: "12"
+      - key: SHOPPING_MAX_HISTORY_CHARS
+        value: "100000"
+      - key: SHOPPING_MAX_VALIDATION_RETRIES
+        value: "2"
+      - key: SHOPPING_DEBUG_METADATA
+        value: "false"
+      - key: CORS_ORIGINS
+        sync: false

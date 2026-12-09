@@ -1,0 +1,59 @@
+{
+  "version": "1",
+  "notes": "AI-owned query-time registry. Gold category_code and parsed attributes remain the source of truth; missing data is never inferred.",
+  "profiles": {
+    "universal": {
+      "filter_fields": ["brand", "price_vnd"],
+      "comparison_fields": ["brand", "price_vnd"],
+      "intent_signals": {}
+    },
+    "compute_device": {
+      "inherits_from": "universal",
+      "comparison_fields": ["cpu_family", "cpu_model", "ram_gb", "storage_gb", "gpu_model", "weight_kg"],
+      "intent_signals": {
+        "performance": [{"field": "cpu_cores", "direction": "higher_is_better"}, {"field": "ram_gb", "direction": "higher_is_better"}],
+        "multitasking": [{"field": "ram_gb", "direction": "higher_is_better"}, {"field": "storage_gb", "direction": "higher_is_better"}],
+        "portability": [{"field": "weight_kg", "direction": "lower_is_better"}]
+      },
+      "intent_aliases": {
+        "performance": ["mượt", "hiệu năng", "performance", "lập trình", "programming"],
+        "multitasking": ["đa nhiệm", "docker", "máy ảo", "multitasking"],
+        "portability": ["nhẹ", "mỏng", "di chuyển", "portable", "portability"]
+      }
+
+    },
+    "display_device": {
+      "inherits_from": "universal",
+      "comparison_fields": ["display_size_inch", "display_resolution", "refresh_hz", "display_panel", "response_ms", "brightness_nits"],
+      "intent_signals": {
+        "smoothness": [{"field": "refresh_hz", "direction": "higher_is_better"}, {"field": "response_ms", "direction": "lower_is_better"}],
+        "large_display": [{"field": "display_size_inch", "direction": "higher_is_better"}]
+      }
+    },
+    "pc_component": {
+      "inherits_from": "universal",
+      "comparison_fields": ["cpu_family", "ram_gb", "ram_type", "ram_bus_mhz", "storage_gb", "gpu_model", "cpu_socket", "storage_interface"],
+      "intent_signals": {
+        "capacity": [{"field": "ram_gb", "direction": "higher_is_better"}, {"field": "storage_gb", "direction": "higher_is_better"}],
+        "speed": [{"field": "ram_bus_mhz", "direction": "higher_is_better"}]
+      }
+    },
+    "peripheral": {
+      "inherits_from": "universal",
+      "comparison_fields": ["connection_type", "connectivity_detail", "weight_kg", "battery_type"],
+      "intent_signals": {
+        "portability": [{"field": "weight_kg", "direction": "lower_is_better"}]
+      }
+    }
+  },
+  "categories": {
+    "laptop": {"inherits_from": "compute_device", "aliases": ["laptop", "máy tính xách tay", "notebook"], "comparison_fields": ["display_size_inch", "battery_wh"]},
+    "desktop_computers": {"inherits_from": "compute_device", "aliases": ["desktop", "pc để bàn"]},
+    "computer_components": {"inherits_from": "pc_component", "aliases": ["linh kiện máy tính", "linh kiện pc"]},
+    "ram": {"inherits_from": "pc_component", "aliases": ["ram", "bộ nhớ ram", "thanh ram", "ram rời"], "comparison_fields": ["ram_gb", "ram_type", "ram_bus_mhz", "price_vnd"]},
+    "computer_monitors": {"inherits_from": "display_device", "aliases": ["màn hình", "monitor", "màn hình pc"]},
+    "gaming_devices": {"inherits_from": "peripheral", "aliases": ["gaming", "thiết bị gaming"]},
+    "wifi": {"inherits_from": "peripheral", "aliases": ["wifi", "bộ phát wifi", "router wifi"], "comparison_fields": ["wifi_generation", "speed_mbps", "coverage_m2", "lan_ports", "mesh_support"]},
+    "office_equipment": {"inherits_from": "universal", "aliases": ["thiết bị văn phòng", "máy in"], "comparison_fields": ["printer_type", "print_pages_min", "duplex", "has_adf"]}
+  }
+}

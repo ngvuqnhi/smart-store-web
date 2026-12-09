@@ -11,6 +11,17 @@ from math import isfinite
 from pathlib import Path
 from typing import Mapping
 
+from .registry import filter_fields as registry_filter_fields, registered_categories
+
+def _registry_category_fields():
+    return {category: frozenset(registry_filter_fields(category))
+            for category in registered_categories()}
+
+
+_REGISTRY_CATEGORY_FIELDS = _registry_category_fields()
+
+
+
 _CONFIG_PATH = Path(__file__).parent / "filter_fields.json"
 
 
@@ -44,6 +55,9 @@ GENERIC_FIELDS = frozenset(_CONFIG["generic"])
 # entry still accepts GENERIC_FIELDS and nothing else (fail-closed).
 CATEGORY_FIELDS = {category: frozenset(names)
                    for category, names in _CONFIG["categories"].items()}
+# New inheritance registry is authoritative for categories it defines; legacy
+# fields remain as compatibility fallback until the migration is complete.
+CATEGORY_FIELDS.update(_REGISTRY_CATEGORY_FIELDS)
 
 
 def filter_fields_for(category: str) -> set:

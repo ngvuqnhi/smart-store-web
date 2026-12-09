@@ -20,14 +20,25 @@ for code, meta in _CATEGORIES.items():
 def resolve_category(value: str, known: Iterable[str] = ()) -> dict:
     """Return canonical code, or an explicit unresolved result.
 
-    Resolution never invents a Gold code. A known exact code wins over an alias.
+    Gold known_categories remains authoritative; registry aliases only resolve
+    language and never invent a category absent from Gold.
     """
+    from .registry import resolve as resolve_registry
     normalized = ' '.join(value.casefold().split()) if isinstance(value, str) else ''
     known_set = set(known or ())
-    if normalized in known_set:
-        code = normalized
-    else:
-        code = _ALIASES.get(normalized)
+    registry_result = resolve_registry(normalized, known_set)
+    code = registry_result.get('category') if registry_result.get('status') != 'unknown' else None
+    if not code:
+        if normalized in known_set:
+            code = normalized
+        else:
+            code = _ALIASES.get(normalized)
+        if known_set and code not in known_set:
+            code = None
+
+    if code and known_set and code not in known_set:
+        return {'status': 'unavailable', 'input': value, 'category': code}
+
     if not code:
         return {'status': 'unknown', 'input': value, 'category': None}
     if known_set and code not in known_set:

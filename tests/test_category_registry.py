@@ -14,6 +14,17 @@ class CategoryRegistryTest(unittest.TestCase):
         self.assertEqual('ok', resolve('laptop', ['laptop'])['status'])
         self.assertEqual('unavailable', resolve('camera', ['laptop'])['status'])
 
+    def test_cross_alias_maps_to_real_gold_category(self):
+        known = ['cameras', 'computer_monitors', 'computer_components', 'mobile_devices_and_tablets']
+        self.assertEqual('cameras', resolve('camera', known)['category'])
+        self.assertEqual('computer_monitors', resolve('monitor', known)['category'])
+        self.assertEqual('computer_components', resolve('components', known)['category'])
+        self.assertEqual('mobile_devices_and_tablets', resolve('tablet', known)['category'])
+
+    def test_cross_alias_never_invents_a_missing_category(self):
+        result = resolve('camera', ['laptop'])
+        self.assertEqual('unavailable', result['status'])
+
     def test_missing_attributes_are_removed_from_comparison_only(self):
         self.assertNotIn('battery_wh', comparison_fields('laptop', {'ram_gb', 'weight_kg'}))
         self.assertIn('ram_gb', comparison_fields('laptop', {'ram_gb', 'weight_kg'}))

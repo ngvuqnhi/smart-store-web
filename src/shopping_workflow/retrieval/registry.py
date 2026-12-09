@@ -60,10 +60,25 @@ def registered_categories():
     return sorted(_CATEGORIES)
 
 
+def cross_aliases():
+    return {k: v for k, v in _CONFIG.get('cross_aliases', {}).items()}
+
+
 def resolve(category, known_categories=()):
+    """Resolve a raw category to a Gold-backed code; never invent categories."""
     normalized = ' '.join(str(category).casefold().split()) if category else ''
     known = set(known_categories or ())
-    code = normalized if normalized in known else aliases().get(normalized, normalized)
+    code = normalized if normalized in known else None
+    if code is None:
+        code = aliases().get(normalized)
+    # Cross aliases map near-miss model outputs to a real Gold code only when
+    # that code actually has data; unknown inputs stay unavailable, not renamed.
+    if code is None and known:
+        candidate = cross_aliases().get(normalized)
+        if candidate and candidate in known:
+            code = candidate
+    if code is None:
+        code = normalized if normalized in known else aliases().get(normalized, normalized)
     if code not in known and known:
         return {'status': 'unavailable', 'category': code, 'input': category}
     return {'status': 'ok' if code else 'unknown', 'category': code or None, 'input': category}

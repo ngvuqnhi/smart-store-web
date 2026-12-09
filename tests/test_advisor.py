@@ -74,6 +74,14 @@ class AdvisorTest(unittest.TestCase):
         self.assertEqual('step_limit', advisor.respond('20 triệu', session)['metadata']['error_code'])
         self.assertEqual(previous, session.messages)
 
+    def test_recommended_with_refinement_questions_keeps_products(self):
+        rec = call('finish_response', status='recommended', answer='Dưới đây là 3 phương án.',
+                   selected_products=[dict(product_id=PID, reason='Trong ngân sách', evidence_ids=[], limitations=[])])
+        model = ScriptedModel(rec)
+        response = Advisor(model, self.tools()).respond('Mình cần laptop dưới 20 triệu', )
+        self.assertEqual('recommended', response['status'])
+        self.assertEqual([PID], [p['product_id'] for p in response['product_cards']])
+
     def test_validation_retry_limit_surfaces_failure_detail(self):
         bad = call('finish_response', status='recommended', answer='Đề xuất.',
                     selected_products=[dict(product_id='invented', reason='r', evidence_ids=[], limitations=[])])

@@ -324,19 +324,10 @@ def build_graph(advisor):
             else:
                 clarification_turns = 0
             response['requirements'] = deepcopy(state['requirements'])
-            # The model may both ask a material follow-up question and submit
-            # recommendations. That is contradictory for the client: it would
-            # render cards while telling the user that a decision is pending.
-            # Treat the explicit open_questions as authoritative and make this
-            # a clarification turn instead of exposing a misleading selection.
-            if (response['status'] == 'recommended'
-                    and response['requirements'].get('open_questions')):
-                response['status'] = 'clarification_needed'
-                response['selected_products'] = []
-                response['criteria_assessments'] = []
-                response.pop('comparison', None)
-                response.pop('deliberation', None)
-                response['answer'] = 'Để tư vấn chính xác hơn, bạn cho mình biết thêm: ' + ' '.join(response['requirements'].get('open_questions', []))
+            # Recommend-first policy: a recommendation with refinement
+            # questions stays a recommendation; the question belongs at the
+            # end of the answer. Only a clarification-status turn may have
+            # selected products removed (handled above).
             response['product_cards'] = product_cards(response['selected_products'], state['pool'])
             response['product_table'] = product_table(response['product_cards'])
             response['progress'] = public_progress(state.get('call_history'))

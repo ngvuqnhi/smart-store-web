@@ -43,6 +43,7 @@ def product_table(cards):
             'price_vnd': offer.get('price_vnd'),
             'availability_status': offer.get('availability_status'),
             'stock_quantity': offer.get('stock_quantity'),
+            'observed_at': offer.get('observed_at'),
             'cpu': attrs.get('cpu_model') or attrs.get('cpu_details'),
             'ram_gb': attrs.get('ram_gb'),
             'storage_gb': attrs.get('storage_gb'),

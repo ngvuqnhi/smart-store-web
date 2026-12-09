@@ -46,6 +46,24 @@
       }
     }
   },
+  "cross_aliases": {
+    "camera": "cameras",
+    "machine photo": "cameras",
+    "máy ảnh": "cameras",
+    "monitor": "computer_monitors",
+    "components": "computer_components",
+    "pc_components": "computer_components",
+    "linh kiện": "computer_components",
+    "tablet": "mobile_devices_and_tablets",
+    "mobile": "mobile_devices_and_tablets",
+    "điện thoại": "mobile_devices",
+    "phụ kiện": "accessories",
+    "microphone": "recording_microphone",
+    "in": "printers",
+    "máy in": "printers",
+    "tv": "televisions",
+    "tivi": "televisions"
+  },
   "categories": {
     "laptop": {"inherits_from": "compute_device", "aliases": ["laptop", "máy tính xách tay", "notebook"], "comparison_fields": ["display_size_inch", "battery_wh"]},
     "desktop_computers": {"inherits_from": "compute_device", "aliases": ["desktop", "pc để bàn"]},

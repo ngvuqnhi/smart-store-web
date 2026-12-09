@@ -55,9 +55,11 @@ GENERIC_FIELDS = frozenset(_CONFIG["generic"])
 # entry still accepts GENERIC_FIELDS and nothing else (fail-closed).
 CATEGORY_FIELDS = {category: frozenset(names)
                    for category, names in _CONFIG["categories"].items()}
-# New inheritance registry is authoritative for categories it defines; legacy
-# fields remain as compatibility fallback until the migration is complete.
-CATEGORY_FIELDS.update(_REGISTRY_CATEGORY_FIELDS)
+# Compatibility merge: legacy allowlists remain in force; the new inheritance
+# registry only ADDS fields whose type is already declared (fail-closed).
+# Until the migration is complete this is a union, never a replacement.
+for _cat, _reg_fields in _REGISTRY_CATEGORY_FIELDS.items():
+    CATEGORY_FIELDS[_cat] = frozenset(CATEGORY_FIELDS.get(_cat, set()) | _reg_fields)
 
 
 def filter_fields_for(category: str) -> set:

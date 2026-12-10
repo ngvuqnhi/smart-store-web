@@ -1,16 +1,12 @@
 package vn.nhom05.smartstore.preference.dto;
 
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import java.time.Instant;
 import java.util.List;
 
-@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+/** Hồ sơ trả cho máy chủ AI: tên field camelCase theo hợp đồng với nhóm AI, khác các API snake_case của web. */
 public record AiExplicitProfile(int profileVersion, Instant generatedAt, Profile explicitProfile) {
-    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Profile(
             List<String> domains, List<String> preferredBrands, List<String> preferredCategories, Budget budgetBand) {}
 
-    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Budget(String code, Long minVnd, Long maxVnd) {}
 }

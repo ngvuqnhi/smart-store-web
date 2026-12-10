@@ -3,6 +3,7 @@ package vn.nhom05.smartstore;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -38,6 +39,7 @@ import vn.nhom05.smartstore.product.service.CatalogService;
 @ActiveProfiles("test")
 class ExplicitProfileTest {
     static final String TOKEN = "test-explicit-profile-token-0123456789";
+    static final String ISO_UTC_MILLIS = "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z";
 
     @Autowired
     MockMvc mvc;
@@ -251,28 +253,44 @@ class ExplicitProfileTest {
                 .andExpect(status().isUnauthorized());
         JsonNode body = read(forAi(a.id(), "Bearer " + TOKEN)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.profile_version").value(1))
-                .andExpect(jsonPath("$.generated_at").isString())
-                .andExpect(jsonPath("$.explicit_profile.domains[0]").value("software_development"))
-                .andExpect(jsonPath("$.explicit_profile.domains[1]").value("gaming"))
-                .andExpect(jsonPath("$.explicit_profile.preferred_brands[0]").value(brand(0)))
-                .andExpect(
-                        jsonPath("$.explicit_profile.preferred_categories[0]").value(category(0)))
-                .andExpect(jsonPath("$.explicit_profile.budget_band.code").value("over_50m"))
-                .andExpect(jsonPath("$.explicit_profile.budget_band.min_vnd").value(50_000_000))
+                .andExpect(jsonPath("$.profileVersion").value(1))
+                .andExpect(jsonPath("$.generatedAt").value(matchesPattern(ISO_UTC_MILLIS)))
+                .andExpect(jsonPath("$.explicitProfile.domains[0]").value("software_development"))
+                .andExpect(jsonPath("$.explicitProfile.domains[1]").value("gaming"))
+                .andExpect(jsonPath("$.explicitProfile.preferredBrands[0]").value(brand(0)))
+                .andExpect(jsonPath("$.explicitProfile.preferredCategories[0]").value(category(0)))
+                .andExpect(jsonPath("$.explicitProfile.budgetBand.code").value("over_50m"))
+                .andExpect(jsonPath("$.explicitProfile.budgetBand.minVnd").value(50_000_000))
                 .andReturn());
-        assertThat(body.get("explicit_profile")
-                        .get("budget_band")
-                        .get("max_vnd")
-                        .isNull())
-                .isTrue();
-        assertThat(body.toString()).doesNotContain("label", "email", a.email());
+        JsonNode band = body.get("explicitProfile").get("budgetBand");
+        assertThat(band.has("maxVnd") && band.get("maxVnd").isNull()).isTrue();
+        assertThat(body.toString()).doesNotContain("label", "email", a.email(), "profile_version", "min_vnd");
 
-        forAi(UUID.randomUUID().toString(), "Bearer " + TOKEN)
+        JsonNode empty = read(forAi(UUID.randomUUID().toString(), "Bearer " + TOKEN)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.profile_version").value(0))
-                .andExpect(jsonPath("$.explicit_profile.domains.length()").value(0))
-                .andExpect(jsonPath("$.explicit_profile.budget_band").isEmpty());
+                .andExpect(jsonPath("$.profileVersion").value(0))
+                .andExpect(jsonPath("$.explicitProfile.domains.length()").value(0))
+                .andExpect(
+                        jsonPath("$.explicitProfile.preferredBrands.length()").value(0))
+                .andExpect(jsonPath("$.explicitProfile.preferredCategories.length()")
+                        .value(0))
+                .andReturn());
+        assertThat(empty.get("explicitProfile").has("budgetBand")).isTrue();
+        assertThat(empty.get("explicitProfile").get("budgetBand").isNull()).isTrue();
         forAi("not-a-uuid", "Bearer " + TOKEN).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aiGetsNoBudgetForFlexibleAndNoOtherBrand() throws Exception {
+        Login a = customer();
+        save(a.session(), answers(List.of("general"), List.of("other", brand(0)), List.of(), "flexible"))
+                .andExpect(status().isOk());
+        JsonNode body = read(forAi(a.id(), "Bearer " + TOKEN)
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.explicitProfile.preferredBrands.length()").value(1))
+                .andExpect(jsonPath("$.explicitProfile.preferredBrands[0]").value(brand(0)))
+                .andReturn());
+        assertThat(body.get("explicitProfile").get("budgetBand").isNull()).isTrue();
     }
 }

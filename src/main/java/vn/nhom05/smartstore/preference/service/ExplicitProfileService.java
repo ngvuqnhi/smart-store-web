@@ -3,6 +3,7 @@ package vn.nhom05.smartstore.preference.service;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -129,25 +130,38 @@ public class ExplicitProfileService {
         } catch (IllegalArgumentException e) {
             throw ApiException.invalid("Mã người dùng không hợp lệ.");
         }
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
         return profiles.find(id)
-                .map(row -> {
-                    BudgetBand band =
-                            row.budgetBand() == null ? null : ExplicitProfileRegistry.BUDGETS.get(row.budgetBand());
-                    return new AiExplicitProfile(
-                            row.version(),
-                            Instant.now(),
-                            new AiExplicitProfile.Profile(
-                                    row.domains(),
-                                    row.brands(),
-                                    currentCategories(row.categories()).stream()
-                                            .map(Choice::code)
-                                            .toList(),
-                                    band == null
-                                            ? null
-                                            : new AiExplicitProfile.Budget(band.code(), band.minVnd(), band.maxVnd())));
-                })
+                .map(row -> new AiExplicitProfile(
+                        Math.max(0, row.version()),
+                        now,
+                        new AiExplicitProfile.Profile(
+                                row.domains().stream()
+                                        .filter(ExplicitProfileRegistry.DOMAINS::containsKey)
+                                        .distinct()
+                                        .limit(MAX_DOMAINS)
+                                        .toList(),
+                                row.brands().stream()
+                                        .map(Brand::codeOf)
+                                        .filter(b ->
+                                                !b.isEmpty() && !b.equals(ExplicitProfileRegistry.OTHER_BRAND.code()))
+                                        .distinct()
+                                        .limit(MAX_BRANDS)
+                                        .toList(),
+                                currentCategories(row.categories()).stream()
+                                        .map(Choice::code)
+                                        .limit(MAX_CATEGORIES)
+                                        .toList(),
+                                aiBudget(row.budgetBand()))))
                 .orElseGet(() -> new AiExplicitProfile(
-                        0, Instant.now(), new AiExplicitProfile.Profile(List.of(), List.of(), List.of(), null)));
+                        0, now, new AiExplicitProfile.Profile(List.of(), List.of(), List.of(), null)));
+    }
+
+    /** "flexible" (chưa xác định) và mã lạ đều gửi null: AI coi như không giới hạn ngân sách. */
+    private static AiExplicitProfile.Budget aiBudget(String code) {
+        BudgetBand band = code == null ? null : ExplicitProfileRegistry.BUDGETS.get(code);
+        if (band == null || (band.minVnd() == null && band.maxVnd() == null)) return null;
+        return new AiExplicitProfile.Budget(band.code(), band.minVnd(), band.maxVnd());
     }
 
     private ExplicitProfileView view(Row row) {

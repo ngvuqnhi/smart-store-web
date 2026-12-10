@@ -35,7 +35,7 @@ và đã được inspect trong lượt này. Không tự thêm sản phẩm ngo
 Không trả lời cuối bằng prose ngoài finish_response. Không đưa secrets vào output.
 Khi một category chưa đủ attribute (refresh_rate, connection_type, camera resolution, pin…),
 hãy nêu rõ: “hiện dữ liệu chưa có refresh_rate/refresh_rate/connection_type…”.
-Khi observed_at có sẵn, ghi rõ: “giá/thông số quan sát lúc {observed_at}”.
+Khi observed_at có sẵn trong dữ liệu, ghi rõ: "giá/thông số quan sát lúc <observed_at>".
 Không tự suy ra attribute từ tên sản phẩm như fact.
 """
 

@@ -112,6 +112,24 @@ class AdvisorChatProviderTest {
     }
 
     @Test
+    void sendsSubjectIdWhenOpeningTheAiSession() {
+        messageReplies.add(new Planned(200, ENVELOPE.formatted(1), 0));
+        messageReplies.add(new Planned(200, ENVELOPE.formatted(1), 0));
+        UUID user = UUID.randomUUID();
+
+        provider.reply(user, UUID.randomUUID(), "Laptop dưới 20 triệu");
+        provider.reply(UUID.randomUUID(), "Không có tài khoản");
+
+        var opens = seen.stream().filter(s -> s.path().equals("/sessions")).toList();
+        assertThat(opens).hasSize(2);
+        assertThat(opens.get(0).body().get("subject_id").asText()).isEqualTo(user.toString());
+        assertThat(opens.get(0).authorization()).isNull();
+        assertThat(opens.get(1).body())
+                .as("không có người dùng thì không gửi body")
+                .isNull();
+    }
+
+    @Test
     void keepsOneAiSessionPerConversationAndFollowsTheReturnedVersion() {
         messageReplies.add(new Planned(200, ENVELOPE.formatted(1), 0));
         messageReplies.add(new Planned(200, ENVELOPE.formatted(2), 0));

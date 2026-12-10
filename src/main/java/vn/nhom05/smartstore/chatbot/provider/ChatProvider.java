@@ -15,6 +15,14 @@ public interface ChatProvider {
     /** {@code conversationId} giúp provider giữ ngữ cảnh nhiều lượt; có thể null khi gọi lẻ. */
     Reply reply(UUID conversationId, String message);
 
+    /**
+     * Như trên, kèm {@code subjectId} (mã tài khoản) để AI tự đọc hồ sơ sở thích qua API nội bộ của web; provider
+     * không dùng tới thì bỏ qua.
+     */
+    default Reply reply(UUID subjectId, UUID conversationId, String message) {
+        return reply(conversationId, message);
+    }
+
     default Reply reply(String message) {
         return reply(null, message);
     }

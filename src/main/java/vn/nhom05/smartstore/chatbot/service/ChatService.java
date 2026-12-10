@@ -54,7 +54,7 @@ public class ChatService {
     public List<ChatMessage> send(UUID userId, UUID conversationId, String content) {
         transaction.execute(status -> append(userId, conversationId, "USER", content, null, List.of()));
         // Gọi provider ngoài transaction để không giữ kết nối database trong lúc chờ phản hồi.
-        var reply = provider.reply(conversationId, content);
+        var reply = provider.reply(userId, conversationId, content);
         if (reply == null || reply.content() == null || reply.content().isBlank())
             throw new ApiException(HttpStatus.BAD_GATEWAY, "Trợ lý chưa trả lời được. Hãy thử lại.");
         List<String> productIds =

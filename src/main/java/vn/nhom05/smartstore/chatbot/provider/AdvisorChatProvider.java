@@ -53,6 +53,7 @@ public class AdvisorChatProvider implements ChatProvider {
         String id;
         String token;
         long version;
+        UUID subjectId;
     }
 
     private record Response(int status, JsonNode body) {}
@@ -84,17 +85,26 @@ public class AdvisorChatProvider implements ChatProvider {
 
     @Override
     public Reply reply(UUID conversationId, String message) {
+        return reply(null, conversationId, message);
+    }
+
+    @Override
+    public Reply reply(UUID subjectId, UUID conversationId, String message) {
         AiSession session = conversationId == null
                 ? new AiSession()
                 : sessions.computeIfAbsent(conversationId, k -> new AiSession());
         synchronized (session) {
+            if (subjectId != null) session.subjectId = subjectId;
             if (session.id == null) open(session);
             return send(session, message, true);
         }
     }
 
     private void open(AiSession session) {
-        Response created = call("POST", "sessions", null, null, null);
+        // subject_id: AI gọi GET /api/v1/internal/subjects/{subject_id}/explicit-profile của web để cá nhân hóa.
+        Map<String, Object> payload =
+                session.subjectId == null ? null : Map.of("subject_id", session.subjectId.toString());
+        Response created = call("POST", "sessions", null, payload, null);
         JsonNode body = created.body();
         if (created.status() != 201 || !body.hasNonNull("session_id") || !body.hasNonNull("session_token"))
             throw failure("tạo phiên", created.status());

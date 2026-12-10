@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+/** Mã máy trong tên sản phẩm ("XPS13-9340", "SM-S928B"); dùng để tách các tin khác máy trong cùng một nhóm. */
 final class ModelCodes {
     record Item(long key, String name, long[] retailers) {}
 

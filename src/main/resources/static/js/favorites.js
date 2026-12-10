@@ -1,4 +1,5 @@
 'use strict';
+// Sản phẩm yêu thích: nút trái tim ở mọi trang và trang /favorites.
 (async () => {
     const api = window.storeApi;
     try {

@@ -12,6 +12,8 @@ spring:
     default-schema: app
     schemas: app
 server:
+  # Chạy sau proxy HTTPS (Render): đọc X-Forwarded-* để chuyển hướng giữ https.
+  forward-headers-strategy: framework
   servlet:
     session:
       cookie:

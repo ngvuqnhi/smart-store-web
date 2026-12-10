@@ -7,6 +7,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import vn.nhom05.smartstore.common.Formats;
 
+/** So khớp bộ lọc RAM, ổ cứng ("16gb", "1tb") với cấu hình đọc từ tên hoặc thông số sản phẩm. */
 final class SpecMatch {
     static final Map<String, List<String>> SPEC_NAMES = Map.of(
             "ram", withCodes("Dung lượng RAM", "Bộ nhớ RAM", "RAM"),

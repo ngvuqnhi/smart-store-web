@@ -21,7 +21,7 @@ function authPage(html, {login, url} = {}) {
     const page = load({
         html,
         url,
-        scripts: ['account.js'],
+        scripts: ['forms.js', 'auth.js'],
         route: r => {
             if (r.path === '/api/v1/auth/login')
                 return login
@@ -204,7 +204,7 @@ test('trang xác thực: chọn nhận mã qua SMS, nhập đúng một kênh l�
     const sent = [];
     const p = load({
         html: verifyHtml,
-        scripts: ['account.js'],
+        scripts: ['forms.js', 'auth.js'],
         route: r => {
             if (r.path === '/api/v1/auth/verification') return json(200, status);
             if (r.path === '/api/v1/auth/verification/send') {
@@ -262,7 +262,7 @@ test('trang xác thực: chọn nhận mã qua SMS, nhập đúng một kênh l�
 test('trang xác thực khi phiên đã hết thì hướng dẫn đăng nhập lại', async () => {
     const p = load({
         html: verifyHtml,
-        scripts: ['account.js'],
+        scripts: ['forms.js', 'auth.js'],
         route: r =>
             r.path === '/api/v1/auth/verification' ? json(401, {message: 'Phiên xác thực đã hết.'}) : undefined,
     });
@@ -284,7 +284,7 @@ test('quên mật khẩu: gửi mã theo số điện thoại, nhập mã và m�
     const posts = [];
     const p = load({
         html: forgotHtml,
-        scripts: ['account.js'],
+        scripts: ['forms.js', 'auth.js'],
         route: r => {
             if (r.method === 'POST') posts.push({path: r.path, body: r.body});
             if (r.path === '/api/v1/auth/password-reset/request') {
@@ -422,8 +422,8 @@ test('đã đăng nhập thì nút trên header thành "Tài khoản" và ẩn l
         '<footer><a href="/login" data-guest-only>Đăng nhập</a><a href="/register" data-guest-only>Tạo tài khoản</a>' +
         '<a href="/profile">Trang cá nhân</a></footer>';
     const user = {id: 'u1', email: 'khach@example.test', role: 'CUSTOMER', explicitProfileCompleted: true};
-    const signedIn = load({html, user, scripts: ['account.js']});
-    const guest = load({html, scripts: ['account.js']});
+    const signedIn = load({html, user});
+    const guest = load({html});
     try {
         await until(() => signedIn.document.querySelector('.login-link').textContent === 'Tài khoản');
         assert.equal(signedIn.document.querySelector('.login-link').getAttribute('href'), '/profile');

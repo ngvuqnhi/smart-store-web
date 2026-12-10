@@ -4,6 +4,7 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 import vn.nhom05.smartstore.product.service.CatalogService;
 
+/** Đề xuất tạm khi chưa có AI: chào bán còn hàng, rẻ nhất trước, theo danh mục, ngân sách và bộ lọc. */
 @Component
 public class BudgetRecommendationProvider implements RecommendationProvider {
     private static final int LIMIT = 10;

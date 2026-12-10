@@ -1,1 +1,17 @@
-<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments/head :: head('Không có quyền truy cập')}"></head><body><main id="main-content" class="container page-content error-page"><div class="empty-state panel"><p class="eyebrow">403 · Không có quyền</p><h1>Trang này không dành cho tài khoản của bạn</h1><p>Tài khoản quản trị chỉ dùng để xem cửa hàng; giỏ hàng, trợ lý và đề xuất dành cho khách hàng. Nếu phiên đã hết hạn, hãy tải lại trang.</p><a class="button button-primary" th:href="@{/}">Về trang chủ</a></div></main></body></html>
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments/head :: head('Không có quyền truy cập')}"></head>
+    <body>
+        <main id="main-content" class="container page-content error-page">
+            <div class="empty-state panel">
+                <p class="eyebrow">403 · Không có quyền</p>
+                <h1>Trang này không dành cho tài khoản của bạn</h1>
+                <p>
+                    Tài khoản quản trị chỉ dùng để xem cửa hàng; giỏ hàng, trợ lý và đề xuất dành cho khách hàng. Nếu
+                    phiên đã hết hạn, hãy tải lại trang.
+                </p>
+                <a class="button button-primary" th:href="@{/}">Về trang chủ</a>
+            </div>
+        </main>
+    </body>
+</html>

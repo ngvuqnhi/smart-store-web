@@ -1,4 +1,5 @@
 'use strict';
+// Giỏ nhu cầu: nút "Thêm vào giỏ" ở mọi trang, số đếm trên header và trang /cart.
 (async () => {
     const api = window.storeApi;
     try {
@@ -23,7 +24,7 @@
             const details = api.element('div');
             if (item.productId) {
                 const link = api.element('a', item.productName || 'Sản phẩm');
-                link.href = '/products/' + encodeURIComponent(item.productId);
+                link.href = api.productUrl(item.productId);
                 details.append(link);
             } else {
                 details.append(api.element('strong', item.productName || 'Mã tin đăng ' + item.offerId));

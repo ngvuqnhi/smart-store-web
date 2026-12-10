@@ -1,13 +1,75 @@
-<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments/head :: head(${pageTitle})}"></head><body><header th:replace="~{fragments/header :: header}"></header>
-<main id="main-content" class="container page-content">
-<p><a class="text-link" th:href="@{/suppliers}">← Tất cả nhà cung cấp</a></p>
-<div class="page-heading"><p class="eyebrow">Hồ sơ nhà cung cấp</p><h1 th:text="${supplier.name}"></h1>
-  <p><a class="text-link" th:if="${supplier.website != null}" th:href="${supplier.website}" rel="nofollow noopener" target="_blank" th:text="${#strings.replace(#strings.replace(supplier.website, 'https://', ''), 'http://', '')}"></a>
-  <span class="muted" th:text="${' · ' + #numbers.formatInteger(result.total, 1, 'POINT') + ' sản phẩm trên web'}"></span></p></div>
-<h2>Chào bán từ nhà cung cấp</h2>
-<div class="panel table-scroll" th:if="${!result.items.isEmpty()}"><table><thead><tr><th>Sản phẩm</th><th>Giá bán</th><th>Tình trạng</th><th><span class="sr-only">Thao tác</span></th></tr></thead><tbody>
-  <tr th:each="row : ${result.items}"><td><a class="supplier-name" th:href="@{/products/{id}(id=${row.offer.productId})}" th:text="${row.productName}"></a></td><td class="price" th:text="${row.offer.formattedPrice()}"></td><td><span class="stock" th:classappend="${row.offer.stockClass()}" th:text="${row.offer.stockLabel()}"></span></td><td><button class="button button-small" type="button" th:disabled="${!row.offer.available()}" th:attr="data-add-cart=${row.offer.id}">Thêm vào giỏ</button></td></tr>
-</tbody></table></div>
-<p class="notice" th:if="${result.items.isEmpty()}">Nhà cung cấp này hiện chưa có chào bán nào đang hiển thị.</p>
-<nav th:replace="~{fragments/catalog :: pager(${result}, @{/suppliers/{id}(id=${supplier.id})})}"></nav>
-</main><footer th:replace="~{fragments/footer :: footer}"></footer></body></html>
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+    <body>
+        <header th:replace="~{fragments/header :: header}"></header>
+        <main id="main-content" class="container page-content">
+            <p><a class="text-link" th:href="@{/suppliers}">← Tất cả nhà cung cấp</a></p>
+            <div class="page-heading">
+                <p class="eyebrow">Hồ sơ nhà cung cấp</p>
+                <h1 th:text="${supplier.name}"></h1>
+                <p>
+                    <a
+                        class="text-link"
+                        th:if="${supplier.website != null}"
+                        th:href="${supplier.website}"
+                        rel="nofollow noopener"
+                        target="_blank"
+                        th:text="${#strings.replace(#strings.replace(supplier.website, 'https://', ''), 'http://', '')}"
+                    ></a>
+                    <span
+                        class="muted"
+                        th:text="${' · ' + #numbers.formatInteger(result.total, 1, 'POINT') + ' sản phẩm trên web'}"
+                    ></span>
+                </p>
+            </div>
+            <h2>Chào bán từ nhà cung cấp</h2>
+            <div class="panel table-scroll" th:if="${!result.items.isEmpty()}">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Sản phẩm</th>
+                            <th>Giá bán</th>
+                            <th>Tình trạng</th>
+                            <th><span class="sr-only">Thao tác</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="row : ${result.items}">
+                            <td>
+                                <a
+                                    class="supplier-name"
+                                    th:href="@{/products/{id}(id=${row.offer.productId})}"
+                                    th:text="${row.productName}"
+                                ></a>
+                            </td>
+                            <td class="price" th:text="${row.offer.formattedPrice()}"></td>
+                            <td>
+                                <span
+                                    class="stock"
+                                    th:classappend="${row.offer.stockClass()}"
+                                    th:text="${row.offer.stockLabel()}"
+                                ></span>
+                            </td>
+                            <td>
+                                <button
+                                    class="button button-small"
+                                    type="button"
+                                    th:disabled="${!row.offer.available()}"
+                                    th:attr="data-add-cart=${row.offer.id}"
+                                >
+                                    Thêm vào giỏ
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="notice" th:if="${result.items.isEmpty()}">
+                Nhà cung cấp này hiện chưa có chào bán nào đang hiển thị.
+            </p>
+            <nav th:replace="~{fragments/catalog :: pager(${result}, @{/suppliers/{id}(id=${supplier.id})})}"></nav>
+        </main>
+        <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </body>
+</html>

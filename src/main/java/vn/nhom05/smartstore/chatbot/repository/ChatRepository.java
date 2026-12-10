@@ -25,16 +25,18 @@ public class ChatRepository {
         db.update("INSERT INTO app.chat_conversations(id,user_id,title) VALUES (?,?,?)", id, userId, title);
     }
 
-    public List<ConversationSummary> conversations(UUID userId, int limit) {
+    public List<ConversationSummary> conversations(UUID userId, int limit, long offset) {
         return db.query(
-                "SELECT id,title,created_at,updated_at FROM app.chat_conversations WHERE user_id=? ORDER BY updated_at DESC LIMIT ?",
+                "SELECT id,title,created_at,updated_at FROM app.chat_conversations WHERE user_id=?"
+                        + " ORDER BY updated_at DESC, id LIMIT ? OFFSET ?",
                 (r, n) -> new ConversationSummary(
                         r.getObject("id", UUID.class),
                         r.getString("title"),
                         Rows.instant(r, "created_at"),
                         Rows.instant(r, "updated_at")),
                 userId,
-                limit);
+                limit,
+                offset);
     }
 
     public boolean isOwner(UUID conversationId, UUID userId) {
@@ -110,7 +112,8 @@ public class ChatRepository {
                             r.getString("content"),
                             r.getString("model_version"),
                             Rows.instant(r, "created_at"),
-                            cards.getOrDefault(id, List.of()));
+                            cards.getOrDefault(id, List.of()),
+                            null);
                 },
                 conversationId);
     }

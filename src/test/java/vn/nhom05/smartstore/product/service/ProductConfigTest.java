@@ -2,6 +2,7 @@ package vn.nhom05.smartstore.product.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.text.Normalizer;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -40,6 +41,75 @@ class ProductConfigTest {
         assertThat(config("Thẻ nhớ MicroSD Cusu 32GB Class 10").known()).isFalse();
         assertThat(config("Card màn hình Gigabyte RTX 4060 Eagle 8GB GDDR6").ramGb())
                 .isNull();
+    }
+
+    @Test
+    void readsRamBesideAMarkedDriveWithoutSlashes() {
+        assertThat(config("Laptop Dell Inspiron 15 16GB 512GB SSD"))
+                .extracting(ProductConfig::ramGb, ProductConfig::storageGb)
+                .containsExactly(16, 512);
+        assertThat(config("Laptop Lenovo IdeaPad i5-1235U 8GB 1TB SSD"))
+                .extracting(ProductConfig::ramGb, ProductConfig::storageGb)
+                .containsExactly(8, 1024);
+        assertThat(config("Ổ cứng SSD Samsung 990 Pro 2TB PCIe NVMe").ramGb()).isNull();
+    }
+
+    @Test
+    void readsColorOnlyWhereRetailersWriteIt() {
+        assertThat(config("Điện thoại Apple iPhone 17 256GB - Tím Oải Hương (3P197ZP/A) - Demo")
+                        .color())
+                .isEqualTo("tim oai huong");
+        assertThat(config("Chuột không dây Logitech Pebble M350S (Bluetooth/Wireless/ Hồng)")
+                        .color())
+                .isEqualTo("hong");
+        assertThat(config("Loa vi tính Edifier R1380T 2.0 Màu nâu").color()).isEqualTo("nau");
+        assertThat(config("USB SanDisk CZ550 256Gb USB3.2 (Màu xanh bạc hà)").color())
+                .isEqualTo("xanh bac ha");
+        assertThat(config("RAM Apacer 16GB (1x16G) DDR4 bus 3200 OC NOX (White)")
+                        .color())
+                .isEqualTo("white");
+        // Tên dòng sản phẩm, loại switch, "kèm", hai màu khác nhau: không phải một màu.
+        assertThat(config("Bàn phím cơ Akko 3068B (Red switch)").color()).isNull();
+        assertThat(config("Ổ cứng HDD WD Purple 4TB").color()).isNull();
+        assertThat(config("Loa Bluetooth Edifier MP230 (Kèm adapter)").color()).isNull();
+        assertThat(config("Bàn Phím cơ Gaming EDRA EK375v2 (Đen /Xanh/ Alpha)").color())
+                .isNull();
+    }
+
+    @Test
+    void colorLabelKeepsTheRetailersSpelling() {
+        assertThat(ProductConfig.colorLabel("iPhone 17 256GB - Tím Oải Hương (3P197ZP/A)", "tim oai huong"))
+                .isEqualTo("Tím Oải Hương");
+        assertThat(ProductConfig.colorLabel("Loa vi tính Edifier R1380T 2.0 Màu nâu", "nau"))
+                .isEqualTo("Nâu");
+        // Tên lưu dạng tách dấu (NFD) và tên viết hoa toàn bộ.
+        String decomposed = Normalizer.normalize("Quạt Nzxt F120Q (Trắng)", Normalizer.Form.NFD);
+        assertThat(ProductConfig.colorLabel(decomposed, "trang")).isEqualTo("Trắng");
+        assertThat(ProductConfig.colorLabel("Màn Hình ACER SA272U/LED/ĐEN - Demo", "den"))
+                .isEqualTo("Đen");
+    }
+
+    @Test
+    void readsWatchCaseSizeButNotBandRangesOrOtherMillimetres() {
+        assertThat(config("Apple Watch Series 11 GPS 42mm Vỏ Nhôm Dây cao su").caseMm())
+                .isEqualTo(42);
+        assertThat(config("Apple Watch Ultra 3 49mm (5G) Viền Titan Dây Alpine Size L")
+                        .caseMm())
+                .isEqualTo(49);
+        assertThat(config("Dây đeo Apple Watch UAG DOT V2 44/45/46/49MM").caseMm())
+                .isNull();
+        assertThat(config("Dây đeo Apple Watch UAG Pathfinder 40/41/42mm").caseMm())
+                .isNull();
+        assertThat(config("Quạt tản nhiệt ARCTIC P12 120mm").caseMm()).isNull();
+        assertThat(config("Ống kính Sony FE 50mm F1.8").caseMm()).isNull();
+    }
+
+    @Test
+    void bandwidthIsNotCapacity() {
+        assertThat(config("Ổ cứng NAS Synology 4TB HAT5300 (3.5Inch/ 7200rpm/ SATA 6Gb/s/ 5Y)"))
+                .extracting(ProductConfig::ramGb, ProductConfig::storageGb)
+                .containsExactly(null, 4096);
+        assertThat(config("Cáp Thunderbolt 5 Belkin 80Gbps 1m").storageGb()).isNull();
     }
 
     @Test

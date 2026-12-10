@@ -97,7 +97,7 @@ class ProductFamiliesTest {
 
         when(repository.offersOfProducts(any()))
                 .thenReturn(List.of(offer(11, 1, "20990000"), offer(12, 2, "20490000"), offer(13, 1, "26990000")));
-        var variants = new CatalogService(repository, index).variants(12);
+        var variants = new ProductVariants(repository, index).of(12);
         assertThat(variants).extracting(ProductVariant::label).containsExactly("Lưu trữ 256 GB", "Lưu trữ 512 GB");
         assertThat(variants.getFirst().selected()).isTrue();
         assertThat(variants.getFirst().productId()).isEqualTo("12");
@@ -167,7 +167,8 @@ class ProductFamiliesTest {
                 "IN_STOCK",
                 "https://example.com/" + product,
                 "2026-11-01T00:00:00Z",
-                true);
+                true,
+                false);
     }
 
     @Test
@@ -206,13 +207,61 @@ class ProductFamiliesTest {
                 .thenReturn(List.of(
                         offer(31, 1, "4290000"), offer(32, 2, "4190000"),
                         offer(33, 1, "6290000"), offer(34, 2, "6490000")));
-        var variants = new CatalogService(repository, index).variants(32);
+        var variants = new ProductVariants(repository, index).of(32);
         assertThat(variants).extracting(ProductVariant::label).containsExactly("23.8 inch", "27 inch");
         assertThat(variants.getFirst().productId()).isEqualTo("32");
         assertThat(variants.getFirst().retailerCount()).isEqualTo(2);
         assertThat(variants.get(1).productId()).isEqualTo("33");
         assertThat(variants.get(1).retailerCount()).isEqualTo(2);
         assertThat(variants.get(1).bestOffer().sourceUrl()).isEqualTo("https://example.com/33");
+    }
+
+    @Test
+    void watchCaseSizesBecomeVariantsButGpsAndCellularStayApart() {
+        var repository = mock(CatalogRepository.class);
+        when(repository.categories()).thenReturn(List.of(new CategoryRow(5, null, "wearable", "Đồng hồ")));
+        when(repository.indexRows())
+                .thenReturn(List.of(
+                        item(51, "Apple Watch Series 11 GPS 42mm Vỏ Nhôm Dây cao su", "Apple", 5, 1, null),
+                        item(52, "Apple Watch Series 11 GPS 46mm Vỏ Nhôm Dây cao su", "Apple", 5, 1, 700L),
+                        item(53, "Apple Watch Series 11 GPS 42mm Vỏ Nhôm Dây cao su", "Apple", 5, 2, 700L),
+                        item(54, "Apple Watch Series 11 GPS 5G 46mm Vỏ Nhôm Dây cao su", "Apple", 5, 1, null)));
+        var index = new CatalogIndex(repository);
+        var s = index.get();
+        assertThat(s.sameFamily(51)).containsExactlyInAnyOrder(51L, 52L, 53L);
+        assertThat(s.sameModel(52)).containsExactly(52L);
+        assertThat(s.sameModel(53)).containsExactlyInAnyOrder(51L, 53L);
+        assertThat(s.sameFamily(54)).containsExactly(54L);
+
+        when(repository.offersOfProducts(any()))
+                .thenReturn(List.of(offer(51, 1, "9990000"), offer(52, 1, "11990000"), offer(53, 2, "9790000")));
+        var variants = new ProductVariants(repository, index).of(52);
+        assertThat(variants).extracting(ProductVariant::label).containsExactly("42 mm", "46 mm");
+        assertThat(variants.getFirst().retailerCount()).isEqualTo(2);
+    }
+
+    @Test
+    void colorsBecomeVariantsAndListingsWithoutColorKeepComparingPrices() {
+        var repository = mock(CatalogRepository.class);
+        when(repository.categories()).thenReturn(List.of(new CategoryRow(6, null, "mouse", "Chuột")));
+        String name = "Chuột không dây Logitech Pebble M350S (Bluetooth/Wireless/ %s)";
+        when(repository.indexRows())
+                .thenReturn(List.of(
+                        item(61, name.formatted("Hồng"), "Logitech", 6, 1, null),
+                        item(62, name.formatted("Trắng"), "Logitech", 6, 1, null),
+                        item(63, name.formatted("Đen"), "Logitech", 6, 1, 800L),
+                        item(64, "Chuột không dây Logitech Pebble M350S", "Logitech", 6, 2, 800L)));
+        var index = new CatalogIndex(repository);
+        var s = index.get();
+        assertThat(s.sameFamily(61)).containsExactlyInAnyOrder(61L, 62L, 63L);
+        assertThat(s.sameModel(63)).containsExactlyInAnyOrder(63L, 64L);
+
+        when(repository.offersOfProducts(any()))
+                .thenReturn(List.of(offer(61, 1, "390000"), offer(63, 1, "390000"), offer(64, 2, "350000")));
+        var variants = new ProductVariants(repository, index).of(61);
+        assertThat(variants).extracting(ProductVariant::label).containsExactly("Đen", "Hồng", "Trắng");
+        assertThat(variants.getFirst().retailerCount()).isEqualTo(2);
+        assertThat(variants.get(1).selected()).isTrue();
     }
 
     @Test
@@ -233,7 +282,7 @@ class ProductFamiliesTest {
 
         when(repository.offersOfProducts(any()))
                 .thenReturn(List.of(offer(41, 1, "20990000"), offer(42, 2, "20490000"), offer(43, 1, "24990000")));
-        assertThat(new CatalogService(repository, index).variants(43))
+        assertThat(new ProductVariants(repository, index).of(43))
                 .extracting(ProductVariant::label)
                 .containsExactly(
                         "Wi-Fi · RAM 12 GB · Lưu trữ 128 GB",
@@ -293,7 +342,7 @@ class ProductFamiliesTest {
                         offer(61, 15, "25490000"), offer(62, 18, "25990000"),
                         offer(63, 15, "29660000"), offer(64, 18, "29990000"),
                         offer(65, 18, "23990000"), offer(66, 18, "20990000")));
-        var variants = new CatalogService(repository, index).variants(63);
+        var variants = new ProductVariants(repository, index).of(63);
         assertThat(variants)
                 .extracting(ProductVariant::label)
                 .containsExactly(
@@ -339,7 +388,7 @@ class ProductFamiliesTest {
                                 null)));
         var index = new CatalogIndex(repository);
         when(repository.offersOfProducts(any())).thenReturn(List.of());
-        assertThat(new CatalogService(repository, index).variants(72))
+        assertThat(new ProductVariants(repository, index).of(72))
                 .extracting(ProductVariant::label, ProductVariant::selected)
                 .containsExactly(
                         tuple("RTX 5060 · RAM 16 GB · Lưu trữ 512 GB", false),
@@ -373,7 +422,7 @@ class ProductFamiliesTest {
         when(repository.offersOfProducts(any())).thenReturn(List.of());
         var index = new CatalogIndex(repository);
         assertThat(index.get().byKey().get(81L).config().cpu()).isNull();
-        assertThat(new CatalogService(repository, index).variants(81))
+        assertThat(new ProductVariants(repository, index).of(81))
                 .extracting(ProductVariant::label)
                 .containsExactly("Core 5 210H · RTX 4050", "Core 5 210H · RTX 5050", "Core 7 240H · RTX 5050");
     }

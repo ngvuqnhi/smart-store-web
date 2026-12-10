@@ -51,7 +51,7 @@ Danh sách theo 29 use case trên [sơ đồ use case](diagrams/use-case-final.d
 | 21 | Xem lịch sử đã xem và lịch sử đề xuất | Hoạt động gần nhất và 100 yêu cầu đề xuất gần nhất trên trang cá nhân |
 | 22 | Xem lại và tiếp tục hội thoại | Lịch sử hội thoại theo tài khoản |
 | 23 | Cập nhật hồ sơ và tùy chọn theo dõi hành vi | Họ tên, tạm dừng ghi nhận hành vi; đổi email/số điện thoại cần mật khẩu hiện tại và mã xác thực; đổi mật khẩu cần mật khẩu hiện tại và nhập lại mật khẩu mới |
-| 24 | Chat tư vấn sản phẩm | Trả lời theo kịch bản, gợi ý sản phẩm thật từ catalog |
+| 24 | Chat tư vấn sản phẩm | Gọi trợ lý AI (Shopping Advisor) khi có cấu hình: câu trả lời, các bước đã làm, sản phẩm gợi ý; không cấu hình thì trả lời theo kịch bản |
 | 25 | Xem thẻ sản phẩm trong câu trả lời | Tối đa 3 thẻ sản phẩm mỗi câu trả lời |
 | 26 | Xem thống kê hoạt động website | 5 chỉ số tổng hợp |
 | 27 | Quản lý tài khoản và phân quyền | Đổi vai trò và trạng thái; không tự khóa mình, luôn còn ít nhất một admin |
@@ -66,7 +66,7 @@ Danh sách theo 29 use case trên [sơ đồ use case](diagrams/use-case-final.d
 
 **Lưu nhu cầu.** Thêm chào bán còn hàng vào giỏ hoặc lưu sản phẩm vào Yêu thích → đăng nhập lại trên thiết bị khác vẫn còn. Món hết hàng hoặc tin đã rời catalog được giữ ở mục riêng để khách tự xử lý.
 
-**Đề xuất và hội thoại.** Chọn danh mục, ngân sách, RAM → nhận danh sách chào bán phù hợp; hoặc hỏi trợ lý → nhận câu trả lời kèm thẻ sản phẩm. Yêu cầu, kết quả và hội thoại được lưu để xem lại.
+**Đề xuất và hội thoại.** Chọn danh mục, ngân sách, hãng, RAM, ổ cứng → nhận danh sách chào bán phù hợp; hoặc hỏi trợ lý → nhận câu trả lời kèm thẻ sản phẩm. Yêu cầu, kết quả và hội thoại được lưu để xem lại.
 
 **Quản trị.** Admin xem thống kê, kiểm tra độ mới dữ liệu theo nhà bán và quản lý tài khoản. Dữ liệu nguồn sai được chuyển cho nhóm dữ liệu xử lý.
 
@@ -82,7 +82,6 @@ Danh sách theo 29 use case trên [sơ đồ use case](diagrams/use-case-final.d
 | Hạng mục | Nội dung |
 | --- | --- |
 | Dữ liệu từ pipeline | Khóa ổn định giữa các lần nạp, chất lượng gom model, trường tình trạng máy (mới/trưng bày), ảnh và mô tả đúng sản phẩm, lịch cập nhật catalog trên Neon |
-| Máy trưng bày | Quy tắc xử lý tin trưng bày khi tính giá tốt nhất, so sánh và đề xuất |
 | Tích hợp AI | Thay provider mẫu của đề xuất và chat bằng dịch vụ AI; cá nhân hóa dựa trên hồ sơ sở thích |
 | Gửi sự kiện | Giao thức gửi `app.events` cho nhóm dữ liệu, xác nhận tiếp nhận, chính sách lưu trữ |
 | Gửi email/SMS | Nối dịch vụ gửi thật thay `SimulatedCodeSender`, tắt `VERIFICATION_REVEAL_CODE` |

@@ -23,7 +23,7 @@ import vn.nhom05.smartstore.product.service.CatalogIndex.Entry;
 
 /**
  * Gom các phiên bản của một dòng máy cho tới khi Gold có mã dòng máy: tên chỉ khác dung lượng, kích thước màn hình,
- * kết nối, hoặc mã máy chỉ khác đuôi SKU.
+ * kết nối, cỡ mặt đồng hồ, màu, hoặc mã máy chỉ khác đuôi SKU.
  */
 final class ProductFamilies {
     private static final Pattern CAPACITY = Pattern.compile("(?<![\\w.])(\\d{1,4})(gb|tb)\\b");
@@ -222,10 +222,26 @@ final class ProductFamilies {
         if (named.screenInch() != null) identity = withoutScreen(identity, named.screenInch());
         if (named.network() != null)
             identity = ProductConfig.NETWORK.matcher(identity).replaceAll("{network}");
+        if (named.caseMm() != null)
+            identity = ProductConfig.CASE_SIZE.matcher(identity).replaceAll("{size}");
+        if (named.color() != null) identity = withoutColor(identity, named.color());
         if (!identity.contains("{")) return null;
         identity = identity.replaceAll("[\\s/(),|]+", " ").trim();
         if (identity.replaceAll("\\{\\w+}", "").chars().noneMatch(Character::isDigit)) return null;
         return Formats.normalize(e.brand()).trim() + "|" + e.categoryKey() + "|" + identity;
+    }
+
+    /** Chỉ thay chỗ ghi màu cuối cùng: màu trùng chữ trong tên dòng máy (Corsair ... WHITE RGB) vẫn giữ. */
+    private static String withoutColor(String name, String color) {
+        Matcher m = Pattern.compile("(?:\\bmau\\s+)?\\b" + Pattern.quote(color) + "\\b")
+                .matcher(name);
+        int start = -1;
+        int end = -1;
+        while (m.find()) {
+            start = m.start();
+            end = m.end();
+        }
+        return start < 0 ? name : name.substring(0, start) + "{color}" + name.substring(end);
     }
 
     /** Số inch ghi trong tên và trong mã máy (P2422H, LS27..., 43QNED80) đều thay bằng chỗ trống. */
@@ -261,12 +277,16 @@ final class ProductFamilies {
         boolean storage = allStorage && capacities;
         boolean screen = varies(configs, ProductConfig::screenInch);
         boolean network = varies(configs, ProductConfig::network);
+        boolean size = varies(configs, ProductConfig::caseMm);
+        boolean color = varies(configs, ProductConfig::color);
         return c -> new ProductConfig(
                 ram ? c.ramGb() : null,
                 storage ? c.storageGb() : null,
                 null,
                 screen ? c.screenInch() : null,
-                network ? c.network() : null);
+                network ? c.network() : null,
+                size ? c.caseMm() : null,
+                color ? c.color() : null);
     }
 
     private static boolean varies(Collection<ProductConfig> configs, Function<ProductConfig, Object> value) {

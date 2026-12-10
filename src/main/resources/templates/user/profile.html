@@ -1,1 +1,109 @@
-<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments/head :: head(${pageTitle})}"></head><body><header th:replace="~{fragments/header :: header}"></header><main id="main-content" class="container page-content"><h1>Trang cá nhân</h1><div class="profile-grid"><section class="panel"><h2>Thông tin tài khoản</h2><div class="account-rows" id="account-rows"><div class="account-row"><span class="account-label">Email</span><span class="account-value"><span data-account-email></span><span class="verify-badge" data-email-badge></span></span><span class="account-links"><a class="button button-small button-primary" href="/profile/verify?channel=EMAIL" data-email-verify hidden>Xác thực</a><a class="button button-small" href="/profile/email" aria-label="Đổi email">Đổi</a></span></div><div class="account-row"><span class="account-label">Số điện thoại</span><span class="account-value"><span data-account-phone></span><span class="verify-badge" data-phone-badge></span></span><span class="account-links"><a class="button button-small button-primary" href="/profile/verify?channel=SMS" data-phone-verify hidden>Xác thực</a><a class="button button-small" href="/profile/phone" data-phone-change aria-label="Đổi số điện thoại">Đổi</a></span></div><div class="account-row"><span class="account-label">Mật khẩu</span><span class="account-value" aria-label="Đã đặt mật khẩu">••••••••</span><span class="account-links"><a class="button button-small" href="/profile/password" aria-label="Đổi mật khẩu">Đổi</a></span></div><p class="form-status" role="status"></p></div><form id="profile-form"><label>Họ và tên<input name="fullName" type="text" maxlength="160" autocomplete="name"></label><label class="checkbox-label"><input type="checkbox" name="trackingOptOut">Tạm dừng ghi nhận hành vi và cá nhân hóa</label><p class="muted profile-note">Hành vi được lưu trên máy chủ để xem lại lịch sử. Tùy chọn này dừng ghi nhận mới; giỏ và hội thoại vẫn lưu để sử dụng tính năng.</p><div class="profile-actions"><button class="button button-primary">Lưu thay đổi</button><button type="button" class="button" id="logout-button">Đăng xuất</button></div><p class="form-status" role="status"></p></form></section><section class="panel"><h2>Lịch sử hoạt động</h2><ul id="activity-list"></ul></section></div><section class="panel subsection profile-section" id="preferences-summary" hidden><div class="section-head-row"><h2>Sở thích mua sắm</h2><a class="button button-small" href="/profile/preferences" data-preferences-edit>Chỉnh sửa</a></div><p class="muted profile-note">Câu trả lời khảo sát giúp trợ lý hỏi và gợi ý sát nhu cầu; không dùng làm bộ lọc.</p><div class="account-rows" data-preferences-rows></div></section><section class="panel subsection profile-section"><h2>Lịch sử đề xuất</h2><div id="recommendation-history" class="history-list"></div></section><section class="panel subsection profile-section"><h2>Hội thoại đã lưu</h2><div id="conversation-history" class="history-list"></div><div id="conversation-messages"></div></section></main><script defer th:src="@{/js/preferences.js}"></script><footer th:replace="~{fragments/footer :: footer}"></footer></body></html>
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+    <body>
+        <header th:replace="~{fragments/header :: header}"></header>
+        <main id="main-content" class="container page-content">
+            <h1>Trang cá nhân</h1>
+            <div class="profile-grid">
+                <section class="panel">
+                    <h2>Thông tin tài khoản</h2>
+                    <div class="account-rows" id="account-rows">
+                        <div class="account-row">
+                            <span class="account-label">Email</span
+                            ><span class="account-value"
+                                ><span data-account-email></span
+                                ><span class="verify-badge" data-email-badge></span></span
+                            ><span class="account-links"
+                                ><a
+                                    class="button button-small button-primary"
+                                    href="/profile/verify?channel=EMAIL"
+                                    data-email-verify
+                                    hidden
+                                    >Xác thực</a
+                                ><a class="button button-small" href="/profile/email" aria-label="Đổi email"
+                                    >Đổi</a
+                                ></span
+                            >
+                        </div>
+                        <div class="account-row">
+                            <span class="account-label">Số điện thoại</span
+                            ><span class="account-value"
+                                ><span data-account-phone></span
+                                ><span class="verify-badge" data-phone-badge></span></span
+                            ><span class="account-links"
+                                ><a
+                                    class="button button-small button-primary"
+                                    href="/profile/verify?channel=SMS"
+                                    data-phone-verify
+                                    hidden
+                                    >Xác thực</a
+                                ><a
+                                    class="button button-small"
+                                    href="/profile/phone"
+                                    data-phone-change
+                                    aria-label="Đổi số điện thoại"
+                                    >Đổi</a
+                                ></span
+                            >
+                        </div>
+                        <div class="account-row">
+                            <span class="account-label">Mật khẩu</span
+                            ><span class="account-value" aria-label="Đã đặt mật khẩu">••••••••</span
+                            ><span class="account-links"
+                                ><a class="button button-small" href="/profile/password" aria-label="Đổi mật khẩu"
+                                    >Đổi</a
+                                ></span
+                            >
+                        </div>
+                        <p class="form-status" role="status"></p>
+                    </div>
+                    <form id="profile-form">
+                        <label>Họ và tên<input name="fullName" type="text" maxlength="160" autocomplete="name" /></label
+                        ><label class="checkbox-label"
+                            ><input type="checkbox" name="trackingOptOut" />Tạm dừng ghi nhận hành vi và cá nhân
+                            hóa</label
+                        >
+                        <p class="muted profile-note">
+                            Hành vi được lưu trên máy chủ để xem lại lịch sử. Tùy chọn này dừng ghi nhận mới; giỏ và hội
+                            thoại vẫn lưu để sử dụng tính năng.
+                        </p>
+                        <div class="profile-actions">
+                            <button class="button button-primary">Lưu thay đổi</button
+                            ><button type="button" class="button" id="logout-button">Đăng xuất</button>
+                        </div>
+                        <p class="form-status" role="status"></p>
+                    </form>
+                </section>
+                <section class="panel">
+                    <h2>Lịch sử hoạt động</h2>
+                    <ul id="activity-list"></ul>
+                </section>
+            </div>
+            <section class="panel subsection profile-section" id="preferences-summary" hidden>
+                <div class="section-head-row">
+                    <h2>Sở thích mua sắm</h2>
+                    <a class="button button-small" href="/profile/preferences" data-preferences-edit>Chỉnh sửa</a>
+                </div>
+                <p class="muted profile-note">
+                    Câu trả lời khảo sát giúp trợ lý hỏi và gợi ý sát nhu cầu; không dùng làm bộ lọc.
+                </p>
+                <div class="account-rows" data-preferences-rows></div>
+            </section>
+            <section class="panel subsection profile-section">
+                <h2>Lịch sử đề xuất</h2>
+                <div id="recommendation-history" class="history-list"></div>
+            </section>
+            <section class="panel subsection profile-section">
+                <h2>Hội thoại đã lưu</h2>
+                <div id="conversation-history" class="history-list"></div>
+                <div id="conversation-messages"></div>
+            </section>
+        </main>
+        <footer th:replace="~{fragments/footer :: footer}"></footer>
+        <script defer th:src="@{/js/forms.js}"></script>
+        <script defer th:src="@{/js/profile.js}"></script>
+        <script defer th:src="@{/js/profile-history.js}"></script>
+        <script defer th:src="@{/js/preferences.js}"></script>
+    </body>
+</html>

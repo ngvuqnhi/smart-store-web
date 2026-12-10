@@ -1,4 +1,5 @@
 'use strict';
+// Chọn sản phẩm để so sánh: thanh so sánh ở cuối trang, hộp tìm thêm sản phẩm, và trang /compare.
 (() => {
     const KEY = 'smart-store.compare.v1';
     const COLLAPSED = 'smart-store.compare.collapsed';
@@ -38,14 +39,27 @@
     const toast = message => window.storeToast?.(message);
     const element = api.element;
 
-    function itemOf(source) {
+    /** Sản phẩm đọc từ data-compare-* của nút chọn hoặc cột trên trang so sánh. */
+    function itemOf(dataset, id) {
         return {
-            id: source.dataset.compare,
-            name: source.dataset.compareName || 'Sản phẩm',
-            image: source.dataset.compareImage || null,
-            category: source.dataset.compareCategory || null,
-            categoryName: source.dataset.compareCategoryName || null,
+            id,
+            name: dataset.compareName || 'Sản phẩm',
+            image: dataset.compareImage || null,
+            category: dataset.compareCategory || null,
+            categoryName: dataset.compareCategoryName || null,
         };
+    }
+    function thumbnail(src) {
+        const thumb = element('span', undefined, 'compare-tray-thumb');
+        if (src) {
+            const img = document.createElement('img');
+            img.src = src;
+            img.alt = '';
+            img.referrerPolicy = 'no-referrer';
+            img.addEventListener('error', () => img.remove());
+            thumb.append(img);
+        }
+        return thumb;
     }
 
     function add(item) {
@@ -82,80 +96,37 @@
     }
     function toggle(control) {
         if (has(control.dataset.compare)) remove(control.dataset.compare);
-        else add(itemOf(control));
+        else add(itemOf(control.dataset, control.dataset.compare));
         sync();
     }
 
-    let tray;
-    function renderTray() {
-        if (page || focused) return;
-        document.body.classList.toggle('has-compare-tray', selected.length > 0);
-        if (!selected.length) {
-            tray?.remove();
-            tray = null;
-            return;
+    function trayItems() {
+        const items = element('ul', undefined, 'compare-tray-items');
+        for (const item of selected) {
+            const li = element('li', undefined, 'compare-tray-item');
+            const name = element('span', item.name, 'compare-tray-name');
+            name.title = item.name;
+            const close = element('button', '✕', 'compare-tray-remove');
+            close.type = 'button';
+            close.setAttribute('aria-label', 'Bỏ ' + item.name + ' khỏi so sánh');
+            close.addEventListener('click', () => {
+                remove(item.id);
+                sync();
+            });
+            li.append(thumbnail(item.image), name, close);
+            items.append(li);
         }
-        if (!tray) {
-            tray = element('aside', undefined, 'compare-tray');
-            tray.setAttribute('aria-label', 'Sản phẩm đang chọn để so sánh');
-            document.body.append(tray);
+        if (selected.length < MAX) {
+            const slot = element('li', undefined, 'compare-tray-item is-slot');
+            const open = element('button', '+ Thêm sản phẩm', 'compare-tray-add');
+            open.type = 'button';
+            open.addEventListener('click', () => openPicker());
+            slot.append(open);
+            items.append(slot);
         }
-        const small = collapsed();
-        tray.classList.toggle('is-collapsed', small);
-        tray.replaceChildren();
-        const head = element('div', undefined, 'compare-tray-head');
-        const title = element(
-            'strong',
-            'So sánh ' +
-                (selected[0].categoryName ? selected[0].categoryName.toLowerCase() + ' ' : '') +
-                '(' +
-                selected.length +
-                ')',
-            'compare-tray-title',
-        );
-        const fold = element('button', small ? 'Mở rộng ▴' : 'Thu gọn ▾', 'compare-tray-fold');
-        fold.type = 'button';
-        fold.addEventListener('click', () => {
-            setCollapsed(!small);
-            renderTray();
-        });
-        head.append(title, fold);
-        tray.append(head);
-        if (!small) {
-            const items = element('ul', undefined, 'compare-tray-items');
-            for (const item of selected) {
-                const li = element('li', undefined, 'compare-tray-item');
-                const thumb = element('span', undefined, 'compare-tray-thumb');
-                if (item.image) {
-                    const img = document.createElement('img');
-                    img.src = item.image;
-                    img.alt = '';
-                    img.referrerPolicy = 'no-referrer';
-                    img.addEventListener('error', () => img.remove());
-                    thumb.append(img);
-                }
-                const name = element('span', item.name, 'compare-tray-name');
-                name.title = item.name;
-                const close = element('button', '✕', 'compare-tray-remove');
-                close.type = 'button';
-                close.setAttribute('aria-label', 'Bỏ ' + item.name + ' khỏi so sánh');
-                close.addEventListener('click', () => {
-                    remove(item.id);
-                    sync();
-                });
-                li.append(thumb, name, close);
-                items.append(li);
-            }
-            if (selected.length < MAX) {
-                const slot = element('li', undefined, 'compare-tray-item is-slot');
-                const open = element('button', '+ Thêm sản phẩm', 'compare-tray-add');
-                open.type = 'button';
-                open.addEventListener('click', () => openPicker());
-                slot.append(open);
-                items.append(slot);
-            }
-            tray.append(items);
-        }
+        return items;
+    }
+    function trayActions() {
         const actions = element('div', undefined, 'compare-tray-actions');
         const go = element('a', 'So sánh ngay', 'button button-primary button-small');
         if (selected.length >= 2) go.href = link(selected);
@@ -172,7 +143,35 @@
         });
         if (selected.length < 2) actions.append(element('span', 'Chọn thêm ít nhất 1 sản phẩm', 'compare-tray-hint'));
         actions.append(go, clear);
-        tray.append(actions);
+        return actions;
+    }
+    /** Thanh so sánh cố định cuối trang; không hiện trên trang so sánh và các trang tài khoản, lỗi. */
+    let tray;
+    function renderTray() {
+        if (page || focused) return;
+        document.body.classList.toggle('has-compare-tray', selected.length > 0);
+        if (!selected.length) {
+            tray?.remove();
+            tray = null;
+            return;
+        }
+        if (!tray) {
+            tray = element('aside', undefined, 'compare-tray');
+            tray.setAttribute('aria-label', 'Sản phẩm đang chọn để so sánh');
+            document.body.append(tray);
+        }
+        const small = collapsed();
+        tray.classList.toggle('is-collapsed', small);
+        const head = element('div', undefined, 'compare-tray-head');
+        const category = selected[0].categoryName ? selected[0].categoryName.toLowerCase() + ' ' : '';
+        const fold = element('button', small ? 'Mở rộng ▴' : 'Thu gọn ▾', 'compare-tray-fold');
+        fold.type = 'button';
+        fold.addEventListener('click', () => {
+            setCollapsed(!small);
+            renderTray();
+        });
+        head.append(element('strong', 'So sánh ' + category + '(' + selected.length + ')', 'compare-tray-title'), fold);
+        tray.replaceChildren(head, ...(small ? [] : [trayItems()]), trayActions());
     }
 
     let picker;
@@ -236,15 +235,6 @@
         }
         function resultRow(product) {
             const li = element('li', undefined, 'compare-picker-item');
-            const thumb = element('span', undefined, 'compare-tray-thumb');
-            if (product.imageUrl) {
-                const img = document.createElement('img');
-                img.src = product.imageUrl;
-                img.alt = '';
-                img.referrerPolicy = 'no-referrer';
-                img.addEventListener('error', () => img.remove());
-                thumb.append(img);
-            }
             const text = element('span', undefined, 'compare-picker-text');
             text.append(element('strong', product.name), element('span', api.money(product.bestOffer?.price), 'muted'));
             const button = element('button', has(product.id) ? 'Đã chọn' : 'Thêm', 'button button-small');
@@ -263,7 +253,7 @@
                 if (page) api.navigate(link(selected));
                 else sync();
             });
-            li.append(thumb, text, button);
+            li.append(thumbnail(product.imageUrl), text, button);
             return li;
         }
         input.addEventListener('input', () => {
@@ -283,23 +273,18 @@
         if (event.target.closest?.('[data-compare-open]')) openPicker();
     });
 
-    if (page) {
+    /** Trang /compare: danh sách chọn lấy theo các cột đang hiện, đánh dấu giá thấp nhất và nhóm không khác nhau. */
+    function setupComparePage() {
         const columns = [...page.querySelectorAll('[data-compare-column]')];
         if (columns.length) {
-            selected = columns.map(column => ({
-                id: column.dataset.compareColumn,
-                name: column.dataset.compareName || 'Sản phẩm',
-                image: column.dataset.compareImage || null,
-                category: column.dataset.compareCategory || null,
-                categoryName: column.dataset.compareCategoryName || null,
-            }));
+            selected = columns.map(column => itemOf(column.dataset, column.dataset.compareColumn));
             write(selected);
         }
         page.addEventListener('click', event => {
             const button = event.target.closest('[data-compare-remove]');
             if (!button) return;
             remove(button.dataset.compareRemove);
-            api?.navigate?.(selected.length ? link(selected) : '/compare');
+            api.navigate(selected.length ? link(selected) : '/compare');
         });
         const table = page.querySelector('[data-compare-table]');
         for (const section of page.querySelectorAll('tr.compare-section')) {
@@ -321,6 +306,6 @@
         }
     }
 
-    window.storeCompare = {sync, has, max: MAX};
+    if (page) setupComparePage();
     sync();
 })();

@@ -98,7 +98,7 @@ test('admin: trang cá nhân chỉ còn thông tin tài khoản, ẩn các mục
                <section class="panel"><div id="recommendation-history"></div></section>
                <section class="panel"><div id="conversation-history"></div></section>`,
         user: admin,
-        scripts: ['account.js'],
+        scripts: ['forms.js', 'profile.js', 'profile-history.js'],
         route: r => (r.path === '/api/v1/me/events' ? json(200, []) : undefined),
     });
     try {

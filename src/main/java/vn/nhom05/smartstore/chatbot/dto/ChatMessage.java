@@ -11,6 +11,11 @@ public record ChatMessage(
         String content,
         String modelVersion,
         Instant createdAt,
-        List<ProductCard> products) {
+        List<ProductCard> products,
+        AssistantDetails details) {
     public record ProductCard(String id, String name) {}
+
+    public ChatMessage withDetails(AssistantDetails value) {
+        return new ChatMessage(id, sequenceNo, sender, content, modelVersion, createdAt, products, value);
+    }
 }

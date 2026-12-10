@@ -1,3 +1,30 @@
+/*
+  main.css — thứ tự các mục giữ nguyên vì quy tắc sau ghi đè quy tắc trước.
+   1. Biến màu, khoảng cách
+   2. Nền: reset, chữ, liên kết, tiện ích chung
+   3. Nút, panel
+   4. Header và menu
+   5. Trang chủ: hero, ô tìm kiếm, minh họa sản phẩm
+   6. Khối nội dung, danh mục, thẻ sản phẩm, banner
+   7. Footer
+   8. Trang nội dung chung, form, thanh lọc
+   9. Trang chi tiết sản phẩm, bảng giá
+  10. Nhà cung cấp, đề xuất, giỏ nhu cầu
+  11. Thông báo nhỏ, đăng nhập, đăng ký, xác thực, tài khoản
+  12. Lịch sử giá, trạng thái form, form đề xuất
+  13. Chế độ quản trị, trang quản trị
+  14. Trang cá nhân, lịch sử hoạt động
+  15. Responsive cho các phần trên
+  16. Footer phụ, bảng so sánh, trang cá nhân dạng lưới
+  17. Trợ lý chat
+  18. Ảnh sản phẩm, trang chi tiết: ảnh, thông số, mô tả, phân trang
+  19. Khảo sát sở thích
+  20. Yêu thích, thanh thông tin nhanh, hộp thoại thông tin, bảo hành
+  21. So sánh sản phẩm: nút chọn, thanh so sánh, trang /compare
+  22. Bộ lọc danh mục, tìm kiếm gần đúng, phiên bản, độ mới dữ liệu
+*/
+
+/* ===== 1. Biến màu, khoảng cách ===== */
 :root {
     --navy:#14335f;
     --navy-dark:#0d2445;
@@ -11,6 +38,8 @@
     --shadow:0 2px 4px #172d4810;
     --radius:9px
 }
+
+/* ===== 2. Nền: reset, chữ, liên kết, tiện ích chung ===== */
 * {
     box-sizing:border-box
 }
@@ -122,6 +151,8 @@ a:hover {
 .skip-link:focus {
     top:12px
 }
+
+/* ===== 3. Nút, panel ===== */
 .button {
     display:inline-flex;
     align-items:center;
@@ -184,6 +215,8 @@ a:hover {
 .text-link:hover {
     text-decoration:underline
 }
+
+/* ===== 4. Header và menu ===== */
 .site-header {
     position:sticky;
     top:0;
@@ -300,6 +333,8 @@ a:hover {
 .menu-toggle {
     display:none
 }
+
+/* ===== 5. Trang chủ: hero, ô tìm kiếm, minh họa sản phẩm ===== */
 .hero {
     background:var(--pale);
     border-bottom:1px solid var(--line)
@@ -454,6 +489,8 @@ a:hover {
     aspect-ratio:1.33;
     margin-bottom:16px
 }
+
+/* ===== 6. Khối nội dung, danh mục, thẻ sản phẩm, banner ===== */
 .section {
     padding:64px 0
 }
@@ -526,6 +563,7 @@ a:hover {
     opacity:1
 }
 .product-card {
+    position:relative;
     border:1px solid var(--line);
     background:white;
     border-radius:var(--radius);
@@ -663,6 +701,8 @@ a:hover {
     font-size:14px;
     margin:2px 0 0
 }
+
+/* ===== 7. Footer ===== */
 .site-footer {
     border-top:1px solid var(--line);
     background:var(--pale);
@@ -704,6 +744,8 @@ a:hover {
     width:16px;
     height:16px
 }
+
+/* ===== 8. Trang nội dung chung, form, thanh lọc ===== */
 .page-content {
     padding-block:44px 72px;
     min-height:65vh
@@ -809,6 +851,8 @@ input::placeholder {
 .empty-state .button {
     margin-top:12px
 }
+
+/* ===== 9. Trang chi tiết sản phẩm, bảng giá ===== */
 .breadcrumbs {
     display:flex;
     gap:10px;
@@ -899,6 +943,12 @@ span.supplier-name:hover {
     font-size:12px;
     white-space:nowrap
 }
+.display-unit {
+    margin-left:6px;
+    background:#fff3e0;
+    color:#8a4b08;
+    white-space:nowrap
+}
 .better-offer {
     margin:12px 0 0
 }
@@ -912,6 +962,8 @@ span.supplier-name:hover {
     color:var(--muted);
     line-height:1.7
 }
+
+/* ===== 10. Nhà cung cấp, đề xuất, giỏ nhu cầu ===== */
 .supplier-grid {
     display:grid;
     grid-template-columns:repeat(3,1fr);
@@ -1039,6 +1091,8 @@ span.supplier-name:hover {
     width:100%;
     margin-top:12px
 }
+
+/* ===== 11. Thông báo nhỏ, đăng nhập, đăng ký, xác thực, tài khoản ===== */
 .toast {
     position:fixed;
     bottom:25px;
@@ -1261,6 +1315,8 @@ fieldset {
     border:0;
     min-width:0
 }
+
+/* ===== 12. Lịch sử giá, trạng thái form, form đề xuất ===== */
 .price-history {
     margin-top:16px;
     padding:18px 22px
@@ -1528,6 +1584,8 @@ input[aria-invalid=true] {
         grid-template-columns:1fr
     }
 }
+
+/* ===== 13. Chế độ quản trị, trang quản trị ===== */
 .is-admin .cart-link,.is-admin .chatbot,.is-admin [data-add-cart] {
     display:none !important
 }
@@ -1705,6 +1763,8 @@ input[aria-invalid=true] {
 .status-none .status-icon {
     background:var(--muted)
 }
+
+/* ===== 14. Trang cá nhân, lịch sử hoạt động ===== */
 .profile-grid .checkbox-label {
     display:flex;
     align-items:flex-start;
@@ -1803,6 +1863,8 @@ input[aria-invalid=true] {
     display:block;
     font-size:.85em
 }
+
+/* ===== 15. Responsive cho các phần trên ===== */
 @media(min-width:1600px) {
     .container {
     max-width:1380px
@@ -2172,7 +2234,9 @@ input[aria-invalid=true] {
 }
 .filter-bar .checkbox-label {
     font-size:12px;
-    min-width:0
+    min-width:0;
+    flex:0 0 auto;
+    white-space:nowrap
 }
 .filter-bar .button {
     flex:1
@@ -2201,9 +2265,6 @@ th,td {
 }
 .supplier-card h2 {
     font-size:24px
-}
-.recommendation-layout {
-    grid-template-columns:1fr
 }
 .recommendation-form,.how-it-works {
     padding:24px
@@ -2274,6 +2335,8 @@ th,td {
     animation:none!important
 }
 }
+
+/* ===== 16. Footer phụ, bảng so sánh, trang cá nhân dạng lưới ===== */
 .footer-links {
     margin:14px 0 10px
 }
@@ -2343,6 +2406,8 @@ th,td {
     padding:0;
     margin:0
 }
+
+/* ===== 17. Trợ lý chat ===== */
 .chatbot-launcher {
     position:fixed;
     right:22px;
@@ -2365,7 +2430,7 @@ th,td {
     right:22px;
     bottom:84px;
     z-index:95;
-    width:352px;
+    width:400px;
     max-width:calc(100vw - 32px);
     max-height:min(560px,calc(100vh - 120px));
     display:flex;
@@ -2427,6 +2492,23 @@ th,td {
     margin-top:7px;
     font-size:13px
 }
+.chatbot-message.is-mine { margin-left: auto; background: var(--blue); border-color: #cfe2f6; }
+.chatbot-message:not(.is-mine) { max-width: 100%; }
+.chatbot-sender { display: block; margin-bottom: 2px; font-size: 12px; color: var(--muted); }
+.chatbot-text { white-space: pre-line; overflow-wrap: anywhere; }
+.chatbot-pending { padding: 2px 4px; font-size: 13px; }
+.chatbot-pending::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--navy); animation: chatbot-pulse 1s ease-in-out infinite alternate; }
+@keyframes chatbot-pulse { from { opacity: .25; } to { opacity: 1; } }
+.chatbot-steps { margin-top: 8px; font-size: 13px; color: var(--muted); }
+.chatbot-steps summary { cursor: pointer; font-weight: 600; }
+.chatbot-steps ol { margin: 6px 0 0; padding-left: 20px; }
+.chatbot-products { display: grid; gap: 8px; margin-top: 10px; }
+.chatbot-product { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); font-size: 13px; line-height: 1.45; }
+.chatbot-product p { margin: 3px 0 0; }
+.chatbot-product-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13.5px; line-height: 1.35; }
+.chatbot-product-price { font-weight: 700; color: var(--navy); }
+.chatbot-product-limit { color: #8a5a00; }
+.chatbot-product .text-link { margin-top: 6px; }
 .chatbot-quick {
     display:flex;
     gap:7px;
@@ -2471,6 +2553,7 @@ th,td {
 }
 }
 
+/* ===== 18. Ảnh sản phẩm, trang chi tiết: ảnh, thông số, mô tả, phân trang ===== */
 .product-media {
     position:relative
 }
@@ -2634,10 +2717,6 @@ th,td {
     .spec-table th {
         width:48%
     }
-    .filter-bar .checkbox-label {
-        flex:0 0 auto;
-        white-space:nowrap
-    }
     .filter-bar select {
         max-width:100%
     }
@@ -2660,6 +2739,7 @@ th,td {
     }
 }
 
+/* ===== 19. Khảo sát sở thích ===== */
 .preferences-page {
     max-width:1080px
 }
@@ -2857,9 +2937,7 @@ th,td {
     }
 }
 
-.product-card {
-    position:relative
-}
+/* ===== 20. Yêu thích, thanh thông tin nhanh, hộp thoại thông tin, bảo hành ===== */
 .favorite-button svg {
     transition:transform .15s
 }
@@ -3069,6 +3147,8 @@ body:has(.info-dialog[open]) {
         border-radius:16px 16px 0 0
     }
 }
+
+/* ===== 21. So sánh sản phẩm: nút chọn, thanh so sánh, trang /compare ===== */
 .compare-button[aria-pressed=true] {
     border-color:var(--navy);
     background:var(--blue)
@@ -3570,18 +3650,50 @@ body.has-compare-tray .toast {
         min-height:150px
     }
 }
-/* Catalog configuration choices and dated offers. */
-.catalog-filters { padding: 24px; margin-bottom: 24px; }
-.catalog-filter-primary { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; }
-.catalog-filters label { display: flex; flex-direction: column; gap: 7px; font-size: 13px; font-weight: 600; min-width: 0; }
-.catalog-filters input, .catalog-filters select { width: 100%; min-width: 0; }
-.catalog-filter-details { border-top: 1px solid var(--line, #e2e8f0); margin-top: 20px; padding-top: 16px; }
-.catalog-filter-details summary { cursor: pointer; font-size: 14px; font-weight: 600; }
-.catalog-filter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
-.catalog-filter-actions { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-top: 20px; }
-.catalog-filter-actions .checkbox-label { flex-direction: row; align-items: center; }
-.catalog-filter-actions input[type=checkbox] { width: 16px; }
+
+/* ===== 22. Bộ lọc danh mục, tìm kiếm gần đúng, phiên bản, độ mới dữ liệu ===== */
+/* Thanh lọc sản phẩm: chip gọn, dính dưới header khi cuộn; bấm chip mở khung chi tiết. */
+.catalog-filters { position: sticky; top: var(--header-h, 76px); z-index: 20; margin: 0 0 20px; padding: 10px 0; background: #fbfcfe; transition: box-shadow .15s, padding .15s; }
+.catalog-filters.is-stuck { padding: 6px 0; box-shadow: 0 8px 12px -10px #172d4840; }
+.catalog-filter-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.filter-chip { position: relative; }
+.filter-chip > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; user-select: none; }
+.filter-chip > summary::-webkit-details-marker { display: none; }
+.filter-chip > summary::after { content: ""; width: 6px; height: 6px; margin-left: 2px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+.filter-chip[open] > summary::after { transform: translateY(1px) rotate(-135deg); }
+.filter-main > summary::after { display: none; }
+.filter-chip > summary .icon { width: 16px; height: 16px; }
+.filter-chip.is-active > summary, .chip-check.is-active { border-color: var(--navy); background: var(--blue); color: var(--navy-dark); }
+.filter-chip[open] > summary { border-color: var(--navy); }
+.chip-value:not(:empty) { margin-left: -6px; }
+.chip-value:not(:empty)::before { content: ": "; font-weight: 600; }
+.chip-value { font-weight: 700; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--navy); color: var(--white); font-size: 11px; line-height: 18px; text-align: center; }
+.chip-check { display: inline-flex; flex-direction: row; align-items: center; gap: 7px; }
+.chip-check input { width: 15px; height: 15px; min-height: 0; margin: 0; padding: 0; accent-color: var(--navy); }
+.filter-pop { position: absolute; top: calc(100% + 8px); left: 0; z-index: 25; width: 280px; max-height: min(420px, 70vh); display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); box-shadow: 0 14px 34px #172d482e; overflow-y: auto; overscroll-behavior: contain; }
+.filter-pop-wide { width: min(520px, calc(100vw - 40px)); }
+.filter-pop fieldset { margin: 0; padding: 0; border: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.filter-pop-title { margin: 0; padding: 0; font-size: 14px; font-weight: 700; color: var(--ink); }
+.filter-options { max-height: min(300px, 52vh); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 2px; margin-inline: -6px; padding-inline: 6px; }
+.filter-option { display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 36px; padding: 6px 8px; border-radius: 8px; font-size: 14px; cursor: pointer; }
+.filter-option:hover { background: var(--pale); }
+.filter-option:has(input:checked) { background: var(--blue); color: var(--navy-dark); font-weight: 600; }
+.filter-option input { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; flex: none; accent-color: var(--navy); }
+.filter-option-count { margin-left: auto; padding-left: 12px; color: var(--muted); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.filter-pop label:not(.filter-option) { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; min-width: 0; }
+.filter-pop input:not([type=radio]):not([type=checkbox]), .filter-pop select { width: 100%; min-width: 0; }
+.filter-price { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.filter-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter-presets .chip { min-height: 30px; padding: 4px 10px; font-size: 12px; }
+.filter-pop-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+.filter-pop-actions .text-link { margin-right: auto; font-size: 13px; }
+.filter-pop.is-flipped { left: auto; right: 0; }
+/* Có JS thì chọn là lọc ngay, nút Áp dụng của danh sách chọn chỉ cần khi không có JS. */
+.catalog-filters.is-enhanced .filter-pop fieldset ~ .filter-pop-actions { display: none; }
 .catalog-data-notice { padding: 12px 16px; border-left: 3px solid #c58a21; background: #fffbeb; color: #785010; border-radius: 6px; font-size: 13px; line-height: 1.6; margin-bottom: 22px; }
+.search-corrected { margin: -6px 0 18px; color: var(--muted); font-size: 14px; }
+.search-corrected strong { color: var(--ink); }
 .card-configuration { font-size: 12px; color: #475569; margin: 5px 0; line-height: 1.5; }
 .variant-count { display: inline-block; font-size: 12px; font-weight: 600; color: #2457a7; margin: 2px 0 6px; }
 .data-freshness { display: inline-block; width: fit-content; padding: 4px 7px; border-radius: 5px; font-size: 11px; line-height: 1.5; font-weight: 500; }
@@ -3602,14 +3714,15 @@ body.has-compare-tray .toast {
 .variant-option strong { font-size: 13px; line-height: 1.5; }
 .variant-option small { font-size: 11px; color: #526171; }
 .variant-price { font-size: 14px; font-weight: 650; color: #174482; }
-@media (max-width: 900px) {
-    .catalog-filter-primary { grid-template-columns: 1fr 1fr; }
-    .catalog-filter-primary .search-field { grid-column: 1 / -1; }
-    .catalog-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 520px) {
-    .catalog-filters { padding: 16px; }
-    .catalog-filter-primary { grid-template-columns: 1fr; }
-    .catalog-filter-actions .button { width: 100%; }
     .variant-options { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+    .catalog-filter-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -20px; padding-inline: 20px; }
+    .catalog-filter-bar::-webkit-scrollbar { display: none; }
+    .filter-chip > summary, .chip-check { white-space: nowrap; }
+    .filter-pop, .filter-pop-wide, .filter-pop.is-flipped { position: fixed; inset: auto 0 0 0; width: auto; max-height: 75vh; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; box-shadow: 0 -10px 40px #172d4840; }
+    .filter-chip[open]::before { content: ""; position: fixed; inset: 0; z-index: 24; background: #0d244559; }
+    .catalog-filters:has(.filter-chip[open]) { z-index: 110; }
+    .catalog-filter-bar > * { flex: none; }
 }

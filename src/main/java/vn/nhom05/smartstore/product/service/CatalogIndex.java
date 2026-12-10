@@ -2,13 +2,10 @@ package vn.nhom05.smartstore.product.service;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -25,12 +22,14 @@ import org.springframework.stereotype.Component;
 import vn.nhom05.smartstore.common.CatalogLabels;
 import vn.nhom05.smartstore.common.Formats;
 import vn.nhom05.smartstore.product.dto.Category;
+import vn.nhom05.smartstore.product.dto.Offer;
 import vn.nhom05.smartstore.product.dto.Supplier;
 import vn.nhom05.smartstore.product.repository.CatalogRepository;
 import vn.nhom05.smartstore.product.repository.CatalogRepository.CategoryRow;
 import vn.nhom05.smartstore.product.repository.CatalogRepository.IndexRow;
 import vn.nhom05.smartstore.product.repository.CatalogRepository.SpecValue;
 
+/** Chỉ mục catalog trong bộ nhớ: mỗi sản phẩm một {@link Entry}, gom theo model, nạp khi khởi động và định kỳ. */
 @Component
 public class CatalogIndex {
     private static final Logger log = LoggerFactory.getLogger(CatalogIndex.class);
@@ -52,7 +51,9 @@ public class CatalogIndex {
             Map<String, String> filterSpecs,
             Long groupKey,
             ProductConfig config,
-            BigDecimal buyablePrice) {
+            BigDecimal buyablePrice,
+            boolean displayUnit,
+            Map<String, String> traits) {
         public String id() {
             return Long.toString(key);
         }
@@ -64,6 +65,93 @@ public class CatalogIndex {
         public boolean soldBy(long retailerKey) {
             return Arrays.binarySearch(retailerKeys, retailerKey) >= 0;
         }
+
+        /** Mã model để đếm: các cấu hình cùng model đếm là một. */
+        String modelId() {
+            return groupKey != null ? "g" + groupKey : "p" + key;
+        }
+
+        /** Tin không thuộc nhóm nào (pipeline có gom nhưng web tách ra). */
+        Entry withoutGroup() {
+            if (groupKey == null) return this;
+            return new Entry(
+                    key,
+                    name,
+                    brand,
+                    categoryKey,
+                    imageUrl,
+                    minPrice,
+                    maxPrice,
+                    retailerCount,
+                    inStock,
+                    observedAt,
+                    searchText,
+                    retailerKeys,
+                    compactName,
+                    filterSpecs,
+                    null,
+                    config,
+                    buyablePrice,
+                    displayUnit,
+                    traits);
+        }
+
+        /** Tin trong một model: giá, số nhà bán, tình trạng và thời điểm cập nhật tính chung cho cả model. */
+        Entry inGroup(long group, List<Entry> members) {
+            return new Entry(
+                    key,
+                    name,
+                    brand,
+                    categoryKey,
+                    imageUrl,
+                    lowest(members, Entry::minPrice),
+                    members.stream()
+                            .map(Entry::maxPrice)
+                            .filter(Objects::nonNull)
+                            .max(Comparator.naturalOrder())
+                            .orElse(null),
+                    (int) members.stream()
+                            .flatMapToLong(m -> Arrays.stream(m.retailerKeys()))
+                            .distinct()
+                            .count(),
+                    members.stream().anyMatch(Entry::inStock),
+                    members.stream()
+                            .map(Entry::observedAt)
+                            .filter(Objects::nonNull)
+                            .max(Comparator.naturalOrder())
+                            .orElse(null),
+                    searchText,
+                    retailerKeys,
+                    compactName,
+                    filterSpecs,
+                    group,
+                    config,
+                    lowest(members, Entry::buyablePrice),
+                    displayUnit,
+                    traits);
+        }
+
+        /** Giá của cả dòng máy lấy theo máy mới; chỉ khi không có máy mới nào có giá mới dùng giá máy trưng bày. */
+        private static BigDecimal lowest(List<Entry> members, Function<Entry, BigDecimal> price) {
+            Comparator<Entry> order =
+                    Comparator.comparing(Entry::displayUnit).thenComparing(price, Comparator.naturalOrder());
+            return members.stream()
+                    .filter(m -> price.apply(m) != null)
+                    .min(order)
+                    .map(price)
+                    .orElse(null);
+        }
+    }
+
+    static final Category UNCATEGORIZED =
+            new Category(CatalogLabels.UNCATEGORIZED_ID, null, CatalogLabels.UNCATEGORIZED_NAME, "store", null, 0);
+
+    /** Giữ sản phẩm đầu tiên của mỗi model trong danh sách đã sắp xếp. */
+    static List<Entry> onePerModel(List<Entry> sorted) {
+        Set<Long> seen = new HashSet<>();
+        return sorted.stream()
+                .filter(e -> e.groupKey() == null || seen.add(e.groupKey()))
+                .toList();
     }
 
     public record Snapshot(
@@ -78,6 +166,24 @@ public class CatalogIndex {
             Set<String> siteImages,
             Map<String, Category> categoryByCode,
             Instant loadedAt) {
+        /** Danh mục của sản phẩm; chưa phân loại thì trả danh mục "Chưa phân loại". */
+        Category category(Long categoryKey) {
+            Category found = categoryKey == null ? null : categoryByKey.get(categoryKey);
+            return found == null ? UNCATEGORIZED : found;
+        }
+
+        /** Danh mục gốc (cấp cao nhất) chứa danh mục của sản phẩm. */
+        Category topCategory(Long categoryKey) {
+            Category current = categoryKey == null ? null : categoryByKey.get(categoryKey);
+            for (int depth = 0; current != null && current.parentId() != null && depth < 10; depth++) {
+                Long parent = CatalogRepository.key(current.parentId());
+                Category next = parent == null ? null : categoryByKey.get(parent);
+                if (next == null || next.id().equals(current.id())) break;
+                current = next;
+            }
+            return current == null ? UNCATEGORIZED : current;
+        }
+
         public Set<Long> coveredKeys(long categoryKey) {
             return categoryKeys.getOrDefault(categoryKey, Set.of(categoryKey));
         }
@@ -178,98 +284,21 @@ public class CatalogIndex {
                         specs.getOrDefault(row.productKey(), Map.of()),
                         siteImages))
                 .toList();
-        // Gom theo product_group_key; tách nhóm khi cấu hình mâu thuẫn. Nhóm có nhiều tin ở một nhà bán hoặc ghi khác
-        // kích thước màn hình, kết nối chỉ giữ các tin trùng mã máy.
-        Map<Long, List<Entry>> byGroup =
-                products.stream().filter(e -> e.groupKey() != null).collect(Collectors.groupingBy(Entry::groupKey));
-        Map<Long, List<Entry>> groups = new HashMap<>();
-        byGroup.forEach((group, members) -> {
-            if (members.size() < 2) return;
-            List<List<Entry>> parts = ProductConfig.partition(members, Entry::config);
-            int[] next = {0};
-            for (List<Entry> part : parts) {
-                if (part.size() < 2) continue;
-                if (oneModelPerRetailer(part) && !mixesScreenOrNetwork(part)) {
-                    groups.put(parts.size() == 1 ? group : -(group * 1000 + ++next[0]), part);
-                    continue;
-                }
-                Map<String, List<Entry>> duplicates = part.stream()
-                        .collect(Collectors.groupingBy(
-                                CatalogIndex::listingIdentity, LinkedHashMap::new, Collectors.toList()));
-                Map<Long, List<Entry>> byRepresentative = new HashMap<>();
-                duplicates
-                        .values()
-                        .forEach(same -> byRepresentative.put(same.getFirst().key(), same));
-                List<List<Long>> models = ModelCodes.sameModel(duplicates.values().stream()
-                        .map(List::getFirst)
-                        .map(m -> new ModelCodes.Item(m.key(), m.name(), m.retailerKeys()))
-                        .toList());
-                for (List<Long> keys : models) {
-                    List<Entry> model = keys.stream()
-                            .flatMap(key -> byRepresentative.get(key).stream())
-                            .toList();
-                    if (model.size() > 1 && oneModelPerRetailer(model)) groups.put(-(group * 1000 + ++next[0]), model);
-                }
-            }
-        });
-        Map<Long, Long> groupOf = new HashMap<>();
-        groups.forEach((group, members) -> members.forEach(m -> groupOf.put(m.key(), group)));
-        long duplicateGroup = DUPLICATE_GROUPS;
-        for (List<Entry> same : products.stream()
-                .filter(e -> !groupOf.containsKey(e.key()))
-                .collect(Collectors.groupingBy(CatalogIndex::listingIdentity, LinkedHashMap::new, Collectors.toList()))
-                .values()) {
-            if (same.size() < 2) continue;
-            for (List<Entry> part : ProductConfig.partition(same, Entry::config)) {
-                if (part.size() < 2) continue;
-                long key = --duplicateGroup;
-                groups.put(key, part);
-                part.forEach(m -> groupOf.put(m.key(), key));
-            }
-        }
-        Map<Long, List<Long>> familyMembers = new HashMap<>();
+
         List<List<Entry>> families = ProductFamilies.groups(products);
+        Map<Long, List<Long>> familyMembers = new HashMap<>();
         for (List<Entry> family : families) {
             List<Long> keys = family.stream().map(Entry::key).toList();
             keys.forEach(key -> familyMembers.put(key, keys));
         }
-        // Phiên bản đã tách rõ chỉ ở lại nhóm của pipeline khi mọi tin trong nhóm ghi cùng dung lượng, CPU, GPU và
-        // không
-        // ghi khác kích thước màn hình hay kết nối.
-        if (!familyMembers.isEmpty()) {
-            groups.replaceAll((key, group) -> group.stream()
-                    .filter(e -> !familyMembers.containsKey(e.key()) || sameVariant(e, group))
-                    .toList());
-            groups.values().removeIf(group -> group.size() < 2);
-            Map<Long, Long> memberGroup = new HashMap<>();
-            groups.forEach((key, group) -> group.forEach(m -> memberGroup.put(m.key(), key)));
-            for (List<Entry> family : families) {
-                for (List<Entry> variant : family.stream()
-                        .collect(Collectors.groupingBy(Entry::config))
-                        .values()) {
-                    List<Entry> loose = variant.stream()
-                            .filter(m -> !memberGroup.containsKey(m.key()))
-                            .toList();
-                    Set<Long> existing = variant.stream()
-                            .map(m -> memberGroup.get(m.key()))
-                            .filter(Objects::nonNull)
-                            .collect(Collectors.toSet());
-                    if (loose.isEmpty()) continue;
-                    if (existing.size() == 1) {
-                        Long key = existing.iterator().next();
-                        List<Entry> merged = new ArrayList<>(groups.get(key));
-                        merged.addAll(loose);
-                        groups.put(key, merged);
-                    } else if (existing.isEmpty() && loose.size() > 1) groups.put(--duplicateGroup, loose);
-                }
-            }
-            groupOf.clear();
-            groups.forEach((group, members) -> members.forEach(m -> groupOf.put(m.key(), group)));
-        }
+        Map<Long, List<Entry>> groups = ModelGrouping.groups(products, families);
+        Map<Long, Long> groupOf = new HashMap<>();
+        groups.forEach((group, members) -> members.forEach(m -> groupOf.put(m.key(), group)));
         List<Entry> entries = products.stream()
-                .map(e -> groupOf.containsKey(e.key())
-                        ? withGroup(e, groupOf.get(e.key()), groups.get(groupOf.get(e.key())))
-                        : ungrouped(e))
+                .map(e -> {
+                    Long group = groupOf.get(e.key());
+                    return group == null ? e.withoutGroup() : e.inGroup(group, groups.get(group));
+                })
                 .toList();
         Map<Long, List<Long>> groupMembers = new HashMap<>();
         groups.forEach((group, members) ->
@@ -282,60 +311,7 @@ public class CatalogIndex {
                         ? List.of(key)
                         : groupMembers.getOrDefault(byKey.get(key).groupKey(), List.of(key)));
 
-        Map<Long, List<Long>> children = categoryRows.stream()
-                .filter(c -> c.parentKey() != null)
-                .collect(Collectors.groupingBy(
-                        CategoryRow::parentKey, Collectors.mapping(CategoryRow::key, Collectors.toList())));
-        Map<String, List<CategoryRow>> byName = new LinkedHashMap<>();
-        for (CategoryRow row : categoryRows)
-            byName.computeIfAbsent(
-                            Formats.normalize(CatalogLabels.categoryName(row.code(), row.name())),
-                            n -> new ArrayList<>())
-                    .add(row);
-        Map<Long, Long> canonical = new HashMap<>();
-        for (List<CategoryRow> same : byName.values()) {
-            long first = same.stream().mapToLong(CategoryRow::key).min().orElseThrow();
-            for (CategoryRow row : same) canonical.put(row.key(), first);
-        }
-        Map<Long, List<Long>> members = new HashMap<>();
-        canonical.forEach((key, first) ->
-                members.computeIfAbsent(first, k -> new ArrayList<>()).add(key));
-        Map<Long, Set<Long>> categoryKeys = new HashMap<>();
-        Map<Long, Category> categories = new HashMap<>();
-        Map<String, Category> categoryByCode = new HashMap<>();
-        for (List<CategoryRow> same : byName.values()) {
-            long first = canonical.get(same.getFirst().key());
-            Set<Long> covered = new HashSet<>();
-            var pending = new ArrayDeque<>(members.get(first));
-            while (!pending.isEmpty()) {
-                long key = pending.removeFirst();
-                if (!covered.add(key)) continue;
-                pending.addAll(members.getOrDefault(canonical.getOrDefault(key, key), List.of()));
-                pending.addAll(children.getOrDefault(key, List.of()));
-            }
-            Set<Long> frozen = Set.copyOf(covered);
-            long count = modelsIn(entries, frozen);
-            CategoryRow main =
-                    same.stream().filter(row -> row.key() == first).findFirst().orElseThrow();
-            Long parent = same.stream()
-                    .map(CategoryRow::parentKey)
-                    .filter(Objects::nonNull)
-                    .findFirst()
-                    .map(key -> canonical.getOrDefault(key, key))
-                    .orElse(null);
-            Category category = new Category(
-                    Long.toString(first),
-                    main.code(),
-                    CatalogLabels.categoryName(main.code(), main.name()),
-                    CatalogLabels.categoryIcon(main.code()),
-                    parent == null ? null : Long.toString(parent),
-                    count);
-            for (CategoryRow row : same) {
-                categories.put(row.key(), category);
-                categoryKeys.put(row.key(), frozen);
-                if (row.code() != null) categoryByCode.put(row.code(), category);
-            }
-        }
+        CategoryTree categories = CategoryTree.of(categoryRows, entries);
         List<Supplier> suppliers = catalog.retailers().stream()
                 .map(r -> new Supplier(
                         Long.toString(r.key()),
@@ -348,19 +324,19 @@ public class CatalogIndex {
         Snapshot loaded = new Snapshot(
                 entries,
                 byKey,
-                categories,
-                categoryKeys,
+                categories.byKey(),
+                categories.coveredKeys(),
                 suppliers,
                 groupMembers,
                 Map.copyOf(familyMembers),
                 Map.copyOf(skuFamilies),
                 siteImages,
-                categoryByCode,
+                categories.byCode(),
                 Instant.now());
         log.info(
                 "Đã nạp chỉ mục catalog: {} sản phẩm, {} danh mục, {} nhà bán trong {} ms",
                 entries.size(),
-                categories.size(),
+                categories.byKey().size(),
                 suppliers.size(),
                 (System.nanoTime() - started) / 1_000_000);
         return loaded;
@@ -395,7 +371,8 @@ public class CatalogIndex {
         String categoryText = category == null
                 ? CatalogLabels.UNCATEGORIZED_NAME
                 : CatalogLabels.categoryName(category.code(), category.name()) + " " + category.name();
-        String text = String.join(" ", row.name(), row.brand() == null ? "" : row.brand(), categoryText);
+        String text = SearchMatcher.text(row.name(), (row.brand() == null ? "" : row.brand()) + " " + categoryText);
+        ProductConfig config = ProductConfig.of(SpecMatch.compact(row.name()), specs);
         return new Entry(
                 row.productKey(),
                 row.name(),
@@ -407,119 +384,18 @@ public class CatalogIndex {
                 row.retailerCount(),
                 row.inStock(),
                 row.observedAt(),
-                Formats.normalize(text),
+                text,
                 row.retailerKeys(),
                 SpecMatch.compact(row.name()),
                 Map.copyOf(specs),
                 row.groupKey(),
-                ProductConfig.of(SpecMatch.compact(row.name()), specs),
-                row.buyablePrice());
-    }
-
-    private static long modelsIn(List<Entry> entries, Set<Long> categoryKeys) {
-        Set<Long> groups = new HashSet<>();
-        long count = 0;
-        for (Entry e : entries) {
-            if (e.categoryKey() == null || !categoryKeys.contains(e.categoryKey())) continue;
-            if (e.groupKey() == null || groups.add(e.groupKey())) count++;
-        }
-        return count;
-    }
-
-    private static final long DUPLICATE_GROUPS = -1_000_000_000_000L;
-
-    private static String listingIdentity(Entry e) {
-        return Arrays.toString(e.retailerKeys()) + "|"
-                + Formats.normalize(e.name()).replaceAll("\\s+", " ").trim();
-    }
-
-    private static boolean oneModelPerRetailer(List<Entry> members) {
-        Map<Long, Set<String>> names = new HashMap<>();
-        for (Entry m : members)
-            for (long retailer : m.retailerKeys())
-                names.computeIfAbsent(retailer, r -> new HashSet<>()).add(listingIdentity(m));
-        return names.values().stream().allMatch(same -> same.size() == 1);
-    }
-
-    private static boolean mixesScreenOrNetwork(List<Entry> members) {
-        return members.stream()
-                .anyMatch(a -> members.stream().anyMatch(b -> a.config().conflictsInScreenOrNetwork(b.config())));
-    }
-
-    private static Entry ungrouped(Entry e) {
-        if (e.groupKey() == null) return e;
-        return new Entry(
-                e.key(),
-                e.name(),
-                e.brand(),
-                e.categoryKey(),
-                e.imageUrl(),
-                e.minPrice(),
-                e.maxPrice(),
-                e.retailerCount(),
-                e.inStock(),
-                e.observedAt(),
-                e.searchText(),
-                e.retailerKeys(),
-                e.compactName(),
-                e.filterSpecs(),
-                null,
-                e.config(),
-                e.buyablePrice());
-    }
-
-    private static Entry withGroup(Entry e, long group, List<Entry> members) {
-        return new Entry(
-                e.key(),
-                e.name(),
-                e.brand(),
-                e.categoryKey(),
-                e.imageUrl(),
-                members.stream()
-                        .map(Entry::minPrice)
-                        .filter(Objects::nonNull)
-                        .min(Comparator.naturalOrder())
-                        .orElse(null),
-                members.stream()
-                        .map(Entry::maxPrice)
-                        .filter(Objects::nonNull)
-                        .max(Comparator.naturalOrder())
-                        .orElse(null),
-                (int) members.stream()
-                        .flatMapToLong(m -> Arrays.stream(m.retailerKeys()))
-                        .distinct()
-                        .count(),
-                members.stream().anyMatch(Entry::inStock),
-                members.stream()
-                        .map(Entry::observedAt)
-                        .filter(Objects::nonNull)
-                        .max(Comparator.naturalOrder())
-                        .orElse(null),
-                e.searchText(),
-                e.retailerKeys(),
-                e.compactName(),
-                e.filterSpecs(),
-                group,
-                e.config(),
-                members.stream()
-                        .map(Entry::buyablePrice)
-                        .filter(Objects::nonNull)
-                        .min(Comparator.naturalOrder())
-                        .orElse(null));
-    }
-
-    private static boolean sameVariant(Entry e, List<Entry> group) {
-        ProductConfig c = e.config();
-        String gpu = ProductFamilies.gpu(e.name());
-        return group.stream()
-                .allMatch(m -> stated(c.ramGb(), m.config().ramGb())
-                        && stated(c.storageGb(), m.config().storageGb())
-                        && stated(c.cpu(), m.config().cpu())
-                        && stated(gpu, ProductFamilies.gpu(m.name()))
-                        && !c.conflictsInScreenOrNetwork(m.config()));
-    }
-
-    private static boolean stated(Object value, Object other) {
-        return value == null || value.equals(other);
+                config,
+                row.buyablePrice(),
+                row.displayOnly() || Offer.isDisplayUnitName(row.name()),
+                ProductTraits.of(
+                        row.name(),
+                        category == null ? null : CatalogLabels.categoryName(category.code(), category.name()),
+                        config,
+                        ProductFamilies.gpu(row.name())));
     }
 }

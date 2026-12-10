@@ -37,7 +37,39 @@ public class CatalogRepository {
             boolean inStock,
             Instant observedAt,
             long[] retailerKeys,
-            Long groupKey) {}
+            Long groupKey,
+            boolean displayOnly) {
+        public IndexRow(
+                long productKey,
+                String name,
+                String brand,
+                Long categoryKey,
+                String imageUrl,
+                BigDecimal minPrice,
+                BigDecimal maxPrice,
+                BigDecimal buyablePrice,
+                int retailerCount,
+                boolean inStock,
+                Instant observedAt,
+                long[] retailerKeys,
+                Long groupKey) {
+            this(
+                    productKey,
+                    name,
+                    brand,
+                    categoryKey,
+                    imageUrl,
+                    minPrice,
+                    maxPrice,
+                    buyablePrice,
+                    retailerCount,
+                    inStock,
+                    observedAt,
+                    retailerKeys,
+                    groupKey,
+                    false);
+        }
+    }
 
     public record CategoryRow(long key, Long parentKey, String code, String name) {}
 
@@ -51,6 +83,9 @@ public class CatalogRepository {
     public record SpecValue(long productKey, String name, String value) {}
 
     static final String PRICE = "CASE WHEN s.price > 0 AND coalesce(s.price_status, 'OK') <> 'ZERO' THEN s.price END";
+
+    /** Tin máy trưng bày nhận ra qua URL; nhận diện theo tên nằm ở Offer.isDisplayUnitName. */
+    static final String DISPLAY_URL = "(l.product_url ~* '[-/](demo|trung-bay)(-|$)')";
 
     static final String AVAILABILITY =
             """
@@ -74,19 +109,19 @@ public class CatalogRepository {
                    CASE WHEN s.original_price > 0 THEN s.original_price END AS original_price,
                    %s AS availability,
                    l.product_url, s.observed_at,
-                   r.is_active AS visible,
+                   r.is_active AS visible, %s AS display_url,
                    p.product_name, p.brand, p.category_key, coalesce(l.image_url, p.image_url) AS image_url
             FROM public.product_listings l
             JOIN public.products p ON p.product_key = l.product_key
             JOIN public.retailers r ON r.retailer_key = l.retailer_key
             %s"""
-                    .formatted(PRICE, AVAILABILITY, LATEST_SNAPSHOT);
+                    .formatted(PRICE, AVAILABILITY, DISPLAY_URL, LATEST_SNAPSHOT);
 
     static final String BUYABLE =
             Offer.BUYABLE.stream().sorted().map(s -> "'" + s + "'").collect(Collectors.joining(", ", "(", ")"));
 
-    private static final String BEST_FIRST =
-            "(o.availability IN " + BUYABLE + " AND o.price IS NOT NULL) DESC, o.price NULLS LAST, o.listing_key";
+    private static final String BEST_FIRST = "(o.availability IN " + BUYABLE
+            + " AND o.price IS NOT NULL) DESC, o.display_url, o.price NULLS LAST, o.listing_key";
 
     private static final RowMapper<Offer> OFFER = (r, n) -> new Offer(
             r.getString("listing_key"),
@@ -98,7 +133,8 @@ public class CatalogRepository {
             r.getString("availability"),
             r.getString("product_url"),
             Objects.toString(Rows.instant(r, "observed_at"), null),
-            r.getBoolean("visible"));
+            r.getBoolean("visible"),
+            r.getBoolean("display_url") || Offer.isDisplayUnitName(r.getString("product_name")));
 
     private final JdbcTemplate db;
 
@@ -120,13 +156,17 @@ public class CatalogRepository {
                 SELECT p.product_key, p.product_name, p.brand, p.category_key, p.product_group_key,
                        coalesce(p.image_url, a.image_url) AS image_url,
                        a.min_price, a.max_price, a.buyable_price, coalesce(a.retailers, 0) AS retailer_count,
-                       coalesce(a.in_stock, false) AS in_stock, a.observed_at, a.retailer_keys
+                       coalesce(a.in_stock, false) AS in_stock, a.observed_at, a.retailer_keys,
+                       coalesce(a.display_only, false) AS display_only
                 FROM public.products p
                 LEFT JOIN (
                     SELECT l.product_key,
-                           min(%1$s) AS min_price, max(%1$s) AS max_price,
+                           coalesce(min(%1$s) FILTER (WHERE NOT %5$s), min(%1$s)) AS min_price,
+                           max(%1$s) AS max_price,
                            count(DISTINCT l.retailer_key) AS retailers,
-                           min(%1$s) FILTER (WHERE (%2$s) IN %4$s) AS buyable_price,
+                           coalesce(min(%1$s) FILTER (WHERE (%2$s) IN %4$s AND NOT %5$s),
+                                    min(%1$s) FILTER (WHERE (%2$s) IN %4$s)) AS buyable_price,
+                           bool_and(%5$s) AS display_only,
                            bool_or((%2$s) IN %4$s AND (%1$s) IS NOT NULL) AS in_stock,
                            min(l.image_url) AS image_url, max(s.observed_at) AS observed_at,
                            array_agg(DISTINCT l.retailer_key) AS retailer_keys
@@ -135,7 +175,7 @@ public class CatalogRepository {
                     %3$s
                     GROUP BY l.product_key) a ON a.product_key = p.product_key
                 """
-                        .formatted(PRICE, AVAILABILITY, LATEST_SNAPSHOT, BUYABLE),
+                        .formatted(PRICE, AVAILABILITY, LATEST_SNAPSHOT, BUYABLE, DISPLAY_URL),
                 (r, n) -> new IndexRow(
                         r.getLong("product_key"),
                         r.getString("product_name"),
@@ -149,7 +189,8 @@ public class CatalogRepository {
                         r.getBoolean("in_stock"),
                         Rows.instant(r, "observed_at"),
                         retailerKeys(r.getArray("retailer_keys")),
-                        r.getObject("product_group_key", Long.class)));
+                        r.getObject("product_group_key", Long.class),
+                        r.getBoolean("display_only")));
     }
 
     private static long[] retailerKeys(Array array) throws SQLException {
@@ -332,7 +373,9 @@ public class CatalogRepository {
         }
         return db.query(
                 "SELECT * FROM (" + OFFERS + " WHERE l.product_key IN (" + placeholders(productKeys.size()) + ")) o"
-                        + " WHERE o.visible AND o.availability IN " + BUYABLE + " AND o.price IS NOT NULL" + budget
+                        + " WHERE o.visible AND NOT o.display_url AND o.availability IN " + BUYABLE
+                        + " AND o.price IS NOT NULL"
+                        + budget
                         + " ORDER BY o.price, o.listing_key",
                 OFFER,
                 args.toArray());

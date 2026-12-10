@@ -1,7 +1,7 @@
 package vn.nhom05.smartstore.product.controller;
 
-import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -49,31 +49,20 @@ public class CatalogController {
             @RequestParam(defaultValue = "") String category,
             @RequestParam(defaultValue = "featured") String sort,
             @RequestParam(defaultValue = "false") boolean inStock,
-            @RequestParam(required = false) String brand,
-            @RequestParam(required = false) Integer ram,
-            @RequestParam(required = false) Integer storage,
-            @RequestParam(required = false) String cpu,
-            @RequestParam(required = false) String gpu,
-            @RequestParam(required = false) String supplier,
-            @RequestParam(required = false) BigDecimal minPrice,
-            @RequestParam(required = false) BigDecimal maxPrice,
+            CatalogFilter filters,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return catalog.page(
-                q,
-                category,
-                sort,
-                inStock,
-                page,
-                size,
-                new CatalogFilter(brand, ram, storage, cpu, gpu, supplier, minPrice, maxPrice));
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam Map<String, String> params) {
+        return catalog.page(q, category, sort, inStock, page, size, filters.withTraits(params));
     }
 
     @GetMapping("/products/filters")
     public CatalogFacets filters(
-            @RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "") String category) {
-        if (q.length() > 200) throw vn.nhom05.smartstore.common.ApiException.invalid("Từ khóa tối đa 200 ký tự.");
-        return catalog.facets(q, category);
+            @RequestParam(defaultValue = "") String q,
+            @RequestParam(defaultValue = "") String category,
+            CatalogFilter filters,
+            @RequestParam Map<String, String> params) {
+        return catalog.facets(q, category, filters.withTraits(params));
     }
 
     @GetMapping("/products/{id}")

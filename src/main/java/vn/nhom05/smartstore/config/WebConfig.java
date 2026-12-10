@@ -10,6 +10,7 @@ import java.math.RoundingMode;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/** Ghi số tiền (BigDecimal) ra JSON dạng chuỗi để JS không làm tròn. */
 @Configuration
 public class WebConfig {
     @Bean

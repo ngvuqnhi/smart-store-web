@@ -17,10 +17,11 @@ function profileWith(events) {
     const page = load({
         html: profileHtml,
         user: customer,
-        scripts: ['account.js'],
+        scripts: ['forms.js', 'profile.js', 'profile-history.js'],
         route: r => {
-            if (r.path === '/api/v1/me/events') return json(200, events);
-            if (r.path === '/api/v1/recommendations' || r.path === '/api/v1/conversations') return json(200, []);
+            if (r.path.split('?')[0] === '/api/v1/me/events') return json(200, events);
+            if (r.path.split('?')[0] === '/api/v1/recommendations' || r.path.split('?')[0] === '/api/v1/conversations')
+                return json(200, []);
             return undefined;
         },
     });
@@ -172,15 +173,15 @@ function historyPage({requests = [], detail = {items: []}, conversations = []}) 
     const page = load({
         html: profileHtml,
         user: customer,
-        scripts: ['account.js'],
+        scripts: ['forms.js', 'profile.js', 'profile-history.js'],
         before: window => {
             window.storeOpenConversation = async id => opened.push(id);
         },
         route: r => {
-            if (r.path === '/api/v1/me/events') return json(200, []);
-            if (r.path === '/api/v1/recommendations') return json(200, requests);
+            if (r.path.split('?')[0] === '/api/v1/me/events') return json(200, []);
+            if (r.path.split('?')[0] === '/api/v1/recommendations') return json(200, requests);
             if (r.path.startsWith('/api/v1/recommendations/')) return json(200, detail);
-            if (r.path === '/api/v1/conversations') return json(200, conversations);
+            if (r.path.split('?')[0] === '/api/v1/conversations') return json(200, conversations);
             return undefined;
         },
     });
@@ -319,10 +320,11 @@ function accountPage(html, {user = customer, url = 'http://localhost/profile'} =
         html,
         url,
         user: current,
-        scripts: ['account.js'],
+        scripts: ['forms.js', 'profile.js', 'account-edit.js'],
         route: r => {
-            if (r.path === '/api/v1/me/events') return json(200, []);
-            if (r.path === '/api/v1/recommendations' || r.path === '/api/v1/conversations') return json(200, []);
+            if (r.path.split('?')[0] === '/api/v1/me/events') return json(200, []);
+            if (r.path.split('?')[0] === '/api/v1/recommendations' || r.path.split('?')[0] === '/api/v1/conversations')
+                return json(200, []);
             if (r.path === '/api/v1/me/email' && r.method === 'PUT') {
                 return json(200, {
                     channel: 'EMAIL',
@@ -523,6 +525,58 @@ test('ô mật khẩu có nút con mắt: bấm để hiện, bấm lần nữa 
         button().click();
         assert.equal(input.type, 'password');
         assert.equal(input.value, 'MatKhau123');
+    } finally {
+        page.close();
+    }
+});
+
+test('lịch sử dài tải theo trang: "Xem thêm" nạp trang kế, hết dữ liệu thì ẩn nút', async () => {
+    const conversations = Array.from({length: 13}, (_, i) => ({
+        id: 'c' + i,
+        title: 'Hội thoại ' + i,
+        updated_at: at(i),
+    }));
+    const events = Array.from({length: 35}, (_, i) => ({
+        id: 'e' + i,
+        type: 'search',
+        payload: {query: 'tìm ' + i},
+        occurredAt: at(i),
+    }));
+    const slice = (rows, path) => {
+        const query = new URLSearchParams(path.split('?')[1]);
+        const size = Number(query.get('size'));
+        const page = Number(query.get('page'));
+        return rows.slice(page * size, page * size + size);
+    };
+    const page = load({
+        html: profileHtml,
+        user: customer,
+        scripts: ['forms.js', 'profile.js', 'profile-history.js'],
+        route: r => {
+            const path = r.path.split('?')[0];
+            if (path === '/api/v1/me/events') return json(200, slice(events, r.path));
+            if (path === '/api/v1/recommendations') return json(200, []);
+            if (path === '/api/v1/conversations') return json(200, slice(conversations, r.path));
+            return undefined;
+        },
+    });
+    try {
+        const chats = () => page.document.querySelectorAll('#conversation-history .history-item').length;
+        const more = host => page.document.getElementById(host).nextElementSibling;
+        await until(() => chats() === 10);
+        assert.equal(page.document.querySelectorAll('#activity-list li').length, 30);
+        assert.equal(more('activity-list').hidden, false);
+        assert.equal(more('conversation-history').hidden, false);
+        assert.equal(more('recommendation-history').hidden, true, 'trang đầu đã thiếu thì không có trang sau');
+
+        more('conversation-history').click();
+        await until(() => chats() === 13);
+        assert.equal(more('conversation-history').hidden, true);
+        more('activity-list').click();
+        await until(() => page.document.querySelectorAll('#activity-list li').length === 35);
+        assert.equal(more('activity-list').hidden, true);
+        const asked = page.requests.map(r => r.path).filter(p => p.startsWith('/api/v1/conversations'));
+        assert.deepEqual(asked, ['/api/v1/conversations?page=0&size=10', '/api/v1/conversations?page=1&size=10']);
     } finally {
         page.close();
     }

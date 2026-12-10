@@ -75,7 +75,7 @@ public class VerificationService {
         return new CodeSent(channel, mask(target), TTL.toSeconds(), RESEND_AFTER.toSeconds(), revealCode ? code : null);
     }
 
-    // Lần nhập sai phải được lưu cả khi trả lỗi; khóa tài khoản giữ các lần gửi/xác nhận nối tiếp nhau.
+    /** Lần nhập sai phải được lưu cả khi trả lỗi; khóa tài khoản giữ các lần gửi/xác nhận nối tiếp nhau. */
     @Transactional(noRollbackFor = ApiException.class)
     public String confirm(UUID userId, Purpose purpose, String code) {
         codes.lockUser(userId);

@@ -5,6 +5,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+/** Tên hiển thị và icon của danh mục, tên nhà bán theo mã trong catalog. */
 public final class CatalogLabels {
     private CatalogLabels() {}
 

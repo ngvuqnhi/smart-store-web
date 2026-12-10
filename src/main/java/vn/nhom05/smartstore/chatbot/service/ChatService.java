@@ -1,27 +1,32 @@
 package vn.nhom05.smartstore.chatbot.service;
 
+import java.time.Duration;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.nhom05.smartstore.chatbot.dto.AssistantDetails;
 import vn.nhom05.smartstore.chatbot.dto.ChatMessage;
 import vn.nhom05.smartstore.chatbot.dto.ConversationCreated;
 import vn.nhom05.smartstore.chatbot.dto.ConversationSummary;
 import vn.nhom05.smartstore.chatbot.provider.ChatProvider;
 import vn.nhom05.smartstore.chatbot.repository.ChatRepository;
 import vn.nhom05.smartstore.common.ApiException;
+import vn.nhom05.smartstore.common.ExpiringCache;
+import vn.nhom05.smartstore.common.Paging;
 import vn.nhom05.smartstore.product.service.CatalogService;
 
 @Service
 public class ChatService {
-    private static final int LIST_LIMIT = 100;
 
     private final ChatRepository chats;
     private final ChatProvider provider;
     private final CatalogService catalog;
     private final TransactionTemplate transaction;
+    /** Bước xử lý và sản phẩm AI gợi ý theo từng tin; chỉ giữ trong RAM (chưa có cột lưu trong database). */
+    private final ExpiringCache<UUID, AssistantDetails> details = new ExpiringCache<>(Duration.ofHours(6), 20_000);
 
     public ChatService(
             ChatRepository chats, ChatProvider provider, CatalogService catalog, TransactionTemplate transaction) {
@@ -37,34 +42,44 @@ public class ChatService {
         return new ConversationCreated(id);
     }
 
-    public List<ConversationSummary> conversations(UUID userId) {
-        return chats.conversations(userId, LIST_LIMIT);
+    public List<ConversationSummary> conversations(UUID userId, int page, int size) {
+        return chats.conversations(userId, size, Paging.offset(page, size));
     }
 
     public List<ChatMessage> messages(UUID userId, UUID conversationId) {
         if (!chats.isOwner(conversationId, userId)) throw ApiException.missing();
-        return chats.messages(conversationId);
+        return withDetails(chats.messages(conversationId));
     }
 
     public List<ChatMessage> send(UUID userId, UUID conversationId, String content) {
-        transaction.executeWithoutResult(status -> append(userId, conversationId, "USER", content, null, List.of()));
+        transaction.execute(status -> append(userId, conversationId, "USER", content, null, List.of()));
         // Gọi provider ngoài transaction để không giữ kết nối database trong lúc chờ phản hồi.
-        var reply = provider.reply(content);
+        var reply = provider.reply(conversationId, content);
         if (reply == null || reply.content() == null || reply.content().isBlank())
             throw new ApiException(HttpStatus.BAD_GATEWAY, "Trợ lý chưa trả lời được. Hãy thử lại.");
         List<String> productIds =
                 reply.productIds() == null ? List.of() : List.copyOf(new LinkedHashSet<>(reply.productIds()));
-        transaction.executeWithoutResult(status -> append(
+        UUID messageId = transaction.execute(status -> append(
                 userId,
                 conversationId,
                 "ASSISTANT",
                 reply.content(),
                 provider.modelVersion(),
                 catalog.knownProducts(productIds)));
-        return chats.messages(conversationId);
+        if (reply.details() != null && messageId != null) details.put(messageId, reply.details());
+        return withDetails(chats.messages(conversationId));
     }
 
-    private void append(
+    private List<ChatMessage> withDetails(List<ChatMessage> messages) {
+        return messages.stream()
+                .map(message -> {
+                    AssistantDetails extra = details.get(message.id());
+                    return extra == null ? message : message.withDetails(extra);
+                })
+                .toList();
+    }
+
+    private UUID append(
             UUID userId,
             UUID conversationId,
             String sender,
@@ -77,5 +92,6 @@ public class ChatService {
                 messageId, conversationId, chats.lastSequence(conversationId) + 1, sender, content, modelVersion);
         chats.attachProducts(messageId, productIds);
         chats.touch(conversationId);
+        return messageId;
     }
 }

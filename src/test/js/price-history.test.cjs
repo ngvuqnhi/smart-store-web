@@ -1,6 +1,6 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {load, json, until} = require('./browser.cjs');
+const {load, json, until, settle} = require('./browser.cjs');
 
 const html = `
     <button data-price-history="o1" data-supplier-name="Hoàng Hà Mobile" aria-expanded="false">Lịch sử giá</button>
@@ -9,7 +9,7 @@ const html = `
 function historyPage(rows) {
     const page = load({
         html,
-        scripts: ['recommendation.js'],
+        scripts: ['price-history.js'],
         route: r => (r.path === '/api/v1/offers/o1/history' ? json(200, rows) : undefined),
     });
     const host = () => page.document.getElementById('price-history');
@@ -111,6 +111,44 @@ test('chỉ một mốc giá thì không vẽ biểu đồ, vẫn có bảng', a
         await until(() => !page.host().hidden);
         assert.equal(page.host().querySelector('svg'), null);
         assert.ok(page.host().querySelector('table'));
+    } finally {
+        page.close();
+    }
+});
+
+test('bấm nhanh hai nhà bán: chỉ hiện lịch sử của lần bấm cuối dù phản hồi đầu về sau', async () => {
+    const waiting = {};
+    const page = load({
+        html: `
+            <button data-price-history="o1" data-supplier-name="Nhà bán A">A</button>
+            <button data-price-history="o2" data-supplier-name="Nhà bán B">B</button>
+            <div id="price-history" hidden></div>`,
+        scripts: ['price-history.js'],
+        route: r => {
+            const id = r.path.match(/^\/api\/v1\/offers\/(o\d)\/history$/)?.[1];
+            if (!id) return undefined;
+            return new Promise(resolve => {
+                waiting[id] = () =>
+                    resolve(
+                        json(200, [{recordedAt: '2026-11-01T03:00:00Z', price: '1000.00', availability: 'IN_STOCK'}]),
+                    );
+            });
+        },
+    });
+    try {
+        await page.window.storeApi.ready;
+        const [a, b] = page.document.querySelectorAll('[data-price-history]');
+        a.click();
+        b.click();
+        await until(() => waiting.o1 && waiting.o2);
+        waiting.o2();
+        const host = page.document.getElementById('price-history');
+        await until(() => !host.hidden);
+        waiting.o1();
+        await settle();
+        assert.equal(host.querySelector('h3').textContent, 'Lịch sử giá · Nhà bán B');
+        assert.equal(a.getAttribute('aria-expanded'), 'false');
+        assert.equal(b.getAttribute('aria-expanded'), 'true');
     } finally {
         page.close();
     }

@@ -17,6 +17,7 @@ import vn.nhom05.smartstore.common.Formats;
 import vn.nhom05.smartstore.product.dto.Spec;
 import vn.nhom05.smartstore.product.repository.CatalogRepository.SpecRow;
 
+/** Làm sạch mô tả sản phẩm của nhà bán: giữ thẻ HTML an toàn, bỏ dòng khuyến mãi, quảng cáo dịch vụ. */
 final class ProductContent {
     private static final int MAX_IMAGES = 8;
     private static final int MAX_SPECS = 40;

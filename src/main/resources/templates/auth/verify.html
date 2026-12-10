@@ -1,1 +1,64 @@
-<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments/head :: head(${pageTitle})}"></head><body><header th:replace="~{fragments/header :: header}"></header><main id="main-content" class="container page-content auth-page"><section class="panel auth-card verify-card"><h1>Xác thực tài khoản</h1><p>Chọn nhận mã 6 chữ số qua email hoặc SMS. Xác thực một trong hai là bạn được đăng nhập ngay; cái còn lại có thể xác thực sau ở trang cá nhân. Mỗi mã hết hạn sau 10 phút, nhập sai tối đa 5 lần.</p><div id="verify-steps"><form method="post" id="verify-email-form" class="verify-step" data-channel="EMAIL" novalidate><h2>Email <span class="verify-target" data-target></span></h2><p class="verify-state muted" data-state>Nhận mã qua email.</p><p class="code-note" data-code-note hidden></p><label data-code-step hidden>Mã gửi tới email<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6 chữ số"></label><p class="form-status" role="status"></p><div class="profile-actions"><button class="button button-primary" type="submit" data-code-step hidden>Xác nhận</button><button class="button button-primary" type="button" data-resend>Gửi mã qua email</button></div></form><p class="verify-or" aria-hidden="true">hoặc</p><form method="post" id="verify-sms-form" class="verify-step" data-channel="SMS" novalidate><h2>Số điện thoại <span class="verify-target" data-target></span></h2><p class="verify-state muted" data-state>Nhận mã qua tin nhắn SMS.</p><p class="code-note" data-code-note hidden></p><label data-code-step hidden>Mã gửi qua SMS<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6 chữ số"></label><p class="form-status" role="status"></p><div class="profile-actions"><button class="button button-primary" type="submit" data-code-step hidden>Xác nhận</button><button class="button button-primary" type="button" data-resend>Gửi mã qua SMS</button></div></form></div><p id="verify-missing" class="notice" hidden>Phiên xác thực đã hết hoặc chưa đăng ký. <a href="/login">Đăng nhập</a> bằng email/số điện thoại và mật khẩu để tiếp tục xác thực, hoặc <a href="/register">tạo tài khoản</a>.</p></section></main><footer th:replace="~{fragments/footer :: footer}"></footer></body></html>
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+    <body>
+        <header th:replace="~{fragments/header :: header}"></header>
+        <main id="main-content" class="container page-content auth-page">
+            <section class="panel auth-card verify-card">
+                <h1>Xác thực tài khoản</h1>
+                <p>
+                    Chọn nhận mã 6 chữ số qua email hoặc SMS. Xác thực một trong hai là bạn được đăng nhập ngay; cái còn
+                    lại có thể xác thực sau ở trang cá nhân. Mỗi mã hết hạn sau 10 phút, nhập sai tối đa 5 lần.
+                </p>
+                <div id="verify-steps">
+                    <form method="post" id="verify-email-form" class="verify-step" data-channel="EMAIL" novalidate>
+                        <h2>Email <span class="verify-target" data-target></span></h2>
+                        <p class="verify-state muted" data-state>Nhận mã qua email.</p>
+                        <p class="code-note" data-code-note hidden></p>
+                        <label data-code-step hidden
+                            >Mã gửi tới email<input
+                                name="code"
+                                inputmode="numeric"
+                                autocomplete="one-time-code"
+                                maxlength="6"
+                                pattern="[0-9]{6}"
+                                placeholder="6 chữ số"
+                        /></label>
+                        <p class="form-status" role="status"></p>
+                        <div class="profile-actions">
+                            <button class="button button-primary" type="submit" data-code-step hidden>Xác nhận</button
+                            ><button class="button button-primary" type="button" data-resend>Gửi mã qua email</button>
+                        </div>
+                    </form>
+                    <p class="verify-or" aria-hidden="true">hoặc</p>
+                    <form method="post" id="verify-sms-form" class="verify-step" data-channel="SMS" novalidate>
+                        <h2>Số điện thoại <span class="verify-target" data-target></span></h2>
+                        <p class="verify-state muted" data-state>Nhận mã qua tin nhắn SMS.</p>
+                        <p class="code-note" data-code-note hidden></p>
+                        <label data-code-step hidden
+                            >Mã gửi qua SMS<input
+                                name="code"
+                                inputmode="numeric"
+                                autocomplete="one-time-code"
+                                maxlength="6"
+                                pattern="[0-9]{6}"
+                                placeholder="6 chữ số"
+                        /></label>
+                        <p class="form-status" role="status"></p>
+                        <div class="profile-actions">
+                            <button class="button button-primary" type="submit" data-code-step hidden>Xác nhận</button
+                            ><button class="button button-primary" type="button" data-resend>Gửi mã qua SMS</button>
+                        </div>
+                    </form>
+                </div>
+                <p id="verify-missing" class="notice" hidden>
+                    Phiên xác thực đã hết hoặc chưa đăng ký. <a href="/login">Đăng nhập</a> bằng email/số điện thoại và
+                    mật khẩu để tiếp tục xác thực, hoặc <a href="/register">tạo tài khoản</a>.
+                </p>
+            </section>
+        </main>
+        <footer th:replace="~{fragments/footer :: footer}"></footer>
+        <script defer th:src="@{/js/forms.js}"></script>
+        <script defer th:src="@{/js/auth.js}"></script>
+    </body>
+</html>

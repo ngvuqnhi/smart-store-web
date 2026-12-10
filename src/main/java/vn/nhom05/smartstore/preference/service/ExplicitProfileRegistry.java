@@ -7,6 +7,7 @@ import java.util.Map;
 import vn.nhom05.smartstore.preference.dto.BudgetBand;
 import vn.nhom05.smartstore.preference.dto.ExplicitProfileOptions.Option;
 
+/** Lựa chọn cố định của khảo sát sở thích: lĩnh vực công việc, mức ngân sách, mục "hãng khác". */
 final class ExplicitProfileRegistry {
     private ExplicitProfileRegistry() {}
 

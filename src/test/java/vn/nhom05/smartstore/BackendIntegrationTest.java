@@ -423,6 +423,67 @@ class BackendIntegrationTest {
     }
 
     @Test
+    void recommendationBrandMatchesTheListFilterSpellingAndStorageNarrowsResults() throws Exception {
+        var items = read(mvc.perform(post("/api/v1/recommendations")
+                                .with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"preferences\":{\"brand\":\" DELL \",\"storage\":\"512GB\"}}"))
+                        .andExpect(status().isOk())
+                        .andReturn())
+                .get("items");
+        assertThat(items.size()).isPositive();
+        for (var item : items) {
+            var product = catalog.find(
+                            catalog.offer(item.get("offerId").asText(), true).productId())
+                    .orElseThrow();
+            assertThat(product.brand()).isEqualToIgnoringCase("dell");
+            assertThat(product.name()).doesNotContain("1TB");
+        }
+        mvc.perform(post("/api/v1/recommendations")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"preferences\":{\"brand\":\"!!!\"}}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void recommendationAndConversationHistoriesArePaged() throws Exception {
+        Login a = user();
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(post("/api/v1/recommendations")
+                            .session(a.session())
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"needsText\":\"lần " + i + "\"}"))
+                    .andExpect(status().isOk());
+            mvc.perform(post("/api/v1/conversations")
+                            .session(a.session())
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"title\":\"Hội thoại " + i + "\"}"))
+                    .andExpect(status().isOk());
+        }
+        for (String path : new String[] {"/api/v1/recommendations", "/api/v1/conversations"}) {
+            mvc.perform(get(path).session(a.session())).andExpect(jsonPath("$", hasSize(3)));
+            var first = read(
+                    mvc.perform(get(path).param("page", "0").param("size", "2").session(a.session()))
+                            .andExpect(jsonPath("$", hasSize(2)))
+                            .andReturn());
+            var second = read(
+                    mvc.perform(get(path).param("page", "1").param("size", "2").session(a.session()))
+                            .andExpect(jsonPath("$", hasSize(1)))
+                            .andReturn());
+            assertThat(second.get(0).get("id").asText())
+                    .isNotIn(
+                            first.get(0).get("id").asText(),
+                            first.get(1).get("id").asText());
+            for (String size : new String[] {"0", "101"})
+                mvc.perform(get(path).param("size", size).session(a.session())).andExpect(status().isBadRequest());
+            mvc.perform(get(path).param("page", "-1").session(a.session())).andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
     void changePasswordNeedsTheCurrentPasswordAndAMatchingConfirmation() throws Exception {
         Login a = user();
         String path = "/api/v1/me/password";

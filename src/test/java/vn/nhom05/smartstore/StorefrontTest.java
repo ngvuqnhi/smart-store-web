@@ -333,11 +333,16 @@ class StorefrontTest {
                 .singleElement()
                 .satisfies(card -> {
                     assertThat(card.retailerCount()).isEqualTo(2);
-                    assertThat(card.bestOffer().price()).isEqualByComparingTo("1690000");
+                    // Tin Phong Vũ rẻ hơn nhưng là máy trưng bày (URL "-demo--s"): giá tốt nhất là máy mới (QĐ2).
+                    assertThat(card.bestOffer().price()).isEqualByComparingTo("2290000");
+                    assertThat(card.bestOffer().displayUnit()).isFalse();
                     assertThat(card.imageUrl())
                             .isEqualTo("https://cdn2.cellphones.com.vn/358x/media/catalog/product/vy249hgr.png");
                 });
-        assertThat(catalog.product("211").offers()).extracting(Offer::productId).containsExactly("213", "211");
+        assertThat(catalog.product("211").offers())
+                .extracting(Offer::productId, Offer::displayUnit)
+                .containsExactly(tuple("213", true), tuple("211", false));
+        assertThat(catalog.product("211").bestOffer().productId()).isEqualTo("211");
         var demo = catalog.product("214");
         assertThat(demo.offers()).extracting(Offer::productId).containsExactly("211", "214");
         assertThat(demo.ownOffer().productId()).isEqualTo("214");

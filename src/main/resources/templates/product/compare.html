@@ -1,1 +1,187 @@
-<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments/head :: head(${pageTitle})}"></head><body><header th:replace="~{fragments/header :: header}"></header><main id="main-content" class="container page-content compare-page" data-compare-page th:with="cols=${comparison.products},slot=${comparison.products.size() < maxCompare},span=${comparison.products.size() + (comparison.products.size() < maxCompare ? 2 : 1)}" th:attr="data-compare-max=${maxCompare}"><nav class="breadcrumbs" aria-label="Đường dẫn"><a th:href="@{/products}">Sản phẩm</a><span>So sánh</span></nav><div class="compare-head"><h1>So sánh sản phẩm</h1><p class="compare-vs" th:if="${cols.size() >= 2}"><th:block th:each="c, it : ${cols}"><strong th:text="${c.name}"></strong><span class="compare-vs-sep" th:unless="${it.last}"> vs </span></th:block></p><p class="muted" th:text="${cols.isEmpty() ? 'Chọn tối đa ' + maxCompare + ' sản phẩm cùng danh mục để xem thông số cạnh nhau.' : 'Đang so sánh ' + cols.size() + '/' + maxCompare + ' sản phẩm. Dòng tô nền là thông số khác nhau.'}"></p></div><p class="notice" th:if="${!comparison.missing().isEmpty()}">Một số sản phẩm không còn trên catalog nên đã bỏ khỏi bảng.</p><p class="notice" th:if="${comparison.truncated()}" th:text="${'Chỉ so sánh được tối đa ' + maxCompare + ' sản phẩm cùng lúc; các sản phẩm sau đã được bỏ.'}"></p><p class="notice" th:if="${comparison.mixedCategories()}">Các sản phẩm thuộc nhiều danh mục khác nhau nên nhiều thông số không so được với nhau. Nên so sánh các sản phẩm cùng danh mục.</p><div class="empty-state panel" th:if="${cols.isEmpty()}"><h2>Chưa có sản phẩm để so sánh</h2><p class="muted">Đánh dấu "So sánh" trên thẻ sản phẩm hoặc trang chi tiết, hoặc tìm sản phẩm ngay tại đây.</p><div class="profile-actions compare-empty-actions"><button type="button" class="button button-primary" data-compare-open>+ Thêm sản phẩm</button><a class="button" th:href="@{/products}">Xem danh sách sản phẩm</a></div></div><th:block th:unless="${cols.isEmpty()}"><div class="compare-controls"><label class="checkbox-label"><input type="checkbox" data-diff-toggle>Chỉ xem điểm khác biệt</label><span class="muted" th:if="${cols.size() == 1}">Thêm ít nhất 1 sản phẩm cùng danh mục để so sánh.</span></div><div class="compare-scroll" tabindex="0" aria-label="Bảng so sánh, cuộn ngang và dọc để xem hết"><table class="compare-grid" data-compare-table><thead><tr><th scope="col" class="compare-corner">Sản phẩm</th><th scope="col" class="compare-product" th:each="c : ${cols}" th:attr="data-compare-column=${c.id},data-compare-name=${c.name},data-compare-image=${c.imageUrl},data-compare-category=${c.topCategoryId},data-compare-category-name=${c.topCategoryName}"><button type="button" class="compare-remove" th:attr="data-compare-remove=${c.id},aria-label=${'Bỏ ' + c.name + ' khỏi so sánh'}">✕</button><a class="compare-media" th:href="@{/products/{id}(id=${c.id})}" tabindex="-1" aria-hidden="true"><div th:replace="~{fragments/catalog :: media(${c.icon}, ${c.imageUrl})}"></div></a><a class="compare-name" th:href="@{/products/{id}(id=${c.id})}" th:text="${c.name}"></a><strong class="compare-head-price" th:text="${c.bestOffer.formattedPrice()}"></strong><span class="compare-sub muted" th:text="${(c.brand != null ? c.brand + ' · ' : '') + c.categoryName}"></span></th><th scope="col" class="compare-slot" th:if="${slot}"><button type="button" class="compare-add" data-compare-open><span class="compare-add-icon" aria-hidden="true">+</span><span>Thêm sản phẩm</span><span class="compare-sub muted" th:text="${'Cùng danh mục ' + cols[0].topCategoryName}"></span></button></th></tr></thead><tbody><tr class="compare-section"><th scope="rowgroup" th:attr="colspan=${span}">Giá và nơi bán</th></tr><tr><th scope="row">Giá tốt nhất</th><td th:each="c : ${cols}" th:attr="data-price=${c.bestOffer.price}"><strong class="compare-price" th:text="${c.bestOffer.formattedPrice()}"></strong><span class="compare-sub muted" th:text="${c.bestOffer.supplierName}"></span></td><td class="compare-empty" th:if="${slot}"></td></tr><tr><th scope="row">Tình trạng</th><td th:each="c : ${cols}"><span class="stock" th:classappend="${c.bestOffer.stockClass()}" th:text="${c.bestOffer.stockLabel()}"></span></td><td class="compare-empty" th:if="${slot}"></td></tr><tr><th scope="row">Số nơi bán</th><td th:each="c : ${cols}" th:text="${c.retailerCount}"></td><td class="compare-empty" th:if="${slot}"></td></tr><th:block th:each="row, it : ${comparison.rows()}"><tr class="compare-section" th:if="${it.first or comparison.rows()[it.index - 1].group() != row.group()}"><th scope="rowgroup" th:attr="colspan=${span}" th:text="${row.group()}"></th></tr><tr th:class="${row.differs()} ? 'is-different' : 'is-same'"><th scope="row" th:text="${row.name()}"></th><td th:each="v : ${row.values()}" th:text="${v != null ? v : '—'}" th:classappend="${v == null} ? 'is-missing'"></td><td class="compare-empty" th:if="${slot}"></td></tr></th:block><tr class="compare-actions-row"><th scope="row"><span class="sr-only">Thao tác</span></th><td th:each="c : ${cols}"><a class="button button-small" th:href="@{/products/{id}(id=${c.id})}">Xem chi tiết</a><button type="button" class="button button-small favorite-button" aria-pressed="false" th:attr="data-favorite=${c.id},aria-label=${'Lưu ' + c.name + ' vào Yêu thích'}"><svg class="icon"><use th:href="@{/images/icons.svg#heart}"/></svg></button></td><td class="compare-empty" th:if="${slot}"></td></tr></tbody></table></div><p class="muted compare-note" th:each="c : ${cols}" th:if="${c.specsFrom != null}" th:text="${'Thông số của ' + c.name + ' lấy theo ' + c.specsFrom + ' (cùng model).'}"></p><p class="muted compare-note">"Cấu hình chính" là RAM và ổ cứng web đọc được từ thông số hoặc tên sản phẩm; các nhóm bên dưới theo thông số nhà bán ghi, tên thông số giống nhau được ghép một dòng.</p></th:block></main><footer th:replace="~{fragments/footer :: footer}"></footer></body></html>
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+    <body>
+        <header th:replace="~{fragments/header :: header}"></header>
+        <main
+            id="main-content"
+            class="container page-content compare-page"
+            data-compare-page
+            th:with="cols=${comparison.products},slot=${comparison.products.size() < maxCompare},span=${comparison.products.size() + (comparison.products.size() < maxCompare ? 2 : 1)}"
+        >
+            <nav class="breadcrumbs" aria-label="Đường dẫn">
+                <a th:href="@{/products}">Sản phẩm</a><span>So sánh</span>
+            </nav>
+            <div class="compare-head">
+                <h1>So sánh sản phẩm</h1>
+                <p class="compare-vs" th:if="${cols.size() >= 2}">
+                    <th:block th:each="c, it : ${cols}"
+                        ><strong th:text="${c.name}"></strong
+                        ><span class="compare-vs-sep" th:unless="${it.last}"> vs </span></th:block
+                    >
+                </p>
+                <p
+                    class="muted"
+                    th:text="${cols.isEmpty() ? 'Chọn tối đa ' + maxCompare + ' sản phẩm cùng danh mục để xem thông số cạnh nhau.' : 'Đang so sánh ' + cols.size() + '/' + maxCompare + ' sản phẩm. Dòng tô nền là thông số khác nhau.'}"
+                ></p>
+            </div>
+            <p class="notice" th:if="${!comparison.missing().isEmpty()}">
+                Một số sản phẩm không còn trên catalog nên đã bỏ khỏi bảng.
+            </p>
+            <p
+                class="notice"
+                th:if="${comparison.truncated()}"
+                th:text="${'Chỉ so sánh được tối đa ' + maxCompare + ' sản phẩm cùng lúc; các sản phẩm sau đã được bỏ.'}"
+            ></p>
+            <p class="notice" th:if="${comparison.mixedCategories()}">
+                Các sản phẩm thuộc nhiều danh mục khác nhau nên nhiều thông số không so được với nhau. Nên so sánh các
+                sản phẩm cùng danh mục.
+            </p>
+            <div class="empty-state panel" th:if="${cols.isEmpty()}">
+                <h2>Chưa có sản phẩm để so sánh</h2>
+                <p class="muted">
+                    Đánh dấu "So sánh" trên thẻ sản phẩm hoặc trang chi tiết, hoặc tìm sản phẩm ngay tại đây.
+                </p>
+                <div class="profile-actions compare-empty-actions">
+                    <button type="button" class="button button-primary" data-compare-open>+ Thêm sản phẩm</button
+                    ><a class="button" th:href="@{/products}">Xem danh sách sản phẩm</a>
+                </div>
+            </div>
+            <th:block th:unless="${cols.isEmpty()}">
+                <div class="compare-controls">
+                    <label class="checkbox-label"
+                        ><input type="checkbox" data-diff-toggle />Chỉ xem điểm khác biệt</label
+                    ><span class="muted" th:if="${cols.size() == 1}"
+                        >Thêm ít nhất 1 sản phẩm cùng danh mục để so sánh.</span
+                    >
+                </div>
+                <div class="compare-scroll" tabindex="0" aria-label="Bảng so sánh, cuộn ngang và dọc để xem hết">
+                    <table class="compare-grid" data-compare-table>
+                        <thead>
+                            <tr>
+                                <th scope="col" class="compare-corner">Sản phẩm</th>
+                                <th
+                                    scope="col"
+                                    class="compare-product"
+                                    th:each="c : ${cols}"
+                                    th:attr="data-compare-column=${c.id},data-compare-name=${c.name},data-compare-image=${c.imageUrl},data-compare-category=${c.topCategoryId},data-compare-category-name=${c.topCategoryName}"
+                                >
+                                    <button
+                                        type="button"
+                                        class="compare-remove"
+                                        th:attr="data-compare-remove=${c.id},aria-label=${'Bỏ ' + c.name + ' khỏi so sánh'}"
+                                    >
+                                        ✕</button
+                                    ><a
+                                        class="compare-media"
+                                        th:href="@{/products/{id}(id=${c.id})}"
+                                        tabindex="-1"
+                                        aria-hidden="true"
+                                        ><div
+                                            th:replace="~{fragments/catalog :: media(${c.icon}, ${c.imageUrl})}"
+                                        ></div></a
+                                    ><a
+                                        class="compare-name"
+                                        th:href="@{/products/{id}(id=${c.id})}"
+                                        th:text="${c.name}"
+                                    ></a
+                                    ><strong
+                                        class="compare-head-price"
+                                        th:text="${c.bestOffer.formattedPrice()}"
+                                    ></strong
+                                    ><span
+                                        class="compare-sub muted"
+                                        th:text="${(c.brand != null ? c.brand + ' · ' : '') + c.categoryName}"
+                                    ></span>
+                                </th>
+                                <th scope="col" class="compare-slot" th:if="${slot}">
+                                    <button type="button" class="compare-add" data-compare-open>
+                                        <span class="compare-add-icon" aria-hidden="true">+</span
+                                        ><span>Thêm sản phẩm</span
+                                        ><span
+                                            class="compare-sub muted"
+                                            th:text="${'Cùng danh mục ' + cols[0].topCategoryName}"
+                                        ></span>
+                                    </button>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="compare-section">
+                                <th scope="rowgroup" th:attr="colspan=${span}">Giá và nơi bán</th>
+                            </tr>
+                            <tr>
+                                <th scope="row">Giá tốt nhất</th>
+                                <td th:each="c : ${cols}" th:attr="data-price=${c.bestOffer.price}">
+                                    <strong class="compare-price" th:text="${c.bestOffer.formattedPrice()}"></strong
+                                    ><span class="compare-sub muted" th:text="${c.bestOffer.supplierName}"></span>
+                                </td>
+                                <td class="compare-empty" th:if="${slot}"></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Tình trạng</th>
+                                <td th:each="c : ${cols}">
+                                    <span
+                                        class="stock"
+                                        th:classappend="${c.bestOffer.stockClass()}"
+                                        th:text="${c.bestOffer.stockLabel()}"
+                                    ></span>
+                                </td>
+                                <td class="compare-empty" th:if="${slot}"></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Số nơi bán</th>
+                                <td th:each="c : ${cols}" th:text="${c.retailerCount}"></td>
+                                <td class="compare-empty" th:if="${slot}"></td>
+                            </tr>
+                            <th:block th:each="row, it : ${comparison.rows()}">
+                                <tr
+                                    class="compare-section"
+                                    th:if="${it.first or comparison.rows()[it.index - 1].group() != row.group()}"
+                                >
+                                    <th scope="rowgroup" th:attr="colspan=${span}" th:text="${row.group()}"></th>
+                                </tr>
+                                <tr th:class="${row.differs()} ? 'is-different' : 'is-same'">
+                                    <th scope="row" th:text="${row.name()}"></th>
+                                    <td
+                                        th:each="v : ${row.values()}"
+                                        th:text="${v != null ? v : '—'}"
+                                        th:classappend="${v == null} ? 'is-missing'"
+                                    ></td>
+                                    <td class="compare-empty" th:if="${slot}"></td>
+                                </tr>
+                            </th:block>
+                            <tr class="compare-actions-row">
+                                <th scope="row"><span class="sr-only">Thao tác</span></th>
+                                <td th:each="c : ${cols}">
+                                    <a class="button button-small" th:href="@{/products/{id}(id=${c.id})}"
+                                        >Xem chi tiết</a
+                                    ><button
+                                        type="button"
+                                        class="button button-small favorite-button"
+                                        aria-pressed="false"
+                                        th:attr="data-favorite=${c.id},aria-label=${'Lưu ' + c.name + ' vào Yêu thích'}"
+                                    >
+                                        <svg class="icon"><use th:href="@{/images/icons.svg#heart}" /></svg>
+                                    </button>
+                                </td>
+                                <td class="compare-empty" th:if="${slot}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p
+                    class="muted compare-note"
+                    th:each="c : ${cols}"
+                    th:if="${c.specsFrom != null}"
+                    th:text="${'Thông số của ' + c.name + ' lấy theo ' + c.specsFrom + ' (cùng model).'}"
+                ></p>
+                <p class="muted compare-note">
+                    "Cấu hình chính" là RAM và ổ cứng web đọc được từ thông số hoặc tên sản phẩm; các nhóm bên dưới theo
+                    thông số nhà bán ghi, tên thông số giống nhau được ghép một dòng.
+                </p>
+            </th:block>
+        </main>
+        <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </body>
+</html>

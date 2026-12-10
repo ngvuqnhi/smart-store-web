@@ -1,6 +1,7 @@
 package vn.nhom05.smartstore;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -75,14 +76,62 @@ class CatalogDiscoveryTest {
                         .param("storage", "1024"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(0));
-        mvc.perform(get("/api/v1/products/filters").param("q", "Dell"))
+        mvc.perform(get("/api/v1/products/filters").param("q", "Dell").param("category", "2"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.ram[0]").value(16))
-                .andExpect(jsonPath("$.ram[1]").value(32));
-        mvc.perform(get("/products").param("q", "Dell").param("ram", "16").param("storage", "512"))
+                .andExpect(jsonPath("$.profile").value("Laptop"))
+                .andExpect(jsonPath("$.facets[?(@.key == 'ram')].options[*].value", contains("16", "32")));
+        String html = mvc.perform(
+                        get("/products").param("q", "Dell").param("ram", "16").param("storage", "512"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("name=\"ram\"")))
-                .andExpect(content().string(containsString("value=\"16\" selected=\"selected\"")));
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(html)
+                .contains("name=\"ram\"")
+                .containsPattern("value=\"16\"\\s+data-auto-submit\\s+checked=\"checked\"");
+    }
+
+    @Test
+    void eachCategoryGetsItsOwnFilters() throws Exception {
+        mvc.perform(get("/api/v1/products/filters").param("category", "18"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profile").value("Màn hình"))
+                .andExpect(jsonPath("$.facets[?(@.key == 'refresh')].label").value(contains("Tần số quét")))
+                .andExpect(jsonPath("$.facets[?(@.key == 'ram')]").isEmpty())
+                .andExpect(jsonPath("$.pricePresets[0].label").value("Dưới 3 triệu"));
+        mvc.perform(get("/api/v1/products").param("category", "18").param("refresh", "120"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].name").value(containsString("VY249HGR")));
+        mvc.perform(get("/api/v1/products").param("category", "18").param("refresh", "75"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0));
+        mvc.perform(get("/api/v1/products").param("refresh", "<script>")).andExpect(status().isBadRequest());
+        mvc.perform(get("/products").param("category", "18"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-facet=\"refresh\"")))
+                .andExpect(content().string(containsString("data-price-range=\"0-3000000\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("name=\"ram\""))));
+    }
+
+    @Test
+    void searchToleratesTyposAndUnitSpacing() throws Exception {
+        long exact = catalog.page("Dell Latitude", "", "featured", false, 0, 24).total();
+        assertThat(exact).isPositive();
+        assertThat(catalog.page("Dell Latitdue", "", "featured", false, 0, 24).total())
+                .isEqualTo(exact);
+        assertThat(catalog.correctedQuery("Dell Latitdue")).isEqualTo("Dell latitude");
+        assertThat(catalog.correctedQuery("Dell Latitude")).isNull();
+        assertThat(catalog.page("Kingston 32 GB", "", "featured", false, 0, 24).items())
+                .anySatisfy(c -> assertThat(c.name()).contains("Kingston Fury Beast 32GB"));
+        assertThat(catalog.page("Kingston 64 GB", "", "featured", false, 0, 24).total())
+                .isZero();
+        mvc.perform(get("/products").param("q", "Dell Latitdue"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-corrected-query")))
+                .andExpect(content().string(containsString("Dell latitude")));
+        mvc.perform(get("/products").param("q", "Dell Latitude"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("data-corrected-query"))));
     }
 
     @Test
@@ -160,5 +209,27 @@ class CatalogDiscoveryTest {
                     .andExpect(jsonPath("$.items.length()").value(1))
                     .andExpect(jsonPath("$.items[0].configuration")
                             .value(page == 0 ? "RAM 16 GB · Lưu trữ 512 GB" : "RAM 32 GB · Lưu trữ 1 TB"));
+    }
+
+    @Test
+    void invalidFiltersAreRejectedWithBadRequestOnTheApiAndThePage() throws Exception {
+        String[][] cases = {
+            {"ram", "abc"},
+            {"ram", "0"},
+            {"storage", "-1"},
+            {"minPrice", "-5"},
+            {"maxPrice", "1.5"},
+            {"brand", "x".repeat(101)}
+        };
+        for (String[] bad : cases) {
+            mvc.perform(get("/api/v1/products").param(bad[0], bad[1]))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").isNotEmpty());
+            mvc.perform(get("/products").param(bad[0], bad[1])).andExpect(status().isBadRequest());
+        }
+        mvc.perform(get("/api/v1/products").param("minPrice", "20").param("maxPrice", "10"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Giá tối thiểu không được lớn hơn giá tối đa."));
+        mvc.perform(get("/api/v1/products").param("ram", "").param("brand", "")).andExpect(status().isOk());
     }
 }

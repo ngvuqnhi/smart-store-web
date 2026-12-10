@@ -1,0 +1,28 @@
+# Render Blueprint: Dashboard → New → Blueprint → chọn repo này.
+# Biến có sync: false được nhập tay trên Dashboard, không ghi giá trị vào git.
+services:
+  - type: web
+    name: smart-store-web
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: master
+    healthCheckPath: /api/v1/categories
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      # Neon, kết nối trực tiếp (host không có -pooler), user webui_app, database web_app.
+      - key: SHARED_DB_URL
+        sync: false
+      - key: SHARED_DB_USERNAME
+        sync: false
+      - key: SHARED_DB_PASSWORD
+        sync: false
+      # Token AI dùng để gọi /api/v1/internal/subjects/{id}/explicit-profile.
+      - key: EXPLICIT_PROFILE_SERVICE_TOKEN
+        sync: false
+      - key: SHOPPING_AI_BASE_URL
+        value: https://it-seller-advisor.onrender.com
+      # Chưa có dịch vụ gửi email/SMS: hiện mã xác thực trên trang để đăng ký mới vẫn dùng được.
+      - key: VERIFICATION_REVEAL_CODE
+        value: "true"

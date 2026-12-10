@@ -57,13 +57,13 @@ public class RecommendationRepository {
                 priceSnapshot);
     }
 
-    public List<RecommendationSummary> history(UUID userId, int limit) {
+    public List<RecommendationSummary> history(UUID userId, int limit, long offset) {
         return db.query(
                 """
                 SELECT q.id,q.category_key,q.max_budget,q.needs_text,q.personalized,q.status,q.requested_at,
                        (SELECT count(*) FROM app.recommendation_results r WHERE r.request_id=q.id) AS item_count
                 FROM app.recommendation_requests q
-                WHERE q.user_id=? ORDER BY q.requested_at DESC LIMIT ?
+                WHERE q.user_id=? ORDER BY q.requested_at DESC, q.id LIMIT ? OFFSET ?
                 """,
                 (r, n) -> new RecommendationSummary(
                         r.getObject("id", UUID.class),
@@ -76,7 +76,8 @@ public class RecommendationRepository {
                         Rows.instant(r, "requested_at"),
                         r.getLong("item_count")),
                 userId,
-                limit);
+                limit,
+                offset);
     }
 
     public Optional<RecommendationDetail.Request> findRequest(UUID id, UUID userId) {

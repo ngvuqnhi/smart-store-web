@@ -1,1 +1,52 @@
-<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments/head :: head(${pageTitle})}"></head><body><header th:replace="~{fragments/header :: header}"></header><main id="main-content" class="container page-content auth-page"><section class="panel auth-card"><h1>Tạo tài khoản</h1><form method="post" id="register-form" novalidate><label>Họ và tên<input name="fullName" maxlength="160" autocomplete="name"></label><label>Email<input name="email" type="email" required maxlength="160" autocomplete="email"></label><label>Số điện thoại<input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="0912345678"></label><p class="muted auth-note">Sau khi đăng ký, bạn chọn nhận mã 6 chữ số qua email hoặc SMS để kích hoạt tài khoản. Mã này cũng dùng khi quên mật khẩu hoặc đổi email, số điện thoại.</p><label>Mật khẩu<input name="password" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label><label>Nhập lại mật khẩu<input name="confirmation" type="password" required autocomplete="new-password"></label><p class="form-status" role="status"></p><button class="button button-primary" type="submit">Đăng ký</button></form><a th:href="@{/login}">Đã có tài khoản? Đăng nhập</a></section></main><footer th:replace="~{fragments/footer :: footer}"></footer></body></html>
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+    <body>
+        <header th:replace="~{fragments/header :: header}"></header>
+        <main id="main-content" class="container page-content auth-page">
+            <section class="panel auth-card">
+                <h1>Tạo tài khoản</h1>
+                <form method="post" id="register-form" novalidate>
+                    <label>Họ và tên<input name="fullName" maxlength="160" autocomplete="name" /></label
+                    ><label
+                        >Email<input name="email" type="email" required maxlength="160" autocomplete="email" /></label
+                    ><label
+                        >Số điện thoại<input
+                            name="phone"
+                            type="tel"
+                            required
+                            maxlength="20"
+                            inputmode="tel"
+                            autocomplete="tel"
+                            placeholder="0912345678"
+                    /></label>
+                    <p class="muted auth-note">
+                        Sau khi đăng ký, bạn chọn nhận mã 6 chữ số qua email hoặc SMS để kích hoạt tài khoản. Mã này
+                        cũng dùng khi quên mật khẩu hoặc đổi email, số điện thoại.
+                    </p>
+                    <label
+                        >Mật khẩu<input
+                            name="password"
+                            type="password"
+                            required
+                            minlength="8"
+                            maxlength="72"
+                            autocomplete="new-password" /></label
+                    ><label
+                        >Nhập lại mật khẩu<input
+                            name="confirmation"
+                            type="password"
+                            required
+                            autocomplete="new-password"
+                    /></label>
+                    <p class="form-status" role="status"></p>
+                    <button class="button button-primary" type="submit">Đăng ký</button>
+                </form>
+                <a th:href="@{/login}">Đã có tài khoản? Đăng nhập</a>
+            </section>
+        </main>
+        <footer th:replace="~{fragments/footer :: footer}"></footer>
+        <script defer th:src="@{/js/forms.js}"></script>
+        <script defer th:src="@{/js/auth.js}"></script>
+    </body>
+</html>

@@ -1,17 +1,10 @@
 'use strict';
+// Trang quản trị: số liệu tổng quan, danh sách tài khoản (khóa, đổi quyền) và độ mới dữ liệu từng nguồn.
 (async () => {
     const api = window.storeApi;
     const roleLabels = {CUSTOMER: 'Khách hàng', ADMIN: 'Quản trị viên'};
     const statusLabels = {ACTIVE: 'Hoạt động', LOCKED: 'Đã khóa'};
     const number = value => Number(value).toLocaleString('vi-VN');
-    function dateTime(iso) {
-        const date = new Date(iso);
-        return (
-            date.toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'}) +
-            ' · ' +
-            date.toLocaleDateString('vi-VN')
-        );
-    }
     function ago(iso, now) {
         const minutes = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60000));
         if (minutes < 60) return minutes + ' phút trước';
@@ -135,7 +128,7 @@
         const crawled = api.element('div');
         if (source.last_crawled_at) {
             crawled.append(
-                api.element('span', dateTime(source.last_crawled_at)),
+                api.element('span', api.dateTime(source.last_crawled_at)),
                 api.element('span', ago(source.last_crawled_at, now), 'muted admin-ago'),
             );
         } else {
@@ -175,7 +168,8 @@
         const catalogHost = document.getElementById('admin-catalog');
         catalogHost.replaceChildren(...sources.map(source => catalogRow(source, now)));
         if (!sources.length) emptyRow(catalogHost, 4, 'Chưa có nhà bán nào.');
-        document.getElementById('admin-updated').textContent = 'Số liệu lúc ' + dateTime(new Date(now).toISOString());
+        document.getElementById('admin-updated').textContent =
+            'Số liệu lúc ' + api.dateTime(new Date(now).toISOString());
     } catch (error) {
         window.storeToast?.(error.message);
     }

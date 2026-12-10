@@ -1,4 +1,5 @@
 'use strict';
+// Giao diện chung: menu di động, trạng thái nút tài khoản trên header, thông báo nhỏ, ảnh sản phẩm, hộp thoại.
 (() => {
     const toggle = document.querySelector('.menu-toggle');
     const navigation = document.getElementById('navigation');
@@ -20,6 +21,19 @@
     document.addEventListener('click', event => {
         if (!event.target.closest('.header-inner')) closeMenu();
     });
+    // Đã đăng nhập: nút header thành "Tài khoản", ẩn các link chỉ dành cho khách; link quản trị chỉ cho admin.
+    window.storeApi?.ready
+        .then(({user}) => {
+            const loginLink = document.querySelector('.login-link');
+            if (user && loginLink) {
+                loginLink.href = '/profile';
+                loginLink.textContent = 'Tài khoản';
+            }
+            if (user) for (const link of document.querySelectorAll('[data-guest-only]')) link.hidden = true;
+            const adminLink = document.querySelector('.admin-link');
+            if (adminLink) adminLink.hidden = user?.role !== 'ADMIN';
+        })
+        .catch(() => {});
     let toastTimer;
     window.storeToast = message => {
         const toast = document.getElementById('toast');

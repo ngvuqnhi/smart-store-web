@@ -1,6 +1,7 @@
 package vn.nhom05.smartstore.product.service;
 
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -13,17 +14,126 @@ import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import vn.nhom05.smartstore.common.Formats;
 
-/** Cấu hình đọc từ thông số hoặc tên sản phẩm; giá trị không chắc chắn để null. */
-record ProductConfig(Integer ramGb, Integer storageGb, String cpu, Double screenInch, String network) {
+/**
+ * Cấu hình đọc từ thông số hoặc tên sản phẩm; giá trị không chắc chắn để null. {@code caseMm} là cỡ mặt đồng hồ,
+ * {@code color} là cụm màu đã bỏ dấu ("tim oai huong").
+ */
+record ProductConfig(
+        Integer ramGb, Integer storageGb, String cpu, Double screenInch, String network, Integer caseMm, String color) {
     static final ProductConfig UNKNOWN = new ProductConfig(null, null, null);
     static final String WIFI = "Wi-Fi";
+
+    /** Nhãn cấu hình trên thẻ sản phẩm: "RAM 16 GB · Lưu trữ 512 GB"; rỗng khi chưa đọc được. */
+    String label() {
+        List<String> parts = new ArrayList<>();
+        if (ramGb != null) parts.add("RAM " + ramGb + " GB");
+        if (storageGb != null) parts.add("Lưu trữ " + Formats.capacity(storageGb));
+        return String.join(" · ", parts);
+    }
 
     static final Pattern SCREEN = Pattern.compile(
             "(?<![\\w.,])(\\d{1,3}(?:[.,]\\d{1,2})?)(?:\\s*-?\\s*inch(?:es)?\\b|\\s*(?:\"|”|″|'')|in\\b)");
     static final Pattern NETWORK = Pattern.compile("(?<![\\d.])\\b(5g|4g|lte|cellular|wi-?fi)\\b");
+    /** Cỡ mặt đồng hồ "46mm"; "44/45/46/49mm" của dây đeo là nhiều cỡ nên không khớp. */
+    static final Pattern CASE_SIZE = Pattern.compile("(?<![\\d/.])(\\d{2})\\s?mm\\b(?!\\s*/)");
 
-    private static final Pattern NUMBER = Pattern.compile("(?<![\\d.x])(\\d{1,4}(?:\\.\\d)?)(gb|tb)(?!\\d)");
+    private static final Pattern WATCH = Pattern.compile("\\b(?:watch|smartwatch|dong ho)\\b");
+    /** Từ đầu cụm phải là màu gốc; các từ sau chỉ được là sắc độ, tên màu ("Xanh da trời", "Tím oải hương"). */
+    private static final Set<String> COLOR_BASE = Set.of(
+            "den",
+            "trang",
+            "xanh",
+            "hong",
+            "vang",
+            "bac",
+            "xam",
+            "tim",
+            "do",
+            "cam",
+            "nau",
+            "be",
+            "ghi",
+            "black",
+            "white",
+            "blue",
+            "pink",
+            "gold",
+            "silver",
+            "gray",
+            "grey",
+            "purple",
+            "red",
+            "green",
+            "orange",
+            "yellow",
+            "graphite",
+            "midnight",
+            "starlight",
+            "titan",
+            "titanium",
+            "navy",
+            "beige",
+            "cream",
+            "brown",
+            "lavender",
+            "mint",
+            "violet",
+            "rose");
+
+    private static final Set<String> COLOR_WORDS = Set.of(
+            "duong",
+            "da",
+            "troi",
+            "la",
+            "bac",
+            "ha",
+            "oai",
+            "huong",
+            "navy",
+            "nhat",
+            "dam",
+            "cobalt",
+            "sky",
+            "cream",
+            "dao",
+            "kem",
+            "denim",
+            "than",
+            "reu",
+            "ngoc",
+            "burgundy",
+            "chanh",
+            "lavender",
+            "o-liu",
+            "lam",
+            "biec",
+            "lilac",
+            "mint",
+            "frost",
+            "fuchsia",
+            "anthracite",
+            "mallard",
+            "luu",
+            "ly",
+            "sa",
+            "mac",
+            "tu",
+            "nhien",
+            "jet",
+            "space",
+            "light",
+            "dark",
+            "dong");
+    private static final Pattern COLOR_SLOT = Pattern.compile("\\s[-–]\\s|[()/|,]");
+    private static final Pattern COLOR_MARK = Pattern.compile("\\bmau\\s+");
+    /** Có \p{M}: vài nhà bán lưu tên dạng tách dấu (NFD), dấu là ký tự riêng nằm trong chữ. */
+    private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{M}\\p{N}]+(?:-[\\p{L}\\p{M}\\p{N}]+)*");
+
+    /** "6Gb/s", "12Gbps" là tốc độ truyền, không phải dung lượng. */
+    private static final Pattern NUMBER = Pattern.compile("(?<![\\d.x])(\\d{1,4}(?:\\.\\d)?)(gb|tb)(?!\\d|/s|ps)");
+
     private static final Pattern RAM_MARKED = Pattern.compile(
             "(?:\\bram|\\blpddr\\d?x?|\\bddr\\d?)\\s*:?\\s*(\\d{1,3})gb|(?<![\\d.x])(\\d{1,3})gb\\s*(?:ram|lpddr|ddr)");
     private static final Pattern STORAGE_MARKED = Pattern.compile(
@@ -48,6 +158,10 @@ record ProductConfig(Integer ramGb, Integer storageGb, String cpu, Double screen
         this(ramGb, storageGb, cpu, null, null);
     }
 
+    ProductConfig(Integer ramGb, Integer storageGb, String cpu, Double screenInch, String network) {
+        this(ramGb, storageGb, cpu, screenInch, network, null, null);
+    }
+
     static ProductConfig of(String compactName, Map<String, String> specs) {
         Integer ram = fromSpec(specs.get("ram"));
         Integer storage = fromSpec(specs.get("storage"));
@@ -69,10 +183,21 @@ record ProductConfig(Integer ramGb, Integer storageGb, String cpu, Double screen
                 } else if (storage == null) {
                     values.remove(ram);
                     if (values.size() == 1 && values.getFirst() >= 64) storage = values.getFirst();
+                } else if (ram == null) {
+                    // "16GB 512GB SSD": ổ cứng đã rõ nhờ chữ SSD, dung lượng nhỏ còn lại là RAM.
+                    values.remove(storage);
+                    if (values.size() == 1 && values.getFirst() <= 128) ram = values.getFirst();
                 }
             }
         }
-        return new ProductConfig(ram, storage, cpu(compactName), screen(compactName), network(compactName));
+        return new ProductConfig(
+                ram,
+                storage,
+                cpu(compactName),
+                screen(compactName),
+                network(compactName),
+                caseSize(compactName),
+                color(compactName));
     }
 
     boolean known() {
@@ -83,9 +208,11 @@ record ProductConfig(Integer ramGb, Integer storageGb, String cpu, Double screen
         return differs(ramGb, other.ramGb) || differs(storageGb, other.storageGb) || differs(cpu, other.cpu);
     }
 
+    /** Khác màn hình, kết nối hoặc cỡ mặt đồng hồ là hai sản phẩm khác giá, không gộp chung một thẻ so giá. */
     boolean conflictsInScreenOrNetwork(ProductConfig other) {
         return (screenInch != null && other.screenInch != null && !sameScreen(screenInch, other.screenInch))
-                || differs(network, other.network);
+                || differs(network, other.network)
+                || differs(caseMm, other.caseMm);
     }
 
     /** Hai nhà bán ghi cùng một màn hình: số tròn với số lẻ lệch dưới 0.6 inch (24 và 23.8), hai số lẻ lệch 0.1 inch. */
@@ -231,6 +358,65 @@ record ProductConfig(Integer ramGb, Integer storageGb, String cpu, Double screen
             }
         if (cellular.size() == 1) return cellular.iterator().next();
         return cellular.isEmpty() && wifi ? WIFI : null;
+    }
+
+    private static Integer caseSize(String name) {
+        if (!WATCH.matcher(name).find()) return null;
+        Set<Integer> values = new LinkedHashSet<>();
+        Matcher m = CASE_SIZE.matcher(name);
+        while (m.find()) {
+            int value = Integer.parseInt(m.group(1));
+            if (value >= 38 && value <= 52) values.add(value);
+        }
+        return single(values);
+    }
+
+    /**
+     * Màu chỉ đọc ở chỗ nhà bán hay ghi màu: trong ngoặc, sau " - ", sau "/", hoặc sau chữ "màu". Tên ghi hai màu
+     * khác nhau (bộ phím "Đen /Xanh/") thì bỏ trống.
+     */
+    static String color(String compactName) {
+        Set<String> found = new LinkedHashSet<>();
+        for (String part : COLOR_SLOT.split(compactName)) {
+            String phrase = colorPhrase(part.trim().replaceFirst("^mau\\s+", "").split("\\s+"));
+            if (phrase != null) found.add(phrase);
+        }
+        Matcher m = COLOR_MARK.matcher(compactName);
+        while (m.find()) {
+            String[] words = compactName.substring(m.end()).split("[\\s()/|,]+");
+            int n = 0;
+            while (n < Math.min(words.length, 4) && (COLOR_BASE.contains(words[n]) || COLOR_WORDS.contains(words[n])))
+                n++;
+            String phrase = colorPhrase(Arrays.copyOf(words, n));
+            if (phrase != null) found.add(phrase);
+        }
+        return found.size() == 1 ? found.iterator().next() : null;
+    }
+
+    private static String colorPhrase(String[] words) {
+        if (words.length == 0 || words.length > 4 || !COLOR_BASE.contains(words[0])) return null;
+        for (String word : words) if (!COLOR_BASE.contains(word) && !COLOR_WORDS.contains(word)) return null;
+        return String.join(" ", words);
+    }
+
+    /** Màu như nhà bán ghi, còn dấu: tìm lại cụm màu trong tên gốc, lấy chỗ ghi cuối cùng. */
+    static String colorLabel(String name, String color) {
+        if (color == null) return null;
+        List<String> words = new ArrayList<>();
+        Matcher m = WORD.matcher(name);
+        while (m.find()) words.add(m.group());
+        int size = color.split(" ").length;
+        for (int i = words.size() - size; i >= 0; i--) {
+            List<String> window = words.subList(i, i + size);
+            if (SpecMatch.compact(String.join(" ", window)).equals(color))
+                return capitalized(Normalizer.normalize(String.join(" ", window), Normalizer.Form.NFC));
+        }
+        return capitalized(color);
+    }
+
+    private static String capitalized(String text) {
+        String lower = text.equals(text.toUpperCase(Locale.ROOT)) ? text.toLowerCase(Locale.ROOT) : text;
+        return lower.substring(0, 1).toUpperCase(Locale.ROOT) + lower.substring(1);
     }
 
     static String cpuOf(String text) {

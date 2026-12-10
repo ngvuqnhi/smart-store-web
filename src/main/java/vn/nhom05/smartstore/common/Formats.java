@@ -15,6 +15,12 @@ public final class Formats {
         return format.format(value) + " ₫";
     }
 
+    /** Dung lượng theo GB: "512 GB", tròn TB thì "1 TB"; {@code null} giữ nguyên. */
+    public static String capacity(Integer gb) {
+        if (gb == null) return null;
+        return gb >= 1024 && gb % 1024 == 0 ? gb / 1024 + " TB" : gb + " GB";
+    }
+
     public static String normalize(String text) {
         return Normalizer.normalize(text, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "")

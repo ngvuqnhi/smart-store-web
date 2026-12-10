@@ -34,3 +34,7 @@ app:
     reveal-code: ${VERIFICATION_REVEAL_CODE:false}
   explicit-profile:
     service-token: ${EXPLICIT_PROFILE_SERVICE_TOKEN:}
+  ai:
+    # Shopping Advisor API của nhóm AI; để trống thì chatbot dùng câu trả lời mẫu.
+    base-url: ${SHOPPING_AI_BASE_URL:}
+    timeout: ${SHOPPING_AI_TIMEOUT:90s}

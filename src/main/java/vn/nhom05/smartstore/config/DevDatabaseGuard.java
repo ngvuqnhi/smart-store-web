@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 
+/** Chỉ cho Flyway chạy migration trên database ở máy local, tránh ghi nhầm database dùng chung. */
 @Configuration
 @Profile("dev")
 public class DevDatabaseGuard {

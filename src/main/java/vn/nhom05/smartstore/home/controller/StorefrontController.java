@@ -1,14 +1,16 @@
 package vn.nhom05.smartstore.home.controller;
 
-import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import vn.nhom05.smartstore.product.dto.CatalogFilter;
+import vn.nhom05.smartstore.product.dto.Comparison;
 import vn.nhom05.smartstore.product.service.CatalogService;
 
 @Controller
@@ -47,28 +49,31 @@ public class StorefrontController {
             @RequestParam(defaultValue = "") String category,
             @RequestParam(defaultValue = "featured") String sort,
             @RequestParam(defaultValue = "false") boolean inStock,
-            @RequestParam(required = false) String brand,
-            @RequestParam(required = false) Integer ram,
-            @RequestParam(required = false) Integer storage,
-            @RequestParam(required = false) String cpu,
-            @RequestParam(required = false) String gpu,
-            @RequestParam(required = false) String supplier,
-            @RequestParam(required = false) BigDecimal minPrice,
-            @RequestParam(required = false) BigDecimal maxPrice,
+            CatalogFilter filters,
             @RequestParam(defaultValue = "0") int page,
+            @RequestParam Map<String, String> params,
             Model model) {
+        filters = filters.withTraits(params);
         model.addAttribute("categories", catalog.categories());
-        var filters = new CatalogFilter(brand, ram, storage, cpu, gpu, supplier, minPrice, maxPrice);
         var result = catalog.page(q, category, sort, inStock, page, PRODUCTS_PER_PAGE, filters);
         model.addAttribute("result", result);
         model.addAttribute("filters", filters);
-        model.addAttribute("facets", catalog.facets(q, category));
-        model.addAttribute("suppliers", catalog.suppliers());
+        model.addAttribute("facets", catalog.facets(q, category, filters));
+        model.addAttribute(
+                "filterCount",
+                filters.activeCount() + (q.isBlank() ? 0 : 1) + (category.isBlank() ? 0 : 1) + (inStock ? 1 : 0));
+        model.addAttribute(
+                "pagerBase",
+                ServletUriComponentsBuilder.fromCurrentRequest()
+                        .replaceQueryParam("page")
+                        .build()
+                        .toUriString());
         model.addAttribute(
                 "hasOldPrices",
                 result.items().stream()
                         .anyMatch(p -> !p.bestOffer().freshness().state().equals("recent")));
         model.addAttribute("q", q);
+        model.addAttribute("correctedQuery", catalog.correctedQuery(q));
         model.addAttribute("category", category);
         model.addAttribute("categoryName", catalog.categoryName(category));
         model.addAttribute("sort", sort);
@@ -125,7 +130,7 @@ public class StorefrontController {
         if (ids.length() > 600) ids = ids.substring(0, 600);
         var comparison = catalog.compare(List.of(ids.split(",")));
         model.addAttribute("comparison", comparison);
-        model.addAttribute("maxCompare", CatalogService.MAX_COMPARE);
+        model.addAttribute("maxCompare", Comparison.MAX_PRODUCTS);
         String title = comparison.products().size() < 2
                 ? "So sánh sản phẩm"
                 : "So sánh "
@@ -140,6 +145,7 @@ public class StorefrontController {
     @GetMapping("/recommendations")
     String recommendations(Model model) {
         model.addAttribute("categories", catalog.categories());
+        model.addAttribute("brands", catalog.brands());
         return page(model, "Gợi ý phù hợp với nhu cầu", "recommendations", "recommendation/request");
     }
 

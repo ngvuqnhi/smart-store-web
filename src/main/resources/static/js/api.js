@@ -1,4 +1,5 @@
 'use strict';
+// Nền chung cho mọi trang: gọi API kèm CSRF, người dùng hiện tại (storeApi.ready) và các hàm định dạng, tạo phần tử.
 (() => {
     const state = {user: null, csrf: null};
     async function request(path, options = {}) {
@@ -32,6 +33,45 @@
         const fraction = (match[2] || '').slice(0, 2).replace(/0+$/, '');
         return BigInt(match[1]).toLocaleString('vi-VN') + (fraction ? ',' + fraction : '') + ' ₫';
     }
+    const availabilityLabels = {
+        IN_STOCK: 'Còn hàng',
+        LOW_STOCK: 'Sắp hết hàng',
+        OUT_OF_STOCK: 'Hết hàng',
+        PRE_ORDER: 'Đặt trước',
+        UNKNOWN: 'Chưa rõ tình trạng',
+    };
+    function availability(code) {
+        return availabilityLabels[code];
+    }
+    /** Dòng trạng thái của form: kind 'error' được trình đọc màn hình đọc ngay, 'success' hoặc rỗng thì bình thường. */
+    function formStatus(form, text, kind) {
+        const status = form?.querySelector('.form-status');
+        if (!status) return;
+        status.textContent = text;
+        status.classList.toggle('is-error', kind === 'error');
+        status.classList.toggle('is-success', kind === 'success');
+        status.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+    }
+    /** Thời gian dạng "14:05 · 9/12/2026". */
+    function dateTime(iso) {
+        const date = new Date(iso);
+        return (
+            date.toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'}) +
+            ' · ' +
+            date.toLocaleDateString('vi-VN')
+        );
+    }
+    /** Icon trong sprite /images/icons.svg. */
+    function icon(name, className = 'icon') {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', className);
+        svg.setAttribute('aria-hidden', 'true');
+        const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+        use.setAttribute('href', '/images/icons.svg#' + name);
+        svg.append(use);
+        return svg;
+    }
+    const productUrl = id => '/products/' + encodeURIComponent(id);
     function element(tag, text, className) {
         const node = document.createElement(tag);
         if (text !== undefined) node.textContent = text;
@@ -80,5 +120,21 @@
     for (const link of document.querySelectorAll('a[href="/login"], a[href="/register"]')) {
         link.setAttribute('href', authUrl(link.getAttribute('href')));
     }
-    window.storeApi = {state, request, money, element, ready, isAdmin, navigate, landing, nextPath, authUrl};
+    window.storeApi = {
+        state,
+        request,
+        money,
+        element,
+        icon,
+        dateTime,
+        productUrl,
+        formStatus,
+        availability,
+        ready,
+        isAdmin,
+        navigate,
+        landing,
+        nextPath,
+        authUrl,
+    };
 })();

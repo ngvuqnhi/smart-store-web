@@ -1,47 +1,137 @@
-<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><body>
-<div th:fragment="visual(icon)" class="product-visual" aria-hidden="true"><span class="visual-line top"></span><span class="device-icon"><svg><use th:href="@{'/images/icons.svg#' + ${icon}}"/></svg></span><span class="visual-line bottom"></span></div>
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+    <body>
+        <div th:fragment="visual(icon)" class="product-visual" aria-hidden="true">
+            <span class="visual-line top"></span
+            ><span class="device-icon"
+                ><svg><use th:href="@{'/images/icons.svg#' + ${icon}}" /></svg></span
+            ><span class="visual-line bottom"></span>
+        </div>
 
-<div th:fragment="media(icon, image)" class="product-media">
-  <div th:replace="~{fragments/catalog :: visual(${icon})}"></div>
-  <img th:if="${image != null}" class="product-photo" th:src="${image}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">
-</div>
+        <div th:fragment="media(icon, image)" class="product-media">
+            <div th:replace="~{fragments/catalog :: visual(${icon})}"></div>
+            <img
+                th:if="${image != null}"
+                class="product-photo"
+                th:src="${image}"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                referrerpolicy="no-referrer"
+            />
+        </div>
 
-<div th:fragment="categories" class="category-grid">
-  <a class="category-card" th:each="c : ${categories}" th:href="@{/products(category=${c.id})}">
-    <div th:replace="~{fragments/catalog :: visual(${c.icon})}"></div>
-    <h3 th:text="${c.name}"></h3>
-    <p th:text="${#numbers.formatInteger(c.productCount, 1, 'POINT') + ' sản phẩm'}"></p>
-    <span class="category-arrow" aria-hidden="true">↗</span>
-  </a>
-</div>
+        <div th:fragment="categories" class="category-grid">
+            <a class="category-card" th:each="c : ${categories}" th:href="@{/products(category=${c.id})}">
+                <div th:replace="~{fragments/catalog :: visual(${c.icon})}"></div>
+                <h3 th:text="${c.name}"></h3>
+                <p th:text="${#numbers.formatInteger(c.productCount, 1, 'POINT') + ' sản phẩm'}"></p>
+                <span class="category-arrow" aria-hidden="true">↗</span>
+            </a>
+        </div>
 
-<article th:fragment="card(p)" class="product-card">
-  <button type="button" class="favorite-button card-favorite" aria-pressed="false" th:attr="data-favorite=${p.id},aria-label=${'Lưu ' + p.name + ' vào Yêu thích'}"><svg class="icon"><use th:href="@{/images/icons.svg#heart}"/></svg></button>
-  <a class="product-image-link" th:href="@{/products/{id}(id=${p.id})}" th:attr="aria-label=${'Xem ' + p.name}">
-    <div th:replace="~{fragments/catalog :: media(${p.icon}, ${p.imageUrl})}"></div>
-  </a>
-  <div class="product-body">
-    <div class="card-meta">
-      <a class="tag" th:href="@{/products(category=${p.categoryId})}" th:text="${p.categoryName}"></a>
-      <span class="retailer-count" th:if="${p.retailerCount > 1}" th:text="${p.retailerCount + ' nơi bán'}"></span>
-    </div>
-    <h3><a th:href="@{/products/{id}(id=${p.id})}" th:text="${p.name}" th:title="${p.name}"></a></h3>
-    <p class="card-configuration" th:if="${!p.configuration.isEmpty()}" th:text="${p.configuration}"></p>
-    <a class="variant-count" th:if="${p.variantCount > 1}" th:href="@{/products/{id}(id=${p.id})} + '#configurations'" th:text="${'Có ' + p.variantCount + ' phiên bản'}"></a>
-    <p class="product-supplier"><span th:if="${p.brand != null}" th:text="${p.brand}"></span><th:block th:if="${p.brand != null}"> · </th:block><span th:text="${p.bestOffer().supplierName}"></span></p>
-    <div class="price-row"><strong class="price" th:text="${p.bestOffer().formattedPrice()}"></strong><span class="stock" th:classappend="${p.bestOffer().stockClass()}" th:text="${p.bestOffer().stockLabel()}"></span></div>
-    <span th:replace="~{fragments/catalog :: freshness(${p.bestOffer()})}"></span>
-    <label class="compare-check"><input type="checkbox" th:attr="data-compare=${p.id},data-compare-name=${p.name},data-compare-image=${p.imageUrl},data-compare-category=${p.topCategoryId},data-compare-category-name=${p.topCategoryName}"><span>So sánh</span></label>
-    <div class="card-actions"><a class="button" th:href="@{/products/{id}(id=${p.id})}">Xem chi tiết</a><button type="button" class="button button-primary add-button" th:disabled="${!p.bestOffer().available()}" th:attr="data-add-cart=${p.bestOffer().id},aria-label=${'Thêm ' + p.name + ' vào giỏ'}"><svg class="icon"><use th:href="@{/images/icons.svg#plus}"/></svg></button></div>
-  </div>
-</article>
+        <article th:fragment="card(p)" class="product-card">
+            <button
+                type="button"
+                class="favorite-button card-favorite"
+                aria-pressed="false"
+                th:attr="data-favorite=${p.id},aria-label=${'Lưu ' + p.name + ' vào Yêu thích'}"
+            >
+                <svg class="icon"><use th:href="@{/images/icons.svg#heart}" /></svg>
+            </button>
+            <a
+                class="product-image-link"
+                th:href="@{/products/{id}(id=${p.id})}"
+                th:attr="aria-label=${'Xem ' + p.name}"
+            >
+                <div th:replace="~{fragments/catalog :: media(${p.icon}, ${p.imageUrl})}"></div>
+            </a>
+            <div class="product-body">
+                <div class="card-meta">
+                    <a class="tag" th:href="@{/products(category=${p.categoryId})}" th:text="${p.categoryName}"></a>
+                    <span
+                        class="retailer-count"
+                        th:if="${p.retailerCount > 1}"
+                        th:text="${p.retailerCount + ' nơi bán'}"
+                    ></span>
+                </div>
+                <h3><a th:href="@{/products/{id}(id=${p.id})}" th:text="${p.name}" th:title="${p.name}"></a></h3>
+                <p class="card-configuration" th:if="${!p.configuration.isEmpty()}" th:text="${p.configuration}"></p>
+                <a
+                    class="variant-count"
+                    th:if="${p.variantCount > 1}"
+                    th:href="@{/products/{id}(id=${p.id})} + '#configurations'"
+                    th:text="${'Có ' + p.variantCount + ' phiên bản'}"
+                ></a>
+                <p class="product-supplier">
+                    <span th:if="${p.brand != null}" th:text="${p.brand}"></span
+                    ><th:block th:if="${p.brand != null}"> · </th:block
+                    ><span th:text="${p.bestOffer().supplierName}"></span
+                    ><span class="tag display-unit" th:if="${p.bestOffer().displayUnit}">Hàng trưng bày</span>
+                </p>
+                <div class="price-row">
+                    <strong class="price" th:text="${p.bestOffer().formattedPrice()}"></strong
+                    ><span
+                        class="stock"
+                        th:classappend="${p.bestOffer().stockClass()}"
+                        th:text="${p.bestOffer().stockLabel()}"
+                    ></span>
+                </div>
+                <span th:replace="~{fragments/catalog :: freshness(${p.bestOffer()})}"></span>
+                <label class="compare-check"
+                    ><input
+                        type="checkbox"
+                        th:attr="data-compare=${p.id},data-compare-name=${p.name},data-compare-image=${p.imageUrl},data-compare-category=${p.topCategoryId},data-compare-category-name=${p.topCategoryName}"
+                    /><span>So sánh</span></label
+                >
+                <div class="card-actions">
+                    <a class="button" th:href="@{/products/{id}(id=${p.id})}">Xem chi tiết</a
+                    ><button
+                        type="button"
+                        class="button button-primary add-button"
+                        th:disabled="${!p.bestOffer().available()}"
+                        th:attr="data-add-cart=${p.bestOffer().id},aria-label=${'Thêm ' + p.name + ' vào giỏ'}"
+                    >
+                        <svg class="icon"><use th:href="@{/images/icons.svg#plus}" /></svg>
+                    </button>
+                </div>
+            </div>
+        </article>
 
-<span th:fragment="freshness(offer)" th:with="fresh=${offer.freshness()}" class="data-freshness" th:classappend="${fresh.state}" th:if="${offer.id != null}" th:text="${fresh.label}" th:title="${fresh.detail}"></span>
+        <span
+            th:fragment="freshness(offer)"
+            th:with="fresh=${offer.freshness()}"
+            class="data-freshness"
+            th:classappend="${fresh.state}"
+            th:if="${offer.id != null}"
+            th:text="${fresh.label}"
+            th:title="${fresh.detail}"
+        ></span>
 
-<nav th:fragment="pager(result, base)" class="pager" th:if="${result.totalPages() > 1}" aria-label="Phân trang"
-     th:with="joiner=${#strings.contains(base, '?') ? '&' : '?'}">
-  <a class="button button-small" th:if="${result.hasPrevious()}" th:href="${base + joiner + 'page=' + (result.page - 1)}" rel="prev">← Trang trước</a>
-  <span class="pager-status">Trang <strong th:text="${result.page + 1}"></strong> / <span th:text="${result.totalPages()}"></span></span>
-  <a class="button button-small" th:if="${result.hasNext()}" th:href="${base + joiner + 'page=' + (result.page + 1)}" rel="next">Trang sau →</a>
-</nav>
-</body></html>
+        <nav
+            th:fragment="pager(result, base)"
+            class="pager"
+            th:if="${result.totalPages() > 1}"
+            aria-label="Phân trang"
+            th:with="joiner=${#strings.contains(base, '?') ? '&' : '?'}"
+        >
+            <a
+                class="button button-small"
+                th:if="${result.hasPrevious()}"
+                th:href="${base + joiner + 'page=' + (result.page - 1)}"
+                rel="prev"
+                >← Trang trước</a
+            >
+            <span class="pager-status"
+                >Trang <strong th:text="${result.page + 1}"></strong> / <span th:text="${result.totalPages()}"></span
+            ></span>
+            <a
+                class="button button-small"
+                th:if="${result.hasNext()}"
+                th:href="${base + joiner + 'page=' + (result.page + 1)}"
+                rel="next"
+                >Trang sau →</a
+            >
+        </nav>
+    </body>
+</html>

@@ -1,1 +1,69 @@
-<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments/head :: head(${pageTitle})}"></head><body><header th:replace="~{fragments/header :: header}"></header><main id="main-content" class="container page-content admin-page"><div class="admin-head"><div><h1>Quản trị website</h1><p class="muted">Thống kê hoạt động, quản lý tài khoản và theo dõi độ mới của dữ liệu. Trang này không sửa giá hay catalog.</p></div><p class="admin-updated muted" id="admin-updated" role="status"></p></div><section aria-labelledby="admin-stats-title"><h2 class="sr-only" id="admin-stats-title">Số liệu tổng quan</h2><div class="admin-stats" id="admin-stats"></div></section><section class="panel admin-section" aria-labelledby="admin-users-title"><div class="admin-section-head"><h2 id="admin-users-title">Tài khoản</h2><p class="muted">Đổi vai trò hoặc khóa tài khoản rồi bấm Lưu. Tài khoản bạn đang dùng không thể tự khóa hay hạ quyền.</p></div><div class="table-scroll"><table class="admin-table"><thead><tr><th scope="col">Tài khoản</th><th scope="col">Ngày tạo</th><th scope="col">Vai trò</th><th scope="col">Trạng thái</th><th scope="col"><span class="sr-only">Thao tác</span></th></tr></thead><tbody id="admin-users"></tbody></table></div></section><section class="panel admin-section" aria-labelledby="admin-catalog-title"><div class="admin-section-head"><h2 id="admin-catalog-title">Độ mới của dữ liệu nguồn</h2><p class="muted">Lần crawl gần nhất của từng nhà bán. Dữ liệu cũ quá 3 ngày cần kiểm tra lại pipeline.</p></div><div class="table-scroll"><table class="admin-table"><thead><tr><th scope="col">Nhà bán</th><th scope="col" class="numeric">Chào bán</th><th scope="col">Crawl gần nhất</th><th scope="col">Độ mới</th></tr></thead><tbody id="admin-catalog"></tbody></table></div></section><script defer th:src="@{/js/admin.js}"></script></main><footer th:replace="~{fragments/footer :: footer}"></footer></body></html>
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+    <body>
+        <header th:replace="~{fragments/header :: header}"></header>
+        <main id="main-content" class="container page-content admin-page">
+            <div class="admin-head">
+                <div>
+                    <h1>Quản trị website</h1>
+                    <p class="muted">
+                        Thống kê hoạt động, quản lý tài khoản và theo dõi độ mới của dữ liệu. Trang này không sửa giá
+                        hay catalog.
+                    </p>
+                </div>
+                <p class="admin-updated muted" id="admin-updated" role="status"></p>
+            </div>
+            <section aria-labelledby="admin-stats-title">
+                <h2 class="sr-only" id="admin-stats-title">Số liệu tổng quan</h2>
+                <div class="admin-stats" id="admin-stats"></div>
+            </section>
+            <section class="panel admin-section" aria-labelledby="admin-users-title">
+                <div class="admin-section-head">
+                    <h2 id="admin-users-title">Tài khoản</h2>
+                    <p class="muted">
+                        Đổi vai trò hoặc khóa tài khoản rồi bấm Lưu. Tài khoản bạn đang dùng không thể tự khóa hay hạ
+                        quyền.
+                    </p>
+                </div>
+                <div class="table-scroll">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Tài khoản</th>
+                                <th scope="col">Ngày tạo</th>
+                                <th scope="col">Vai trò</th>
+                                <th scope="col">Trạng thái</th>
+                                <th scope="col"><span class="sr-only">Thao tác</span></th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-users"></tbody>
+                    </table>
+                </div>
+            </section>
+            <section class="panel admin-section" aria-labelledby="admin-catalog-title">
+                <div class="admin-section-head">
+                    <h2 id="admin-catalog-title">Độ mới của dữ liệu nguồn</h2>
+                    <p class="muted">
+                        Lần crawl gần nhất của từng nhà bán. Dữ liệu cũ quá 3 ngày cần kiểm tra lại pipeline.
+                    </p>
+                </div>
+                <div class="table-scroll">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Nhà bán</th>
+                                <th scope="col" class="numeric">Chào bán</th>
+                                <th scope="col">Crawl gần nhất</th>
+                                <th scope="col">Độ mới</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-catalog"></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+        <footer th:replace="~{fragments/footer :: footer}"></footer>
+        <script defer th:src="@{/js/admin.js}"></script>
+    </body>
+</html>

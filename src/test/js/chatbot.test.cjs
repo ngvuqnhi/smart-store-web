@@ -224,3 +224,114 @@ test('khách chưa đăng nhập không thấy nút "Mới"', async () => {
         page.close();
     }
 });
+
+test('chuyển sang hội thoại khác khi đang chờ trả lời: câu trả lời muộn không vẽ đè', async () => {
+    const page = pageWithHistory({hold: true});
+    try {
+        await settle();
+        page.$('chatbot-new').click();
+        page.$('chatbot-input').value = 'Câu cho hội thoại mới';
+        page.$('chatbot-form').requestSubmit();
+        await until(() => page.waiting.length === 1);
+        await page.window.storeOpenConversation('old');
+        assert.match(page.$('chatbot-log').textContent, /Câu hỏi cũ/);
+        page.waiting.shift()();
+        await until(() => !page.$('chatbot-new').disabled);
+        assert.match(page.$('chatbot-log').textContent, /Câu hỏi cũ/);
+        assert.doesNotMatch(page.$('chatbot-log').textContent, /Câu cho hội thoại mới/);
+    } finally {
+        page.close();
+    }
+});
+
+test('bấm "Mới" ngay sau khi trả lời về: vẫn nhận câu trả lời của hội thoại đang mở', async () => {
+    const page = pageWithHistory({hold: true});
+    try {
+        await settle();
+        page.$('chatbot-new').click();
+        page.$('chatbot-input').value = 'Xin chào';
+        page.$('chatbot-form').requestSubmit();
+        await until(() => page.waiting.length === 1);
+        page.waiting.shift()();
+        await until(() => !page.document.querySelector('.chatbot-pending'));
+        assert.match(page.$('chatbot-log').textContent, /Xin chào/);
+        assert.equal(page.$('chatbot-input').value, '');
+    } finally {
+        page.close();
+    }
+});
+
+test('trong lúc chờ AI: hiện ngay câu vừa hỏi và dòng đang xử lý, có trả lời thì dòng chờ biến mất', async () => {
+    const page = chatPage();
+    try {
+        await settle();
+        page.document.getElementById('chatbot-input').value = 'Laptop văn phòng';
+        page.document.getElementById('chatbot-form').requestSubmit();
+        await until(() => page.waiting.length === 1);
+        assert.match(page.document.getElementById('chatbot-log').textContent, /Laptop văn phòng/);
+        assert.ok(page.document.querySelector('.chatbot-pending'), 'có dòng đang xử lý');
+        page.release();
+        await until(() => !page.document.querySelector('.chatbot-pending'));
+        assert.equal(page.document.querySelectorAll('.chatbot-message').length, 2);
+    } finally {
+        page.close();
+    }
+});
+
+test('câu trả lời AI: in đậm, các bước đã làm và thẻ gợi ý tìm theo tên; không chèn HTML lạ', async () => {
+    const page = load({
+        html: chatHtml,
+        user: customer,
+        route: r => {
+            if (r.path === '/api/v1/conversations' && r.method === 'POST') return json(200, {id: 'c1'});
+            if (r.path.endsWith('/messages') && r.method === 'POST') {
+                return json(200, [
+                    {sender: 'USER', content: r.body.content},
+                    {
+                        sender: 'ASSISTANT',
+                        content: 'Gợi ý **Laptop A**\n<img src=x onerror="window.hacked=1">',
+                        products: [],
+                        details: {
+                            status: 'recommended',
+                            steps: ['Đã cập nhật yêu cầu', 'Đã tổng hợp câu trả lời'],
+                            products: [
+                                {
+                                    name: 'Laptop A 16GB',
+                                    price: 18299000,
+                                    availability: 'IN_STOCK',
+                                    specs: ['RAM 16 GB', '14 inch'],
+                                    reason: 'Nhẹ, đủ RAM',
+                                    limitations: ['Hãng ít phổ biến'],
+                                },
+                            ],
+                        },
+                    },
+                ]);
+            }
+            return undefined;
+        },
+        scripts: ['chatbot.js'],
+    });
+    try {
+        await settle();
+        page.document.getElementById('chatbot-input').value = 'Laptop dưới 20 triệu';
+        page.document.getElementById('chatbot-form').requestSubmit();
+        await until(() => page.document.querySelector('.chatbot-product'));
+        const answer = page.document.querySelectorAll('.chatbot-message')[1];
+        assert.equal(answer.querySelector('.chatbot-text strong').textContent, 'Laptop A');
+        assert.equal(answer.querySelector('img'), null);
+        assert.match(answer.textContent, /<img src=x/);
+        assert.equal(page.window.hacked, undefined);
+        assert.deepEqual(
+            [...answer.querySelectorAll('.chatbot-steps li')].map(li => li.textContent),
+            ['Đã cập nhật yêu cầu', 'Đã tổng hợp câu trả lời'],
+        );
+        const card = answer.querySelector('.chatbot-product');
+        assert.match(card.textContent, /18\.299\.000 ₫ · Còn hàng/);
+        assert.match(card.textContent, /RAM 16 GB · 14 inch/);
+        assert.match(card.textContent, /Lưu ý: Hãng ít phổ biến/);
+        assert.equal(card.querySelector('a').getAttribute('href'), '/products?q=Laptop%20A%2016GB');
+    } finally {
+        page.close();
+    }
+});

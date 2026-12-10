@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/** Tên tiếng Việt và thứ tự hiển thị của các mã thông số trong catalog. */
 final class SpecLabels {
     private static final Map<String, String> LABELS = new LinkedHashMap<>();
 

@@ -1,7 +1,7 @@
 'use strict';
+// Khảo sát sở thích mua sắm (onboarding, sửa ở trang cá nhân) và phần tóm tắt câu trả lời.
 (async () => {
     const api = window.storeApi;
-    const SVG_NS = 'http://www.w3.org/2000/svg';
     try {
         await api.ready;
         if (api.state.user?.role !== 'CUSTOMER') return;
@@ -77,13 +77,6 @@
                 ...question.options,
             ];
         }
-        const status = form.querySelector('.form-status');
-        function setStatus(text, kind) {
-            status.textContent = text;
-            status.classList.toggle('is-error', kind === 'error');
-            status.classList.toggle('is-success', kind === 'success');
-            status.setAttribute('role', kind === 'error' ? 'alert' : 'status');
-        }
         function meta(field, option) {
             if (option.description) return option.description;
             if (field === 'budget_band') return '';
@@ -94,15 +87,7 @@
             button.type = 'button';
             button.dataset.code = option.code;
             button.setAttribute('aria-pressed', 'false');
-            if (option.icon) {
-                const icon = document.createElementNS(SVG_NS, 'svg');
-                icon.setAttribute('class', 'icon choice-icon');
-                icon.setAttribute('aria-hidden', 'true');
-                const use = document.createElementNS(SVG_NS, 'use');
-                use.setAttribute('href', '/images/icons.svg#' + option.icon);
-                icon.append(use);
-                button.append(icon);
-            }
+            if (option.icon) button.append(api.icon(option.icon, 'icon choice-icon'));
             button.append(api.element('span', option.label, 'choice-label'));
             const detail = meta(field, option);
             if (detail) button.append(api.element('span', detail, 'choice-meta'));
@@ -117,13 +102,14 @@
             if (at >= 0) list.splice(at, 1);
             else if (question.max === 1) list.splice(0, list.length, code);
             else if (list.length >= question.max) {
-                setStatus(
+                api.formStatus(
+                    form,
                     'Chọn tối đa ' + question.max + ' ' + question.noun + '. Bỏ chọn một mục trước khi chọn thêm.',
                     'error',
                 );
                 return;
             } else list.push(code);
-            setStatus('', '');
+            api.formStatus(form, '', '');
             render();
         }
         function render() {
@@ -156,11 +142,11 @@
         form.addEventListener('submit', async event => {
             event.preventDefault();
             if (!selected.domains.length) {
-                setStatus('Chọn ít nhất 1 lĩnh vực ở câu 1.', 'error');
+                api.formStatus(form, 'Chọn ít nhất 1 lĩnh vực ở câu 1.', 'error');
                 return;
             }
             if (!selected.budget_band.length) {
-                setStatus('Chọn một khoảng ngân sách ở câu 4 (có thể chọn "Chưa xác định").', 'error');
+                api.formStatus(form, 'Chọn một khoảng ngân sách ở câu 4 (có thể chọn "Chưa xác định").', 'error');
                 return;
             }
             submit.disabled = true;
@@ -176,7 +162,7 @@
                 });
                 api.navigate(onboarding ? api.nextPath() || '/' : '/profile?changed=preferences');
             } catch (error) {
-                setStatus(error.message, 'error');
+                api.formStatus(form, error.message, 'error');
                 submit.disabled = false;
             }
         });

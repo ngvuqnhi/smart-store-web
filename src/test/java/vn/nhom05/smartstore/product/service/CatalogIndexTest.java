@@ -46,6 +46,45 @@ class CatalogIndexTest {
         assertThat(snapshot.sameModel(2)).containsExactly(2L);
     }
 
+    @Test
+    void theModelPriceComesFromNewUnitsWhenADisplayUnitIsCheaper() {
+        CatalogRepository repository = mock(CatalogRepository.class);
+        when(repository.indexRows())
+                .thenReturn(List.of(
+                        row(1, "Laptop X 16GB 512GB", "20000000", 1, 7L),
+                        row(2, "Laptop X 16GB 512GB - Demo", "15000000", 2, 7L)));
+        var snapshot = new CatalogIndex(repository).get();
+        assertThat(snapshot.sameModel(1)).containsExactlyInAnyOrder(1L, 2L);
+        assertThat(snapshot.byKey().get(1L).shownPrice()).isEqualByComparingTo("20000000");
+        assertThat(snapshot.byKey().get(2L).displayUnit()).isTrue();
+    }
+
+    @Test
+    void aModelWithOnlyDisplayUnitsStillShowsTheirPrice() {
+        CatalogRepository repository = mock(CatalogRepository.class);
+        when(repository.indexRows()).thenReturn(List.of(row(1, "Loa Tháp Samsung MX-T70 - Demo", "5000000", 1, null)));
+        assertThat(new CatalogIndex(repository).get().byKey().get(1L).shownPrice())
+                .isEqualByComparingTo("5000000");
+    }
+
+    private IndexRow row(long key, String name, String price, long retailer, Long group) {
+        BigDecimal value = new BigDecimal(price);
+        return new IndexRow(
+                key,
+                name,
+                "Brand",
+                null,
+                null,
+                value,
+                value,
+                value,
+                1,
+                true,
+                Instant.EPOCH,
+                new long[] {retailer},
+                group);
+    }
+
     private IndexRow row(long key) {
         return new IndexRow(
                 key,

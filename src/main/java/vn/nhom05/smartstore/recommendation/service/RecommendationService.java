@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.nhom05.smartstore.common.ApiException;
+import vn.nhom05.smartstore.common.Paging;
 import vn.nhom05.smartstore.product.service.CatalogService;
 import vn.nhom05.smartstore.recommendation.dto.RecommendationDetail;
 import vn.nhom05.smartstore.recommendation.dto.RecommendationItem;
@@ -23,7 +24,6 @@ import vn.nhom05.smartstore.recommendation.repository.RecommendationRepository;
 public class RecommendationService {
     private static final Set<String> FILTERS = Set.of("brand", "ram", "storage");
     private static final String STATUS = "FALLBACK";
-    private static final int HISTORY_LIMIT = 100;
 
     private final RecommendationRepository recommendations;
     private final RecommendationProvider provider;
@@ -79,8 +79,8 @@ public class RecommendationService {
         return new RecommendationResponse(id, STATUS, provider.modelVersion(), false, items);
     }
 
-    public List<RecommendationSummary> history(UUID userId) {
-        return recommendations.history(userId, HISTORY_LIMIT).stream()
+    public List<RecommendationSummary> history(UUID userId, int page, int size) {
+        return recommendations.history(userId, size, Paging.offset(page, size)).stream()
                 .map(s -> new RecommendationSummary(
                         s.id(),
                         s.categoryId(),

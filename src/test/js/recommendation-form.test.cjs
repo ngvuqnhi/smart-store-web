@@ -6,7 +6,9 @@ const customer = {id: 'c1', email: 'customer@example.test', role: 'CUSTOMER', st
 const html = `
     <form id="recommendation-form">
         <select name="categoryId"><option value="">Tất cả danh mục</option><option value="laptop">Laptop</option></select>
+        <input name="brand">
         <select name="ram"><option value="">Bất kỳ</option><option>16GB</option></select>
+        <select name="storage"><option value="">Bất kỳ</option><option value="512GB">512 GB</option></select>
         <input name="maxBudget" type="number" value="30000000">
         <p id="budget-preview"></p>
         <button type="button" data-budget="10000000">10 triệu</button>
@@ -106,6 +108,27 @@ test('không có kết quả thì gợi ý cách nới điều kiện', async ()
         p.$('#recommendation-form').requestSubmit();
         await until(() => p.$('#recommendation-results').textContent);
         assert.match(p.$('#recommendation-results').textContent, /Không có lựa chọn nào.*tăng ngân sách/);
+    } finally {
+        p.close();
+    }
+});
+
+test('hãng, RAM, ổ cứng đã chọn được gửi trong preferences; ô để trống thì không gửi', async () => {
+    const p = page();
+    try {
+        await settle();
+        p.$('[name=brand]').value = '  Dell ';
+        p.$('[name=storage]').value = '512GB';
+        p.$('#recommendation-form').requestSubmit();
+        await until(() => p.posts().length === 1);
+        assert.deepEqual(p.posts()[0].body.preferences, {brand: 'Dell', storage: '512GB'});
+        p.$('[name=brand]').value = '';
+        p.$('[name=storage]').value = '';
+        p.$('[name=ram]').value = '16GB';
+        await until(() => !p.$('button[type=submit]').disabled);
+        p.$('#recommendation-form').requestSubmit();
+        await until(() => p.posts().length === 2);
+        assert.deepEqual(p.posts()[1].body.preferences, {ram: '16GB'});
     } finally {
         p.close();
     }

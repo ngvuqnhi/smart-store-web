@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import vn.nhom05.smartstore.user.service.AccountService;
 
+/** Tạo tài khoản thử (admin, khách hàng) khi bật DEMO_ACCOUNTS; database dùng chung không được dùng mật khẩu mẫu. */
 @Configuration
 @ConditionalOnProperty(name = "app.demo-accounts", havingValue = "true")
 public class DemoAccounts {

@@ -1,6 +1,7 @@
 package vn.nhom05.smartstore.chatbot.provider;
 
 import java.util.List;
+import java.util.UUID;
 import org.springframework.stereotype.Component;
 import vn.nhom05.smartstore.common.Formats;
 import vn.nhom05.smartstore.product.dto.Category;
@@ -21,7 +22,7 @@ public class SampleChatProvider implements ChatProvider {
     }
 
     @Override
-    public Reply reply(String message) {
+    public Reply reply(UUID conversationId, String message) {
         String text = " " + words(message) + " ";
         String category = catalog.categories().stream()
                 .filter(c -> c.code() != null && text.contains(" " + words(c.name()) + " "))

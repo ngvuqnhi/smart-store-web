@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.nhom05.smartstore.common.SessionKey;
 import vn.nhom05.smartstore.recommendation.dto.RecommendationDetail;
@@ -35,8 +36,9 @@ public class RecommendationController {
     }
 
     @GetMapping
-    public List<RecommendationSummary> history() {
-        return recommendations.history(accounts.currentId());
+    public List<RecommendationSummary> history(
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "100") int size) {
+        return recommendations.history(accounts.currentId(), page, size);
     }
 
     @GetMapping("/{id}")

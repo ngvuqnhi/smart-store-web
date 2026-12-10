@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.nhom05.smartstore.common.ApiException;
 import vn.nhom05.smartstore.common.Json;
+import vn.nhom05.smartstore.common.Paging;
 import vn.nhom05.smartstore.product.service.CatalogService;
 import vn.nhom05.smartstore.tracking.dto.EventBatchRequest;
 import vn.nhom05.smartstore.tracking.dto.EventBatchResult;
@@ -82,8 +83,6 @@ public class EventService {
     }
 
     public List<EventHistoryItem> history(UUID userId, int page, int size) {
-        if (page < 0 || page > 1_000_000 || size < 1 || size > 100)
-            throw ApiException.invalid("Phân trang không hợp lệ.");
-        return events.history(userId, size, (long) page * size);
+        return events.history(userId, size, Paging.offset(page, size));
     }
 }

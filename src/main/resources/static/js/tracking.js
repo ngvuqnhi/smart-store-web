@@ -1,4 +1,5 @@
 'use strict';
+// Ghi nhận hành vi (xem trang, tìm kiếm, bấm sang nhà bán): xếp hàng đợi và gửi lên server.
 (async () => {
     const api = window.storeApi;
     const storageKey = 'smart-store.pending-events.v2';

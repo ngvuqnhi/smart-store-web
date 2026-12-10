@@ -1,17 +1,80 @@
-<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><body>
-<header th:fragment="header" class="site-header">
-<a class="skip-link" href="#main-content">Đến nội dung chính</a>
-<div class="container header-inner">
-<a th:href="@{/}" class="brand" aria-label="Lakehouse Supplier AI — Trang chủ"><span class="brand-icon"><svg class="icon"><use th:href="@{/images/icons.svg#bot}"/></svg></span><span>Lakehouse<br>Supplier AI</span></a>
-<button class="icon-button menu-toggle" type="button" aria-label="Mở menu" aria-expanded="false" aria-controls="navigation"><svg class="icon"><use th:href="@{/images/icons.svg#menu}"/></svg></button>
-<nav id="navigation" class="navigation" aria-label="Điều hướng chính">
-<a th:href="@{/}" th:classappend="${activePage == 'home'} ? 'active'" th:attr="aria-current=${activePage == 'home' ? 'page' : null}">Trang chủ</a>
-<a th:href="@{/products}" th:classappend="${activePage == 'products'} ? 'active'" th:attr="aria-current=${activePage == 'products' ? 'page' : null}">Sản phẩm</a>
-<a th:href="@{/categories}" th:classappend="${activePage == 'categories'} ? 'active'" th:attr="aria-current=${activePage == 'categories' ? 'page' : null}">Danh mục</a>
-<a th:href="@{/suppliers}" th:classappend="${activePage == 'suppliers'} ? 'active'" th:attr="aria-current=${activePage == 'suppliers' ? 'page' : null}">Nhà cung cấp</a>
-<a th:href="@{/recommendations}" th:classappend="${activePage == 'recommendations'} ? 'active'" th:attr="aria-current=${activePage == 'recommendations' ? 'page' : null}">Đề xuất AI</a>
-</nav>
-<form class="header-search" th:action="@{/products}" method="get" role="search"><svg class="icon"><use th:href="@{/images/icons.svg#search}"/></svg><input type="search" name="q" aria-label="Tìm sản phẩm, thương hiệu, nhà cung cấp" placeholder="Tìm sản phẩm, thương hiệu..." th:value="${q}"><button class="sr-only" type="submit">Tìm kiếm</button></form>
-<div class="header-actions"><a class="icon-button favorites-link" th:href="@{/favorites}" aria-label="Sản phẩm yêu thích" th:classappend="${activePage == 'favorites'} ? 'active'"><svg class="icon"><use th:href="@{/images/icons.svg#heart}"/></svg><span class="cart-count" data-favorites-count hidden>0</span></a><a class="icon-button cart-link" th:href="@{/cart}" aria-label="Giỏ nhu cầu mua sắm"><svg class="icon"><use th:href="@{/images/icons.svg#cart}"/></svg><span class="cart-count" data-cart-count hidden>0</span></a><a class="button button-small login-link" th:href="@{/login}">Đăng nhập</a><a class="button button-primary button-small admin-link" th:href="@{/admin}">Admin</a></div>
-</div></header>
-</body></html>
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+    <body>
+        <header th:fragment="header" class="site-header">
+            <a class="skip-link" href="#main-content">Đến nội dung chính</a>
+            <div class="container header-inner">
+                <a th:href="@{/}" class="brand" aria-label="Lakehouse Supplier AI — Trang chủ"
+                    ><span class="brand-icon"
+                        ><svg class="icon"><use th:href="@{/images/icons.svg#bot}" /></svg></span
+                    ><span>Lakehouse<br />Supplier AI</span></a
+                >
+                <button
+                    class="icon-button menu-toggle"
+                    type="button"
+                    aria-label="Mở menu"
+                    aria-expanded="false"
+                    aria-controls="navigation"
+                >
+                    <svg class="icon"><use th:href="@{/images/icons.svg#menu}" /></svg>
+                </button>
+                <nav id="navigation" class="navigation" aria-label="Điều hướng chính">
+                    <a
+                        th:href="@{/}"
+                        th:classappend="${activePage == 'home'} ? 'active'"
+                        th:attr="aria-current=${activePage == 'home' ? 'page' : null}"
+                        >Trang chủ</a
+                    >
+                    <a
+                        th:href="@{/products}"
+                        th:classappend="${activePage == 'products'} ? 'active'"
+                        th:attr="aria-current=${activePage == 'products' ? 'page' : null}"
+                        >Sản phẩm</a
+                    >
+                    <a
+                        th:href="@{/categories}"
+                        th:classappend="${activePage == 'categories'} ? 'active'"
+                        th:attr="aria-current=${activePage == 'categories' ? 'page' : null}"
+                        >Danh mục</a
+                    >
+                    <a
+                        th:href="@{/suppliers}"
+                        th:classappend="${activePage == 'suppliers'} ? 'active'"
+                        th:attr="aria-current=${activePage == 'suppliers' ? 'page' : null}"
+                        >Nhà cung cấp</a
+                    >
+                    <a
+                        th:href="@{/recommendations}"
+                        th:classappend="${activePage == 'recommendations'} ? 'active'"
+                        th:attr="aria-current=${activePage == 'recommendations' ? 'page' : null}"
+                        >Đề xuất AI</a
+                    >
+                </nav>
+                <form class="header-search" th:action="@{/products}" method="get" role="search">
+                    <svg class="icon"><use th:href="@{/images/icons.svg#search}" /></svg
+                    ><input
+                        type="search"
+                        name="q"
+                        aria-label="Tìm sản phẩm, thương hiệu, nhà cung cấp"
+                        placeholder="Tìm sản phẩm, thương hiệu..."
+                        th:value="${q}"
+                    /><button class="sr-only" type="submit">Tìm kiếm</button>
+                </form>
+                <div class="header-actions">
+                    <a
+                        class="icon-button favorites-link"
+                        th:href="@{/favorites}"
+                        aria-label="Sản phẩm yêu thích"
+                        th:classappend="${activePage == 'favorites'} ? 'active'"
+                        ><svg class="icon"><use th:href="@{/images/icons.svg#heart}" /></svg
+                        ><span class="cart-count" data-favorites-count hidden>0</span></a
+                    ><a class="icon-button cart-link" th:href="@{/cart}" aria-label="Giỏ nhu cầu mua sắm"
+                        ><svg class="icon"><use th:href="@{/images/icons.svg#cart}" /></svg
+                        ><span class="cart-count" data-cart-count hidden>0</span></a
+                    ><a class="button button-small login-link" th:href="@{/login}">Đăng nhập</a
+                    ><a class="button button-primary button-small admin-link" th:href="@{/admin}">Admin</a>
+                </div>
+            </div>
+        </header>
+    </body>
+</html>

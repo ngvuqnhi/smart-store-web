@@ -1,1 +1,28 @@
-<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments/head :: head(${pageTitle})}"></head><body><header th:replace="~{fragments/header :: header}"></header><main id="main-content" class="container page-content"><h1>Giỏ nhu cầu mua sắm</h1><p class="notice">Giỏ lưu theo tài khoản, đăng nhập lại vẫn còn. Số lượng là nhu cầu, không giữ hàng hay tạo đơn hàng.</p><div id="cart-empty" class="empty-state panel" hidden><h2>Giỏ hàng của bạn đang trống</h2><a class="button" th:href="@{/products}">Khám phá sản phẩm</a></div><div id="cart-content" class="cart-layout"><div id="cart-items" class="cart-items"></div><aside class="panel cart-summary"><h2>Tóm tắt nhu cầu</h2><p>Số lượng: <strong id="cart-quantity">0</strong></p><p>Tổng giá biết được: <strong id="cart-total">0 ₫</strong></p><p id="cart-incomplete" hidden>Tổng chưa tính các món không khả dụng.</p><p class="muted">Chào bán ngừng hiển thị vẫn được giữ để bạn kiểm tra hoặc xóa.</p></aside></div></main><footer th:replace="~{fragments/footer :: footer}"></footer></body></html>
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+    <body>
+        <header th:replace="~{fragments/header :: header}"></header>
+        <main id="main-content" class="container page-content">
+            <h1>Giỏ nhu cầu mua sắm</h1>
+            <p class="notice">
+                Giỏ lưu theo tài khoản, đăng nhập lại vẫn còn. Số lượng là nhu cầu, không giữ hàng hay tạo đơn hàng.
+            </p>
+            <div id="cart-empty" class="empty-state panel" hidden>
+                <h2>Giỏ hàng của bạn đang trống</h2>
+                <a class="button" th:href="@{/products}">Khám phá sản phẩm</a>
+            </div>
+            <div id="cart-content" class="cart-layout">
+                <div id="cart-items" class="cart-items"></div>
+                <aside class="panel cart-summary">
+                    <h2>Tóm tắt nhu cầu</h2>
+                    <p>Số lượng: <strong id="cart-quantity">0</strong></p>
+                    <p>Tổng giá biết được: <strong id="cart-total">0 ₫</strong></p>
+                    <p id="cart-incomplete" hidden>Tổng chưa tính các món không khả dụng.</p>
+                    <p class="muted">Chào bán ngừng hiển thị vẫn được giữ để bạn kiểm tra hoặc xóa.</p>
+                </aside>
+            </div>
+        </main>
+        <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </body>
+</html>

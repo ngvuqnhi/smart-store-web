@@ -1,0 +1,13 @@
+.git
+.github
+.vscode
+.idea
+.local-m2
+.env
+.env.*
+target
+node_modules
+docs
+scripts
+src/test
+*.ps1

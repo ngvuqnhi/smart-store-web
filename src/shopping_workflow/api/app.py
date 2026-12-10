@@ -14,15 +14,17 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from ..agent import Advisor
 from ..config import load_env, runtime_limits
 
-def _runtime_advisor(model, tools, task_router=None):
+def _runtime_advisor(model, tools, task_router=None, explicit_profile=None):
     limits = runtime_limits()
     return Advisor(model, tools, max_steps=limits.max_steps, max_calls=limits.max_calls,
                    max_history_chars=limits.max_history_chars,
                    max_validation_retries=limits.max_validation_retries,
-                   task_router=task_router)
+                   task_router=task_router,
+                   explicit_profile=explicit_profile)
 
 from ..evidence.factory import build_evidence_search
 from ..evidence.ingest import DocumentFileRepository
+from ..integrations.explicit_profile import build_profile_provider
 from ..integrations.provider import build_model
 from ..tools import FixtureCatalogRepository, ProductTools
 from .store import SessionConflict, SessionNotFound, SessionStore, TurnLease
@@ -37,10 +39,17 @@ class MessageInput(BaseModel):
     expected_version: int = Field(strict=True, ge=0)
 
 
+class SessionCreateInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    subject_id: str | None = Field(default=None, max_length=128,
+                                   description='Web BE subject identifier for explicit profile lookup')
+
+
 class SessionCreated(BaseModel):
     session_id: UUID
     session_token: str
     version: int
+    subject_id: str | None = None
 
 
 class SelectedProduct(BaseModel):
@@ -86,6 +95,7 @@ class SessionSnapshot(BaseModel):
     version: int
     requirements: dict
     busy: bool
+    subject_id: str | None = None
     turns: list[HistoryTurn]
     has_more: bool
     next_after: int
@@ -105,10 +115,9 @@ def create_app(*, store_path=None, advisor_factory=None,
     if repository not in ('fixture', 'gold'):
         raise ValueError('repository must be fixture or gold')
 
-    def default_advisor():
+    def default_advisor(explicit_profile=None):
         load_env()
         if repository == 'gold':
-            import os
             dsn = gold_dsn or os.environ.get('GOLD_PG_DSN')
             if not dsn:
                 raise ValueError('Gold repository requires gold_dsn or $GOLD_PG_DSN')
@@ -119,10 +128,12 @@ def create_app(*, store_path=None, advisor_factory=None,
         if evidence_file:
             repo = DocumentFileRepository(repo, evidence_file)
         limits = runtime_limits()
-        return Advisor(build_model(timeout=limits.timeout_seconds, budget_usd=limits.budget_usd), ProductTools(repo, build_evidence_search(retrieval)),
+        return Advisor(build_model(timeout=limits.timeout_seconds, budget_usd=limits.budget_usd),
+                       ProductTools(repo, build_evidence_search(retrieval)),
                        max_steps=limits.max_steps, max_calls=limits.max_calls,
                        max_history_chars=limits.max_history_chars,
-                       max_validation_retries=limits.max_validation_retries)
+                       max_validation_retries=limits.max_validation_retries,
+                       explicit_profile=explicit_profile)
 
     factory = advisor_factory or default_advisor
 
@@ -146,6 +157,8 @@ def create_app(*, store_path=None, advisor_factory=None,
             app.state.store = PostgresSessionStore(dsn)
         else:
             raise RuntimeError('SESSION_STORE must be sqlite or postgres')
+        # Explicit profile provider (fail-open if not configured)
+        app.state.profile_provider = build_profile_provider()
         yield
 
     app = FastAPI(title='Shopping Advisor API', version='0.1.0', lifespan=lifespan,
@@ -154,7 +167,7 @@ def create_app(*, store_path=None, advisor_factory=None,
         if '*' in cors_origins:
             raise ValueError('Configure explicit CORS origins')
         app.add_middleware(CORSMiddleware, allow_origins=list(cors_origins),
-                           allow_methods=['GET', 'POST', 'DELETE'],
+                           allow_methods=['POST', 'GET', 'DELETE'],
                            allow_headers=['Authorization', 'Content-Type'])
     security = HTTPBearer()
 
@@ -171,12 +184,19 @@ def create_app(*, store_path=None, advisor_factory=None,
 
     @app.get('/health')
     def health():
+        provider_configured = getattr(request_state(app), 'profile_provider', None) is not None
         return {'status': 'ok', 'retrieval': retrieval,
-                'repository': repository, 'is_mock': repository == 'fixture'}
+                'repository': repository, 'is_mock': repository == 'fixture',
+                'profile_provider_configured': provider_configured}
+
+    def request_state(app):
+        return app.state
 
     @app.post('/sessions', status_code=201, response_model=SessionCreated)
-    def create_session(request: Request):
-        return request.app.state.store.create()
+    def create_session(request: Request, body: SessionCreateInput | None = None):
+        subject_id = body.subject_id if body else None
+        result = request.app.state.store.create(subject_id=subject_id)
+        return result
 
     @app.get('/sessions/{session_id}', response_model=SessionSnapshot)
     def read_session(session_id: UUID, request: Request, token: str = Depends(bearer),
@@ -198,13 +218,33 @@ def create_app(*, store_path=None, advisor_factory=None,
             # Identical retry: cached result, no model invocation.
             code = 502 if turn['response'].get('metadata', {}).get('error_code') else 200
             return JSONResponse(status_code=code, content=turn)
+
+        # Fetch explicit profile (fail-open: empty profile on any error)
+        explicit_profile = None
+        profile_version = 0
+        if turn.subject_id:
+            provider = getattr(request.app.state, 'profile_provider', None)
+            if provider:
+                profile_obj, profile_version = provider.fetch(turn.subject_id)
+                # Convert to dict for Advisor
+                explicit_profile = profile_obj.model_dump()
+
         advisor = None
         try:
             try:
-                advisor = factory()
+                advisor = factory(explicit_profile=explicit_profile)
             except ValueError:
                 raise HTTPException(503, 'Advisor configuration unavailable') from None
             response = advisor.respond(body.query, turn.conversation)
+            # Attach profile metadata
+            meta = response.get('metadata', {})
+            if explicit_profile is not None:
+                meta['profile_version'] = profile_version
+                meta['profile_used'] = bool(explicit_profile and any(
+                    explicit_profile.get(k) for k in ('domains', 'preferred_brands', 'preferred_categories')
+                ))
+                meta['profile_policy_version'] = 'explicit-profile-v1'
+            response['metadata'] = meta
             # Validate application boundary even with custom advisor implementations.
             AdvisorOutput.model_validate(response)
             failed = bool(response.get('metadata', {}).get('error_code'))

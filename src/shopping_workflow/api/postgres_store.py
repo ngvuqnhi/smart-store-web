@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS app_sessions (
     requirements JSONB NOT NULL,
     lease_id TEXT,
     busy_until DOUBLE PRECISION,
-    created_at DOUBLE PRECISION NOT NULL
+    created_at DOUBLE PRECISION NOT NULL,
+    subject_id TEXT
 );
 CREATE TABLE IF NOT EXISTS app_turns (
     id BIGSERIAL PRIMARY KEY,
@@ -100,17 +101,17 @@ class PostgresSessionStore:
             raise SessionNotFound()
         return row
 
-    def create(self):
+    def create(self, subject_id: str | None = None):
         session_id, token = str(uuid4()), secrets.token_urlsafe(32)
         with self._connect() as db:
             with db.cursor() as cursor:
                 cursor.execute(
-                    'INSERT INTO app_sessions(id,token_hash,messages,requirements,created_at) '
-                    'VALUES(%s,%s,%s::jsonb,%s::jsonb,%s)',
+                    'INSERT INTO app_sessions(id,token_hash,messages,requirements,created_at,subject_id) '
+                    'VALUES(%s,%s,%s::jsonb,%s::jsonb,%s,%s)',
                     (session_id, self._digest(token), json.dumps([]),
-                     json.dumps(empty_requirements()), time.time()),
+                     json.dumps(empty_requirements()), time.time(), subject_id),
                 )
-        return dict(session_id=session_id, session_token=token, version=0)
+        return dict(session_id=session_id, session_token=token, version=0, subject_id=subject_id)
 
     def read(self, session_id, token, after=0, limit=50):
         if after < 0 or not 1 <= limit <= 100:
@@ -130,6 +131,7 @@ class PostgresSessionStore:
             version=row['version'],
             requirements=row['requirements'],
             busy=bool(row['lease_id'] and row['busy_until'] > time.time()),
+            subject_id=row['subject_id'],
             turns=[dict(id=t['id'], request_id=t['request_id'], query=t['query'],
                         result=t['result'], created_at=t['created_at']) for t in page],
             has_more=len(turns) > limit,
@@ -161,6 +163,7 @@ class PostgresSessionStore:
         return TurnLease(
             session_id, lease_id, request_id, query, row['version'],
             _conversation(row['messages'], row['requirements']),
+            subject_id=row['subject_id'],
         )
 
     def complete(self, lease, response, commit_state):
@@ -203,3 +206,4 @@ class PostgresSessionStore:
                 if row['lease_id'] and row['busy_until'] > time.time():
                     raise SessionConflict('Cannot delete a session while processing a message')
                 cursor.execute('DELETE FROM app_sessions WHERE id=%s', (session_id,))
+

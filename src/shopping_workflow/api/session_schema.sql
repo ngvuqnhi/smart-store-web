@@ -8,7 +8,8 @@ CREATE TABLE IF NOT EXISTS app_sessions (
     requirements JSONB NOT NULL,
     lease_id TEXT,
     busy_until DOUBLE PRECISION,
-    created_at DOUBLE PRECISION NOT NULL
+    created_at DOUBLE PRECISION NOT NULL,
+    subject_id TEXT  -- nullable, set at session creation from Web BE
 );
 
 CREATE TABLE IF NOT EXISTS app_turns (

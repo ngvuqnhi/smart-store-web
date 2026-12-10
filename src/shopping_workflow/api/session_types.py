@@ -19,3 +19,4 @@ class TurnLease:
     query: str
     version: int
     conversation: Any
+    subject_id: str | None = None

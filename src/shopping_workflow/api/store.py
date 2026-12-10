@@ -29,7 +29,8 @@ class SessionStore:
                     id TEXT PRIMARY KEY, token_hash TEXT NOT NULL,
                     version INTEGER NOT NULL DEFAULT 0,
                     messages TEXT NOT NULL, requirements TEXT NOT NULL,
-                    lease_id TEXT, busy_until REAL, created_at REAL NOT NULL
+                    lease_id TEXT, busy_until REAL, created_at REAL NOT NULL,
+                    subject_id TEXT
                 );
                 CREATE TABLE IF NOT EXISTS turns (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -61,12 +62,12 @@ class SessionStore:
             raise SessionNotFound()
         return row
 
-    def create(self):
+    def create(self, subject_id: str | None = None):
         session_id, token = str(uuid4()), secrets.token_urlsafe(32)
         with self._connect() as db:
-            db.execute('INSERT INTO sessions(id,token_hash,messages,requirements,created_at) VALUES(?,?,?,?,?)',
-                       (session_id, self._digest(token), '[]', json.dumps(empty_requirements()), time.time()))
-        return dict(session_id=session_id, session_token=token, version=0)
+            db.execute('INSERT INTO sessions(id,token_hash,messages,requirements,created_at,subject_id) VALUES(?,?,?,?,?,?)',
+                       (session_id, self._digest(token), '[]', json.dumps(empty_requirements()), time.time(), subject_id))
+        return dict(session_id=session_id, session_token=token, version=0, subject_id=subject_id)
 
     def read(self, session_id, token, after=0, limit=50):
         if after < 0 or not 1 <= limit <= 100:
@@ -79,6 +80,7 @@ class SessionStore:
         return dict(session_id=session_id, version=row['version'],
                     requirements=json.loads(row['requirements']),
                     busy=bool(row['lease_id'] and row['busy_until'] > time.time()),
+                    subject_id=row['subject_id'],
                     turns=[dict(id=t['id'], request_id=t['request_id'], query=t['query'],
                                 result=json.loads(t['result']), created_at=t['created_at']) for t in page],
                     has_more=len(turns)>limit, next_after=page[-1]['id'] if page else after)
@@ -104,7 +106,8 @@ class SessionStore:
             from ..agent.advisor import Conversation
             return TurnLease(session_id, lease_id, request_id, query, row['version'],
                              Conversation(messages=json.loads(row['messages']),
-                                          requirements=json.loads(row['requirements'])))
+                                          requirements=json.loads(row['requirements'])),
+                             subject_id=row['subject_id'])
 
     def complete(self, lease, response, commit_state):
         envelope = dict(request_id=lease.request_id, version=lease.version+1, response=response)
@@ -134,3 +137,4 @@ class SessionStore:
             if row['lease_id'] and row['busy_until'] > time.time():
                 raise SessionConflict('Cannot delete a session while processing a message')
             db.execute('DELETE FROM sessions WHERE id=?', (session_id,))
+

@@ -79,7 +79,12 @@ test('onboarding vẽ 4 câu hỏi dạng thẻ; lĩnh vực chọn trước là
     const page = surveyPage();
     try {
         await until(() => page.tile('domains', 'education'));
-        assert.equal(page.document.querySelectorAll('section[hidden]').length, 0);
+        assert.equal(page.document.querySelectorAll('section[hidden]').length, 3, 'mỗi lần chỉ hiện một câu');
+        assert.ok(page.tile('domains', 'education').querySelector('.choice-visual.tone-1'), 'có ô màu phía trên chữ');
+        assert.ok(
+            page.tile('preferred_brands', 'dell').querySelector('.choice-letter'),
+            'thương hiệu dùng chữ cái đầu',
+        );
         assert.equal(page.document.querySelector('[data-loading]'), null);
         assert.match(page.tile('preferred_categories', 'laptop').textContent, /1\.200 sản phẩm/);
         page.tile('domains', 'gaming').click();
@@ -250,6 +255,58 @@ test('sau đăng nhập không có trang trước: admin vào quản trị, khá
         assert.equal(landing({role: 'CUSTOMER', explicitProfileCompleted: false}), '/onboarding');
         assert.equal(landing({role: 'CUSTOMER', explicitProfileCompleted: true}), '/');
         assert.equal(landing({role: 'CUSTOMER'}), '/');
+    } finally {
+        page.close();
+    }
+});
+
+test('khảo sát từng bước: thanh tiến trình, chưa chọn lĩnh vực thì không sang câu 2, nút Hoàn tất ở câu cuối', async () => {
+    const html = `<main data-preferences-mode="onboarding"><form id="preferences-form"><p data-loading>Đang tải</p>
+        <div data-progress hidden><span data-progress-label></span><span data-progress-hint></span>
+        <div data-progress-track><span data-progress-bar></span></div>
+        <button type="button" data-step="0"></button><button type="button" data-step="1"></button>
+        <button type="button" data-step="2"></button><button type="button" data-step="3"></button></div>
+        ${question('domains')}${question('preferred_categories')}${question('preferred_brands')}${question('budget_band')}
+        <p class="form-status"></p><button type="button" data-prev hidden></button>
+        <button type="button" data-next hidden></button><button type="submit" data-submit>Hoàn tất</button></form></main>`;
+    const page = load({
+        html,
+        user: customer,
+        url: 'http://localhost/onboarding',
+        route: r => {
+            if (r.path === '/api/v1/me/explicit-profile/options') return json(200, options);
+            if (r.path === '/api/v1/me/explicit-profile') return json(200, empty);
+            return undefined;
+        },
+        scripts: ['preferences.js'],
+    });
+    const $ = selector => page.document.querySelector(selector);
+    const visible = () =>
+        [...page.document.querySelectorAll('section[data-question]')].find(s => !s.hidden).dataset.question;
+    try {
+        await until(() => !$('[data-progress]').hidden);
+        assert.equal($('[data-progress-label]').textContent, 'Câu 1/4');
+        assert.equal($('[data-progress-bar]').style.width, '25%');
+        assert.equal($('[data-prev]').hidden, true);
+        assert.equal($('[data-submit]').hidden, true);
+        assert.equal($('[data-step="2"]').disabled, true, 'onboarding chưa mở câu chưa tới');
+        $('[data-next]').click();
+        assert.equal(visible(), 'domains');
+        assert.match($('.form-status').textContent, /ít nhất 1 lĩnh vực/);
+        page.document.querySelector('[data-question="domains"] .choice-tile[data-code="gaming"]').click();
+        $('[data-next]').click();
+        assert.equal(visible(), 'preferred_categories');
+        assert.equal($('[data-progress-label]').textContent, 'Câu 2/4');
+        assert.equal($('[data-prev]').hidden, false);
+        $('[data-next]').click();
+        $('[data-next]').click();
+        assert.equal(visible(), 'budget_band');
+        assert.equal($('[data-progress-bar]').style.width, '100%');
+        assert.equal($('[data-next]').hidden, true);
+        assert.equal($('[data-submit]').hidden, false);
+        $('[data-step="0"]').click();
+        assert.equal(visible(), 'domains');
+        assert.ok($('[data-step="3"]').classList.contains('is-done'));
     } finally {
         page.close();
     }

@@ -2,6 +2,8 @@
 // Khảo sát sở thích mua sắm (onboarding, sửa ở trang cá nhân) và phần tóm tắt câu trả lời.
 (async () => {
     const api = window.storeApi;
+    const TONES = 6;
+    const FALLBACK_ICONS = {preferred_categories: 'store', budget_band: 'wallet'};
     try {
         await api.ready;
         if (api.state.user?.role !== 'CUSTOMER') return;
@@ -82,13 +84,21 @@
             if (field === 'budget_band') return '';
             return option.product_count ? option.product_count.toLocaleString('vi-VN') + ' sản phẩm' : '';
         }
-        function tile(field, option) {
+        // Ô màu phía trên chữ: icon của lựa chọn, thương hiệu thì chữ cái đầu; màu xoay vòng theo thứ tự.
+        function visual(field, option, index) {
+            const box = api.element('span', undefined, 'choice-visual tone-' + ((index % TONES) + 1));
+            box.setAttribute('aria-hidden', 'true');
+            const icon = option.icon || FALLBACK_ICONS[field];
+            if (icon) box.append(api.icon(icon, 'icon choice-icon'));
+            else box.append(api.element('span', (option.label || '?').trim().charAt(0).toUpperCase(), 'choice-letter'));
+            return box;
+        }
+        function tile(field, option, index) {
             const button = api.element('button', undefined, 'choice-tile');
             button.type = 'button';
             button.dataset.code = option.code;
             button.setAttribute('aria-pressed', 'false');
-            if (option.icon) button.append(api.icon(option.icon, 'icon choice-icon'));
-            button.append(api.element('span', option.label, 'choice-label'));
+            button.append(visual(field, option, index), api.element('span', option.label, 'choice-label'));
             const detail = meta(field, option);
             if (detail) button.append(api.element('span', detail, 'choice-meta'));
             button.append(api.element('span', '', 'choice-badge'));
@@ -133,19 +143,92 @@
         }
         for (const [field, question] of Object.entries(questions)) {
             const section = form.querySelector('[data-question="' + field + '"]');
-            section.querySelector('[data-choices]').replaceChildren(...question.options.map(o => tile(field, o)));
-            section.hidden = false;
+            section
+                .querySelector('[data-choices]')
+                .replaceChildren(...question.options.map((option, index) => tile(field, option, index)));
         }
         form.querySelector('[data-loading]').remove();
         render();
+
+        // Mỗi lần một câu: thanh tiến trình, nút Quay lại/Tiếp tục. Trang sửa nhảy được tới câu bất kỳ và lưu lúc nào
+        // cũng được; onboarding chỉ mở các câu đã tới.
+        const fields = Object.keys(questions);
+        const sections = fields.map(field => form.querySelector('[data-question="' + field + '"]'));
+        const progress = form.querySelector('[data-progress]');
+        const prev = form.querySelector('[data-prev]');
+        const next = form.querySelector('[data-next]');
+        const stepButtons = [...form.querySelectorAll('[data-step]')];
         const submit = form.querySelector('[data-submit]');
+        // Trang sửa: Lưu là nút chính, Tiếp tục là nút phụ; onboarding thì ngược lại.
+        next?.classList.toggle('button-primary', onboarding);
+        let step = 0;
+        let reached = onboarding ? 0 : fields.length - 1;
+        function show(index, focus) {
+            step = index;
+            reached = Math.max(reached, index);
+            sections.forEach((section, i) => {
+                section.hidden = i !== index;
+            });
+            const last = index === fields.length - 1;
+            if (progress) {
+                progress.hidden = false;
+                progress.querySelector('[data-progress-label]').textContent =
+                    'Câu ' + (index + 1) + '/' + fields.length;
+                progress.querySelector('[data-progress-hint]').textContent = last
+                    ? 'Câu cuối'
+                    : 'Còn ' + (fields.length - 1 - index) + ' câu';
+                progress.querySelector('[data-progress-bar]').style.width = ((index + 1) / fields.length) * 100 + '%';
+                progress.querySelector('[data-progress-track]').setAttribute('aria-valuenow', String(index + 1));
+            }
+            stepButtons.forEach((button, i) => {
+                button.disabled = i > reached;
+                button.classList.toggle('is-done', i <= reached && i !== index);
+                if (i === index) button.setAttribute('aria-current', 'step');
+                else button.removeAttribute('aria-current');
+            });
+            if (prev) prev.hidden = index === 0;
+            if (next) next.hidden = last;
+            submit.hidden = onboarding && !last;
+            if (focus) {
+                const heading = sections[index].querySelector('h2');
+                heading?.setAttribute('tabindex', '-1');
+                heading?.focus({preventScroll: true});
+                form.scrollIntoView?.({block: 'start', behavior: 'smooth'});
+            }
+        }
+        function canLeave(index) {
+            if (fields[index] === 'domains' && !selected.domains.length) {
+                api.formStatus(form, 'Chọn ít nhất 1 lĩnh vực để tiếp tục.', 'error');
+                return false;
+            }
+            return true;
+        }
+        prev?.addEventListener('click', () => {
+            api.formStatus(form, '', '');
+            show(step - 1, true);
+        });
+        next?.addEventListener('click', () => {
+            if (!canLeave(step)) return;
+            api.formStatus(form, '', '');
+            show(step + 1, true);
+        });
+        stepButtons.forEach((button, i) =>
+            button.addEventListener('click', () => {
+                if (i > step && !canLeave(step)) return;
+                api.formStatus(form, '', '');
+                show(i, true);
+            }),
+        );
+        show(0, false);
         form.addEventListener('submit', async event => {
             event.preventDefault();
             if (!selected.domains.length) {
+                show(0, true);
                 api.formStatus(form, 'Chọn ít nhất 1 lĩnh vực ở câu 1.', 'error');
                 return;
             }
             if (!selected.budget_band.length) {
+                show(fields.length - 1, true);
                 api.formStatus(form, 'Chọn một khoảng ngân sách ở câu 4 (có thể chọn "Chưa xác định").', 'error');
                 return;
             }

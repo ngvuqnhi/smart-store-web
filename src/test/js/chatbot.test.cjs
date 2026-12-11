@@ -278,7 +278,7 @@ test('trong lúc chờ AI: hiện ngay câu vừa hỏi và dòng đang xử lý
     }
 });
 
-test('câu trả lời AI: in đậm, các bước đã làm và thẻ gợi ý tìm theo tên; không chèn HTML lạ', async () => {
+test('câu trả lời AI: in đậm, các bước đã làm và bảng sản phẩm tìm theo tên; không chèn HTML lạ', async () => {
     const page = load({
         html: chatHtml,
         user: customer,
@@ -316,7 +316,7 @@ test('câu trả lời AI: in đậm, các bước đã làm và thẻ gợi ý 
         await settle();
         page.document.getElementById('chatbot-input').value = 'Laptop dưới 20 triệu';
         page.document.getElementById('chatbot-form').requestSubmit();
-        await until(() => page.document.querySelector('.chatbot-product'));
+        await until(() => page.document.querySelector('.chatbot-table'));
         const answer = page.document.querySelectorAll('.chatbot-message')[1];
         assert.equal(answer.querySelector('.chatbot-text strong').textContent, 'Laptop A');
         assert.equal(answer.querySelector('img'), null);
@@ -326,11 +326,23 @@ test('câu trả lời AI: in đậm, các bước đã làm và thẻ gợi ý 
             [...answer.querySelectorAll('.chatbot-steps li')].map(li => li.textContent),
             ['Đã cập nhật yêu cầu', 'Đã tổng hợp câu trả lời'],
         );
-        const card = answer.querySelector('.chatbot-product');
-        assert.match(card.textContent, /18\.299\.000 ₫ · Còn hàng/);
-        assert.match(card.textContent, /RAM 16 GB · 14 inch/);
-        assert.match(card.textContent, /Lưu ý: Hãng ít phổ biến/);
-        assert.equal(card.querySelector('a').getAttribute('href'), '/products?q=Laptop%20A%2016GB');
+        const table = answer.querySelector('.chatbot-table');
+        assert.deepEqual(
+            [...table.querySelectorAll('thead th')].map(th => th.textContent),
+            ['Sản phẩm', 'Giá', 'Cấu hình'],
+        );
+        const row = table.querySelector('.chatbot-row');
+        assert.match(row.querySelector('.chatbot-cell-price').textContent, /18\.299\.000 ₫Còn hàng/);
+        assert.deepEqual(
+            [...row.querySelectorAll('.chatbot-cell-specs span')].map(span => span.textContent),
+            ['RAM 16 GB', '14 inch'],
+        );
+        assert.match(
+            table.querySelector('.chatbot-row-note').textContent,
+            /Vì sao: Nhẹ, đủ RAMLưu ý: Hãng ít phổ biến/,
+        );
+        assert.equal(row.querySelector('a').getAttribute('href'), '/products?q=Laptop%20A%2016GB');
+        assert.ok(page.document.getElementById('chatbot-panel').classList.contains('has-table'), 'khung chat mở rộng');
     } finally {
         page.close();
     }

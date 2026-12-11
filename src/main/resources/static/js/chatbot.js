@@ -27,26 +27,60 @@
             }
             return box;
         }
-        function suggestion(product) {
-            const card = api.element('article', undefined, 'chatbot-product');
-            const name = api.element('strong', product.name || 'Sản phẩm', 'chatbot-product-name');
-            name.title = product.name || '';
-            card.append(name);
-            const meta = [
-                product.price != null ? api.money(product.price) : null,
-                api.availability(product.availability) || null,
-            ].filter(Boolean);
-            if (meta.length) card.append(api.element('p', meta.join(' · '), 'chatbot-product-price'));
-            if (product.specs?.length) card.append(api.element('p', product.specs.join(' · '), 'muted'));
-            if (product.reason) card.append(api.element('p', product.reason));
-            if (product.limitations?.length) {
-                card.append(api.element('p', 'Lưu ý: ' + product.limitations.join('; '), 'chatbot-product-limit'));
+        // Sản phẩm AI gợi ý dạng bảng: mỗi máy một dòng (tên, giá, cấu hình), dòng phụ ghi lý do và lưu ý.
+        function suggestionTable(products) {
+            const wrap = api.element('div', undefined, 'chatbot-table-wrap');
+            const table = api.element('table', undefined, 'chatbot-table');
+            table.append(api.element('caption', 'Sản phẩm gợi ý (' + products.length + ')'));
+            const head = api.element('tr');
+            for (const label of ['Sản phẩm', 'Giá', 'Cấu hình']) {
+                const th = api.element('th', label);
+                th.scope = 'col';
+                head.append(th);
             }
-            // Mã sản phẩm của AI chưa khớp mã của cửa hàng nên dẫn sang trang tìm kiếm theo tên.
-            const find = api.element('a', 'Tìm trên cửa hàng', 'text-link');
-            find.href = '/products?q=' + encodeURIComponent(product.name || '');
-            card.append(find);
-            return card;
+            const thead = api.element('thead');
+            thead.append(head);
+            const body = api.element('tbody');
+            products.forEach((product, index) => {
+                const row = api.element('tr', undefined, 'chatbot-row');
+                const name = api.element('th', undefined, 'chatbot-cell-name');
+                name.scope = 'row';
+                // Mã sản phẩm của AI chưa khớp mã của cửa hàng nên dẫn sang trang tìm kiếm theo tên.
+                const link = api.element('a', product.name || 'Sản phẩm', 'chatbot-product-name');
+                link.href = '/products?q=' + encodeURIComponent(product.name || '');
+                link.title = 'Tìm trên cửa hàng: ' + (product.name || '');
+                const label = api.element('div', undefined, 'chatbot-name');
+                label.append(link);
+                if (product.brand) label.append(api.element('small', product.brand, 'muted'));
+                const nameCell = api.element('div', undefined, 'chatbot-name-cell');
+                nameCell.append(api.element('span', String(index + 1), 'chatbot-rank'), label);
+                name.append(nameCell);
+                const price = api.element('td', undefined, 'chatbot-cell-price');
+                price.append(api.element('strong', product.price != null ? api.money(product.price) : 'Chưa có giá'));
+                const stock = api.availability(product.availability);
+                if (stock) price.append(api.element('small', stock, 'muted'));
+                const specs = api.element('td', undefined, 'chatbot-cell-specs');
+                if (product.specs?.length) for (const spec of product.specs) specs.append(api.element('span', spec));
+                else specs.append(api.element('span', '—', 'muted'));
+                row.append(name, price, specs);
+                body.append(row);
+                if (product.reason || product.limitations?.length) {
+                    const noteRow = api.element('tr', undefined, 'chatbot-row-note');
+                    const cell = api.element('td');
+                    cell.colSpan = 3;
+                    if (product.reason) cell.append(api.element('p', 'Vì sao: ' + product.reason));
+                    if (product.limitations?.length) {
+                        cell.append(
+                            api.element('p', 'Lưu ý: ' + product.limitations.join('; '), 'chatbot-product-limit'),
+                        );
+                    }
+                    noteRow.append(cell);
+                    body.append(noteRow);
+                }
+            });
+            table.append(thead, body);
+            wrap.append(table);
+            return wrap;
         }
         function detailsBlock(details) {
             const nodes = [];
@@ -58,11 +92,7 @@
                 steps.append(list);
                 nodes.push(steps);
             }
-            if (details.products?.length) {
-                const list = api.element('div', undefined, 'chatbot-products');
-                for (const product of details.products) list.append(suggestion(product));
-                nodes.push(list);
-            }
+            if (details.products?.length) nodes.push(suggestionTable(details.products));
             return nodes;
         }
         function messageRow(message) {
@@ -81,6 +111,7 @@
         const quick = document.getElementById('chatbot-quick');
         function syncQuick() {
             if (quick) quick.hidden = Boolean(log.querySelector('.chatbot-message'));
+            panel.classList.toggle('has-table', Boolean(log.querySelector('.chatbot-table')));
         }
         function render(messages) {
             log.replaceChildren(...messages.map(messageRow));

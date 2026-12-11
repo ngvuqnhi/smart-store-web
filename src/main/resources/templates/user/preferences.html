@@ -6,28 +6,47 @@
         <main id="main-content" class="container page-content preferences-page" th:attr="data-preferences-mode=${mode}">
             <a class="back-link" href="/profile" th:if="${mode == 'edit'}">← Trang cá nhân</a>
             <div class="preferences-head">
-                <p class="preferences-kicker" th:if="${mode != 'edit'}">Bước cuối khi tạo tài khoản</p>
-                <h1 th:text="${mode == 'edit'} ? 'Sở thích mua sắm' : 'Cho chúng tôi biết bạn quan tâm gì'">
-                    Sở thích mua sắm
+                <h1
+                    class="preferences-kicker"
+                    th:text="${mode == 'edit'} ? 'Sở thích mua sắm' : 'Bước cuối khi tạo tài khoản'"
+                >
+                    Bước cuối khi tạo tài khoản
                 </h1>
                 <p class="muted" th:if="${mode != 'edit'}">
-                    4 câu hỏi nhanh giúp trợ lý hỏi đúng điều bạn cần và gợi ý sát nhu cầu hơn. Bạn sửa lại được bất cứ
-                    lúc nào ở Trang cá nhân.
+                    4 câu hỏi nhanh giúp trợ lý gợi ý sát nhu cầu hơn. Bạn sửa lại được bất cứ lúc nào ở Trang cá nhân.
                 </p>
                 <p class="muted" th:if="${mode == 'edit'}">
                     Chọn lại câu trả lời rồi bấm Lưu. Thay đổi áp dụng từ lượt tư vấn tiếp theo.
                 </p>
-                <p class="notice preferences-note">
-                    Đây là gợi ý cho trợ lý, không phải bộ lọc: điều bạn nói khi chat luôn được ưu tiên hơn.
-                </p>
             </div>
-            <form id="preferences-form" novalidate>
+            <form id="preferences-form" class="survey-card" novalidate>
                 <p class="preferences-loading muted" data-loading>Đang tải câu hỏi…</p>
+                <div class="survey-progress" data-progress hidden>
+                    <div class="survey-progress-head">
+                        <span data-progress-label>Câu 1/4</span>
+                        <span class="muted" data-progress-hint></span>
+                    </div>
+                    <div
+                        class="survey-progress-track"
+                        role="progressbar"
+                        aria-label="Tiến độ khảo sát"
+                        aria-valuemin="1"
+                        aria-valuemax="4"
+                        aria-valuenow="1"
+                        data-progress-track
+                    >
+                        <span class="survey-progress-bar" data-progress-bar></span>
+                    </div>
+                    <ol class="survey-steps" data-steps>
+                        <li><button type="button" data-step="0">Lĩnh vực</button></li>
+                        <li><button type="button" data-step="1">Danh mục</button></li>
+                        <li><button type="button" data-step="2">Thương hiệu</button></li>
+                        <li><button type="button" data-step="3">Ngân sách</button></li>
+                    </ol>
+                </div>
                 <section class="preference-question" data-question="domains" aria-labelledby="question-domains" hidden>
                     <div class="question-head">
-                        <h2 id="question-domains">
-                            <span class="question-number">1</span>Bạn dùng thiết bị chủ yếu cho việc gì?
-                        </h2>
+                        <h2 id="question-domains">Bạn dùng thiết bị chủ yếu cho việc gì?</h2>
                         <p class="muted">Chọn 1–2 lĩnh vực. Lựa chọn đầu tiên là lĩnh vực chính.</p>
                         <span class="question-count" data-count aria-live="polite"></span>
                     </div>
@@ -40,18 +59,11 @@
                     hidden
                 >
                     <div class="question-head">
-                        <h2 id="question-categories">
-                            <span class="question-number">2</span>Bạn hay tìm loại sản phẩm nào?
-                        </h2>
-                        <p class="muted">Chọn tối đa 4, có thể bỏ trống.</p>
+                        <h2 id="question-categories">Bạn hay tìm loại sản phẩm nào?</h2>
+                        <p class="muted">Chọn tối đa 4, có thể bỏ qua.</p>
                         <span class="question-count" data-count aria-live="polite"></span>
                     </div>
-                    <div
-                        class="choice-grid is-compact"
-                        data-choices
-                        role="group"
-                        aria-labelledby="question-categories"
-                    ></div>
+                    <div class="choice-grid" data-choices role="group" aria-labelledby="question-categories"></div>
                 </section>
                 <section
                     class="preference-question"
@@ -60,21 +72,14 @@
                     hidden
                 >
                     <div class="question-head">
-                        <h2 id="question-brands">
-                            <span class="question-number">3</span>Bạn muốn ưu tiên thương hiệu nào?
-                        </h2>
+                        <h2 id="question-brands">Bạn muốn ưu tiên thương hiệu nào?</h2>
                         <p class="muted">
-                            Chọn tối đa 3, có thể bỏ trống. Thương hiệu ưu tiên chỉ được cộng điểm nhẹ, không loại sản
+                            Chọn tối đa 3, có thể bỏ qua. Thương hiệu ưu tiên chỉ được cộng điểm nhẹ, không loại sản
                             phẩm khác.
                         </p>
                         <span class="question-count" data-count aria-live="polite"></span>
                     </div>
-                    <div
-                        class="choice-grid is-compact"
-                        data-choices
-                        role="group"
-                        aria-labelledby="question-brands"
-                    ></div>
+                    <div class="choice-grid" data-choices role="group" aria-labelledby="question-brands"></div>
                 </section>
                 <section
                     class="preference-question"
@@ -83,23 +88,18 @@
                     hidden
                 >
                     <div class="question-head">
-                        <h2 id="question-budget">
-                            <span class="question-number">4</span>Ngân sách bạn thường nhắm tới?
-                        </h2>
+                        <h2 id="question-budget">Ngân sách bạn thường nhắm tới?</h2>
                         <p class="muted">
                             Chọn một khoảng để tham khảo, không giới hạn kết quả. Chưa chắc thì chọn "Chưa xác định".
                         </p>
                         <span class="question-count" data-count aria-live="polite"></span>
                     </div>
-                    <div
-                        class="choice-grid is-compact"
-                        data-choices
-                        role="group"
-                        aria-labelledby="question-budget"
-                    ></div>
+                    <div class="choice-grid" data-choices role="group" aria-labelledby="question-budget"></div>
                 </section>
                 <div class="preferences-actions">
                     <p class="form-status" role="status"></p>
+                    <button class="button" type="button" data-prev hidden>Quay lại</button>
+                    <button class="button button-primary" type="button" data-next hidden>Tiếp tục</button>
                     <button
                         class="button button-primary"
                         type="submit"
@@ -109,6 +109,9 @@
                         Lưu
                     </button>
                 </div>
+                <p class="survey-note muted">
+                    Đây là gợi ý cho trợ lý, không phải bộ lọc: điều bạn nói khi chat luôn được ưu tiên hơn.
+                </p>
             </form>
         </main>
         <footer th:replace="~{fragments/footer :: footer}"></footer>

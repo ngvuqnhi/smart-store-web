@@ -70,7 +70,7 @@ Chỉ mục: unique `lower(users.email)`, unique `users(phone) WHERE phone IS NO
 ## Quyết định dữ liệu
 
 - **Tiền** dùng `NUMERIC(19,2)` cho `price_snapshot` và `max_budget`; không dùng FLOAT/DOUBLE. NULL là chưa biết, không thay bằng 0.
-- **Đề xuất lưu cả đầu vào và đầu ra.** `preferences` là JSON object (brand/ram/storage). `personalized` hiện luôn false; đề xuất chọn bằng bộ lọc nên `score` NULL và trạng thái `FALLBACK`.
+- **Đề xuất lưu cả đầu vào và đầu ra.** `preferences` là JSON object (brand/ram/storage). `status` là `AI` (trợ lý AI chọn) hoặc `FALLBACK` (lọc theo điều kiện); `personalized` true khi AI chọn cho tài khoản đã làm khảo sát; `score` hiện NULL; `reason` lưu lý do và lưu ý của AI hoặc lý do của bộ lọc.
 - **Sự kiện lưu bền vững** cho lịch sử hoạt động; `synced_at` đánh dấu đã gửi cho nhóm dữ liệu, không có nghĩa phải xóa. Click sang nhà bán không phải đơn hàng.
 - **Mã xác thực không lưu dạng đọc được:** chỉ lưu bản băm, hết hạn 10 phút, tối đa 5 lần nhập sai, chờ 60 giây mới gửi lại, tối đa 5 mã mỗi giờ cho mỗi mục đích.
 - **Phiên đăng nhập** là hạ tầng ứng dụng (Spring Security, trong bộ nhớ, 30 phút), không có bảng session.

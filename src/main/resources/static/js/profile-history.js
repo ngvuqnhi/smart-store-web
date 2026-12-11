@@ -128,7 +128,10 @@
     /** Một lần xin đề xuất: tóm tắt danh mục, ngân sách; bấm để tải và mở danh sách sản phẩm đã gợi ý. */
     function recommendationItem(request) {
         const budget = request.max_budget == null ? 'mọi mức giá' : 'tối đa ' + api.money(request.max_budget);
-        const meta = [api.dateTime(request.requested_at), request.item_count + ' gợi ý'];
+        const meta = [
+            api.dateTime(request.requested_at),
+            request.item_count + (request.status === 'AI' ? ' gợi ý của trợ lý AI' : ' gợi ý'),
+        ];
         if (request.needs_text) meta.push('“' + request.needs_text + '”');
         const category =
             request.category_name || (request.category_id ? 'Danh mục không còn trong catalog' : 'Mọi danh mục');

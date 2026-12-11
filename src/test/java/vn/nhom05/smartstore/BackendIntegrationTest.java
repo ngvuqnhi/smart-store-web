@@ -10,8 +10,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,6 +48,9 @@ class BackendIntegrationTest {
 
     @Autowired
     CatalogService catalog;
+
+    @Autowired
+    vn.nhom05.smartstore.chatbot.repository.ChatRepository chats;
 
     record Login(String email, String id, MockHttpSession session) {}
 
@@ -95,6 +100,49 @@ class BackendIntegrationTest {
 
     String available() {
         return catalog.product(laptopId()).bestOffer().id();
+    }
+
+    @Test
+    void assistantDetailsSurviveInTheDatabaseWithoutAiGoldKeys() {
+        java.util.UUID user = db.queryForObject(
+                "SELECT id FROM app.users WHERE lower(email)=lower(?)",
+                java.util.UUID.class,
+                vn.nhom05.smartstore.user.service.AccountService.DEMO_CUSTOMER_EMAIL);
+        java.util.UUID conversation = java.util.UUID.randomUUID();
+        chats.createConversation(conversation, user, "Lưu details");
+        var product = new vn.nhom05.smartstore.chatbot.dto.AssistantDetails.SuggestedProduct(
+                "Laptop A",
+                "A",
+                new java.math.BigDecimal("12190000"),
+                "IN_STOCK",
+                java.util.List.of("RAM 8 GB"),
+                "Nhẹ",
+                java.util.List.of("Pin chưa rõ"),
+                "a".repeat(64),
+                "b".repeat(64),
+                "55792",
+                "30569");
+        var details = new vn.nhom05.smartstore.chatbot.dto.AssistantDetails(
+                "recommended", java.util.List.of("Đã tìm sản phẩm"), java.util.List.of(product));
+        chats.insertMessage(java.util.UUID.randomUUID(), conversation, 1, "USER", "Laptop", null, null);
+        chats.insertMessage(java.util.UUID.randomUUID(), conversation, 2, "ASSISTANT", "Có 1 mẫu", "m", details);
+
+        var messages = chats.messages(conversation);
+        assertThat(messages.get(0).details()).isNull();
+        var saved = messages.get(1).details();
+        assertThat(saved.status()).isEqualTo("recommended");
+        assertThat(saved.steps()).containsExactly("Đã tìm sản phẩm");
+        var stored = saved.products().getFirst();
+        assertThat(stored.productId()).isEqualTo("55792");
+        assertThat(stored.offerId()).isEqualTo("30569");
+        assertThat(stored.price()).isEqualByComparingTo("12190000");
+        assertThat(stored.limitations()).containsExactly("Pin chưa rõ");
+        assertThat(stored.aiProductId()).as("khoá Gold không lưu").isNull();
+        assertThat(db.queryForObject(
+                        "SELECT details::text FROM app.chat_messages WHERE conversation_id=? AND sequence_no=2",
+                        String.class,
+                        conversation))
+                .doesNotContain("a".repeat(64));
     }
 
     @Test
@@ -458,6 +506,42 @@ class BackendIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"preferences\":{\"brand\":\"!!!\"}}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void filterRecommendationReadsTheCategoryFromNeedsAndPrefersModelsThatUseTheBudget() throws Exception {
+        var response = read(mvc.perform(post("/api/v1/recommendations")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"maxBudget\":\"30000000\",\"needsText\":\"Cần máy tính xách tay cho sinh viên\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("FALLBACK"))
+                .andExpect(jsonPath("$.modelVersion").value("budget-filter-v2"))
+                .andExpect(jsonPath("$.note").value(containsString("nhận ra từ nhu cầu")))
+                .andReturn());
+        var items = response.get("items");
+        assertThat(items.size()).isPositive();
+        Set<String> products = new HashSet<>();
+        BigDecimal floor = new BigDecimal("18000000");
+        boolean belowFloorSeen = false;
+        for (var item : items) {
+            var product = catalog.product(item.get("productId").asText());
+            assertThat(product.categoryId()).isEqualTo("2");
+            assertThat(products.add(item.get("productId").asText()))
+                    .as("mỗi sản phẩm một chào bán")
+                    .isTrue();
+            BigDecimal price = new BigDecimal(item.get("priceSnapshot").asText());
+            assertThat(price).isLessThanOrEqualTo(new BigDecimal("30000000"));
+            if (price.compareTo(floor) < 0) belowFloorSeen = true;
+            else
+                assertThat(belowFloorSeen).as("giá từ 60% ngân sách đứng trước").isFalse();
+        }
+        mvc.perform(post("/api/v1/recommendations")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"needsText\":\"một món quà\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.note").value(nullValue()));
     }
 
     @Test

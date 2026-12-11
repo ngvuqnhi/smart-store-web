@@ -17,13 +17,12 @@ import vn.nhom05.smartstore.recommendation.dto.RecommendationResponse;
 import vn.nhom05.smartstore.recommendation.dto.RecommendationSummary;
 import vn.nhom05.smartstore.recommendation.provider.RecommendationProvider;
 import vn.nhom05.smartstore.recommendation.provider.RecommendationProvider.Input;
-import vn.nhom05.smartstore.recommendation.provider.RecommendationProvider.Result;
+import vn.nhom05.smartstore.recommendation.provider.RecommendationProvider.Outcome;
 import vn.nhom05.smartstore.recommendation.repository.RecommendationRepository;
 
 @Service
 public class RecommendationService {
     private static final Set<String> FILTERS = Set.of("brand", "ram", "storage");
-    private static final String STATUS = "FALLBACK";
 
     private final RecommendationRepository recommendations;
     private final RecommendationProvider provider;
@@ -43,6 +42,7 @@ public class RecommendationService {
 
     public RecommendationResponse create(UUID userId, String sessionKey, RecommendationRequest request) {
         var input = new Input(
+                userId,
                 request.categoryId(),
                 request.maxBudget(),
                 request.needsText(),
@@ -52,16 +52,17 @@ public class RecommendationService {
         if (input.preferences().values().stream().anyMatch(v -> v == null || v.length() > 120))
             throw ApiException.invalid("Giá trị bộ lọc không hợp lệ.");
         // Gọi provider ngoài transaction để không giữ kết nối database trong lúc chờ phản hồi.
-        List<Result> results = provider.recommend(input);
-        return transaction.execute(status -> save(userId, sessionKey, input, results));
+        Outcome outcome = provider.recommend(input);
+        return transaction.execute(status -> save(userId, sessionKey, input, outcome));
     }
 
-    private RecommendationResponse save(UUID userId, String sessionKey, Input input, List<Result> results) {
+    private RecommendationResponse save(UUID userId, String sessionKey, Input input, Outcome outcome) {
         UUID id = UUID.randomUUID();
-        recommendations.saveRequest(id, userId, sessionKey, input, false, provider.modelVersion(), STATUS);
+        recommendations.saveRequest(
+                id, userId, sessionKey, input, outcome.personalized(), outcome.modelVersion(), outcome.status());
         List<RecommendationItem> items = new ArrayList<>();
         int position = 0;
-        for (var result : results) {
+        for (var result : outcome.results()) {
             var offer = result.offer();
             position++;
             recommendations.saveResult(id, offer.id(), position, result.score(), result.reason(), offer.price());
@@ -76,7 +77,8 @@ public class RecommendationService {
                     result.reason(),
                     offer.price()));
         }
-        return new RecommendationResponse(id, STATUS, provider.modelVersion(), false, items);
+        return new RecommendationResponse(
+                id, outcome.status(), outcome.modelVersion(), outcome.personalized(), outcome.note(), items);
     }
 
     public List<RecommendationSummary> history(UUID userId, int page, int size) {

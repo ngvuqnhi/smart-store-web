@@ -1575,9 +1575,53 @@ input[aria-invalid=true] {
     font-weight:700;
     color:var(--navy)
 }
-.result-card .button {
-    align-self:flex-start;
-    margin-top:6px
+.result-actions {
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin-top:auto;
+    padding-top:8px
+}
+.results-source {
+    margin:0 0 14px;
+    padding:12px 14px;
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    background:var(--pale)
+}
+.results-source.is-ai {
+    border-color:#cfe2f6;
+    background:var(--blue)
+}
+.results-badge {
+    display:inline-block;
+    font-size:13px;
+    font-weight:700;
+    color:var(--muted)
+}
+.results-source.is-ai .results-badge {
+    color:var(--navy)
+}
+.results-note {
+    margin:4px 0 0;
+    font-size:14px
+}
+.results-loading {
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:18px 20px
+}
+.results-loading p {
+    margin:0
+}
+.loading-dot {
+    flex:none;
+    width:10px;
+    height:10px;
+    border-radius:50%;
+    background:var(--navy);
+    animation:chatbot-pulse 1s ease-in-out infinite alternate
 }
 @media(max-width:760px) {
     .recommendation-layout,.recommendation-form .form-row {

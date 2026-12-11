@@ -22,6 +22,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import vn.nhom05.smartstore.common.ApiException;
 import vn.nhom05.smartstore.common.CatalogLabels;
+import vn.nhom05.smartstore.common.Formats;
 import vn.nhom05.smartstore.product.dto.Brand;
 import vn.nhom05.smartstore.product.dto.CatalogFacets;
 import vn.nhom05.smartstore.product.dto.CatalogFilter;
@@ -51,6 +52,17 @@ import vn.nhom05.smartstore.product.service.CatalogIndex.Snapshot;
 public class CatalogService {
     private static final int MAX_PAGE_SIZE = 100;
     private static final int RECOMMEND_BATCH = 50;
+    /** Gợi ý theo bộ lọc ưu tiên sản phẩm giá từ 60% ngân sách trở lên. */
+    static final BigDecimal BUDGET_FLOOR = new BigDecimal("0.6");
+    /** Cách gọi khác của danh mục (theo code), đã bỏ dấu, viết thường. */
+    private static final Map<String, List<String>> CATEGORY_ALIASES = Map.of(
+            "laptops", List.of("may tinh xach tay", "notebook", "macbook"),
+            "smartphones", List.of("smartphone", "iphone"),
+            "tablets", List.of("ipad"),
+            "desktop_pcs", List.of("may tinh de ban", "may bo", "case may tinh"),
+            "monitors", List.of("man hinh may tinh"),
+            "televisions", List.of("smart tv"),
+            "printers", List.of("may photocopy"));
     /** Số mã sản phẩm tối đa trong một câu SQL. */
     private static final int SQL_BATCH = 500;
 
@@ -483,8 +495,10 @@ public class CatalogService {
     }
 
     /**
-     * Chào bán còn hàng, rẻ nhất trước, theo danh mục, ngân sách, hãng và RAM/ổ cứng mong muốn; bỏ máy trưng bày. Đọc
-     * chào bán theo từng đợt và dừng khi các sản phẩm còn lại chắc chắn đắt hơn.
+     * Gợi ý theo bộ lọc khi không có AI: chào bán còn hàng theo danh mục, ngân sách, hãng và RAM/ổ cứng mong muốn; bỏ máy
+     * trưng bày. Mỗi model một kết quả (chào bán rẻ nhất trong ngân sách). Có ngân sách thì ưu tiên sản phẩm giá từ
+     * {@link #BUDGET_FLOOR} ngân sách trở lên (tránh phụ kiện vài chục nghìn đứng đầu), trong mỗi nhóm xếp theo nổi bật
+     * (nhiều nhà bán, còn hàng, có ảnh).
      */
     public List<Offer> recommendable(
             String categoryId, BigDecimal maxBudget, Map<String, String> preferences, int limit) {
@@ -506,29 +520,82 @@ public class CatalogService {
         String brand = preferences.containsKey("brand") ? Brand.codeOf(preferences.get("brand")) : null;
         if (brand != null && brand.isEmpty()) throw ApiException.invalid("Tên hãng không hợp lệ.");
         Set<Long> inCategory = categories;
-        List<Entry> candidates = s.entries().stream()
+        BigDecimal floor = maxBudget == null ? null : maxBudget.multiply(BUDGET_FLOOR);
+        Comparator<Entry> order = floor == null
+                ? FEATURED
+                : Comparator.comparing((Entry e) -> e.buyablePrice().compareTo(floor) < 0)
+                        .thenComparing(FEATURED);
+        List<Entry> candidates = onePerModel(s.entries().stream()
                 .filter(e -> e.inStock() && e.buyablePrice() != null && !e.displayUnit())
                 .filter(e -> inCategory == null || (e.categoryKey() != null && inCategory.contains(e.categoryKey())))
                 .filter(e -> maxBudget == null || e.buyablePrice().compareTo(maxBudget) <= 0)
                 .filter(e -> brand == null || brand.equals(Brand.codeOf(e.brand())))
                 .filter(e -> specs.stream().allMatch(m -> m.matches(e.config())))
-                .sorted(Comparator.comparing(Entry::buyablePrice).thenComparingLong(Entry::key))
-                .toList();
+                .sorted(order)
+                .toList());
         List<Offer> found = new ArrayList<>();
-        for (int from = 0; from < candidates.size(); from += RECOMMEND_BATCH) {
+        for (int from = 0; from < candidates.size() && found.size() < limit; from += RECOMMEND_BATCH) {
             List<Entry> batch = candidates.subList(from, Math.min(from + RECOMMEND_BATCH, candidates.size()));
-            found.addAll(catalog.buyableOffers(batch.stream().map(Entry::key).toList(), maxBudget));
-            found.sort(Offer.CHEAPEST);
-            int next = from + RECOMMEND_BATCH;
-            if (found.size() >= limit
-                    && (next >= candidates.size()
-                            || candidates
-                                            .get(next)
-                                            .buyablePrice()
-                                            .compareTo(found.get(limit - 1).price())
-                                    > 0)) break;
+            Map<String, Offer> cheapest =
+                    cheapestBuyable(batch.stream().map(Entry::key).toList(), maxBudget);
+            for (Entry entry : batch) {
+                Offer offer = cheapest.get(entry.id());
+                if (offer != null && found.size() < limit) found.add(offer);
+            }
         }
-        return List.copyOf(found.subList(0, Math.min(limit, found.size())));
+        return List.copyOf(found);
+    }
+
+    /**
+     * Chào bán mua được (còn hàng, có giá, không phải máy trưng bày) trong ngân sách của từng sản phẩm, rẻ nhất trước;
+     * sản phẩm không có chào bán nào như vậy thì không có trong kết quả.
+     */
+    public Map<String, List<Offer>> buyableOffers(Collection<String> productIds, BigDecimal maxBudget) {
+        List<Long> keys = productIds.stream()
+                .map(CatalogRepository::key)
+                .filter(Objects::nonNull)
+                .distinct()
+                .limit(SQL_BATCH)
+                .toList();
+        Map<String, List<Offer>> result = new LinkedHashMap<>();
+        for (Offer offer : catalog.buyableOffers(keys, maxBudget))
+            if (!offer.displayUnit())
+                result.computeIfAbsent(offer.productId(), k -> new ArrayList<>())
+                        .add(offer);
+        return result;
+    }
+
+    private Map<String, Offer> cheapestBuyable(List<Long> keys, BigDecimal maxBudget) {
+        Map<String, Offer> cheapest = new HashMap<>();
+        for (Offer offer : catalog.buyableOffers(keys, maxBudget))
+            if (!offer.displayUnit()) cheapest.putIfAbsent(offer.productId(), offer);
+        return cheapest;
+    }
+
+    /**
+     * Danh mục được nhắc trong câu nhu cầu ("laptop cho sinh viên" → Laptop), dùng khi khách không chọn danh mục. Tên
+     * dài khớp trước; bỏ tên quá ngắn như "RAM", "CPU" vì dễ trùng ý khác. Không nhận ra thì null.
+     */
+    public String categoryIn(String text) {
+        if (text == null || text.isBlank()) return null;
+        String sentence = " " + words(text) + " ";
+        String best = null;
+        int bestLength = 0;
+        for (Category category : categories()) {
+            if (category.code() == null) continue;
+            List<String> names = new ArrayList<>(CATEGORY_ALIASES.getOrDefault(category.code(), List.of()));
+            names.add(words(category.name()));
+            for (String name : names)
+                if (name.length() >= 4 && name.length() > bestLength && sentence.contains(" " + name + " ")) {
+                    best = category.id();
+                    bestLength = name.length();
+                }
+        }
+        return best;
+    }
+
+    private static String words(String text) {
+        return Formats.normalize(text).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
     }
 
     // ---- Phân trang ----

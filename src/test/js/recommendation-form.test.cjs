@@ -20,14 +20,14 @@ const html = `
     </form>
     <section id="recommendation-results"></section>`;
 
-function page({items = []} = {}) {
+function page({items = [], response = null} = {}) {
     const loaded = load({
         html,
         user: customer,
         scripts: ['recommendation.js'],
         route: r =>
             r.path === '/api/v1/recommendations' && r.method === 'POST'
-                ? json(200, {requestId: 'r1', status: 'FALLBACK', items})
+                ? json(200, response || {requestId: 'r1', status: 'FALLBACK', items})
                 : undefined,
     });
     const $ = selector => loaded.document.querySelector(selector);
@@ -106,7 +106,7 @@ test('không có kết quả thì gợi ý cách nới điều kiện', async ()
     try {
         await settle();
         p.$('#recommendation-form').requestSubmit();
-        await until(() => p.$('#recommendation-results').textContent);
+        await until(() => p.$('#recommendation-results .notice'));
         assert.match(p.$('#recommendation-results').textContent, /Không có lựa chọn nào.*tăng ngân sách/);
     } finally {
         p.close();
@@ -129,6 +129,75 @@ test('hãng, RAM, ổ cứng đã chọn được gửi trong preferences; ô đ
         p.$('#recommendation-form').requestSubmit();
         await until(() => p.posts().length === 2);
         assert.deepEqual(p.posts()[1].body.preferences, {ram: '16GB'});
+    } finally {
+        p.close();
+    }
+});
+
+test('kết quả của trợ lý AI có nhãn, tóm tắt, lý do riêng từng thẻ và nút Lưu', async () => {
+    const p = page({
+        response: {
+            requestId: 'r2',
+            status: 'AI',
+            personalized: true,
+            note: 'Dưới đây là 2 mẫu laptop trong tầm ngân sách.',
+            items: [
+                {
+                    offerId: 'o1',
+                    productId: '101',
+                    productName: 'Laptop A',
+                    supplierName: 'CellphoneS',
+                    priceSnapshot: '15000000.00',
+                    reason: 'Nhẹ. Lưu ý: Chưa rõ pin.',
+                },
+                {
+                    offerId: 'o2',
+                    productId: '102',
+                    productName: 'Laptop B',
+                    supplierName: 'Phong Vũ',
+                    priceSnapshot: '18000000.00',
+                    reason: 'Pin tốt.',
+                },
+            ],
+        },
+    });
+    try {
+        await settle();
+        p.$('#recommendation-form').requestSubmit();
+        assert.match(p.$('#recommendation-results').textContent, /Đang tìm lựa chọn phù hợp/);
+        assert.equal(p.$('button[type=submit]').textContent, 'Đang tìm…');
+        await until(() => p.$('.result-card'));
+        assert.equal(p.$('.results-badge').textContent, 'Trợ lý AI chọn · theo hồ sơ sở thích của bạn');
+        assert.ok(p.$('.results-source').classList.contains('is-ai'));
+        assert.equal(p.$('.results-note').textContent, 'Dưới đây là 2 mẫu laptop trong tầm ngân sách.');
+        assert.equal(p.$('.results-reason'), null);
+        const cards = p.document.querySelectorAll('.result-card');
+        assert.equal(cards[0].querySelector('.result-reason').textContent, 'Nhẹ. Lưu ý: Chưa rõ pin.');
+        assert.equal(cards[0].querySelector('[data-favorite]').dataset.favorite, '101');
+        assert.equal(cards[1].querySelector('[data-add-cart]').dataset.addCart, 'o2');
+        assert.equal(p.$('button[type=submit]').textContent, 'Tìm lựa chọn phù hợp');
+    } finally {
+        p.close();
+    }
+});
+
+test('gợi ý theo bộ lọc ghi rõ nguồn và lý do dùng bộ lọc', async () => {
+    const p = page({
+        response: {
+            requestId: 'r3',
+            status: 'FALLBACK',
+            personalized: false,
+            note: 'Trợ lý AI chưa phản hồi kịp nên dưới đây là gợi ý theo bộ lọc.',
+            items: [],
+        },
+    });
+    try {
+        await settle();
+        p.$('#recommendation-form').requestSubmit();
+        await until(() => p.$('.results-badge'));
+        assert.equal(p.$('.results-badge').textContent, 'Gợi ý theo bộ lọc');
+        assert.ok(!p.$('.results-source').classList.contains('is-ai'));
+        assert.match(p.$('.results-note').textContent, /chưa phản hồi kịp/);
     } finally {
         p.close();
     }

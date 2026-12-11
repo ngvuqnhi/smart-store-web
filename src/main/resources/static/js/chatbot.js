@@ -143,34 +143,115 @@
             panel.classList.toggle('has-table', Boolean(log.querySelector('.chatbot-table')));
             document.dispatchEvent(new Event('favorites-refresh'));
         }
+        // Câu hỏi đang chờ AI trả lời (khoảng nửa phút mỗi lượt). Giữ cả khi đóng/mở khung chat hay chuyển trang
+        // (sessionStorage của tab): server vẫn xử lý và lưu câu trả lời dù trình duyệt không còn chờ.
+        const PENDING_KEY = 'smart-store-chat-pending';
+        const PENDING_LIMIT = 5 * 60 * 1000;
+        const POLL_MS = window.storeChatPollMs || 4000;
+        let pending = null;
+        let pendingTimer = null;
+        let watching = null;
+        const pendingText = () =>
+            'Trợ lý đang tìm sản phẩm… ' + Math.round((Date.now() - pending.started) / 1000) + ' giây';
+        function drawPending() {
+            log.querySelector('.chatbot-pending')?.remove();
+            if (!pending || fresh || pending.conversation !== conversation) return;
+            const row = api.element('div', pendingText(), 'chatbot-pending muted');
+            row.setAttribute('role', 'status');
+            log.append(row);
+            log.scrollTop = log.scrollHeight;
+        }
+        function startPending(conversationId, started = Date.now()) {
+            pending = {conversation: conversationId, started};
+            try {
+                sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+            } catch {
+                // Trình duyệt chặn sessionStorage: vẫn chờ được trong trang hiện tại.
+            }
+            clearInterval(pendingTimer);
+            pendingTimer = setInterval(() => {
+                const row = log.querySelector('.chatbot-pending');
+                if (row && pending) row.textContent = pendingText();
+            }, 1000);
+            drawPending();
+        }
+        function stopPending() {
+            pending = null;
+            watching = null;
+            clearInterval(pendingTimer);
+            try {
+                sessionStorage.removeItem(PENDING_KEY);
+            } catch {
+                // Không có sessionStorage thì không có gì để xoá.
+            }
+            log.querySelector('.chatbot-pending')?.remove();
+        }
+        // Câu trả lời về khi khung chat đang ẩn: chấm đỏ trên nút Trợ lý và một thông báo ngắn.
+        function announceReply() {
+            toggle.classList.add('has-reply');
+            toggle.setAttribute('aria-label', 'Trợ lý (có câu trả lời mới)');
+            window.storeToast?.('Trợ lý đã trả lời. Bấm "Trợ lý" để xem.');
+        }
         function render(messages) {
             log.replaceChildren(...messages.map(messageRow));
+            drawPending();
             log.scrollTop = log.scrollHeight;
             syncQuick();
         }
-        // AI mất khoảng nửa phút mỗi lượt: hiện câu vừa hỏi và đồng hồ chờ để người dùng biết vẫn đang chạy.
-        function showPending(content) {
-            log.querySelector('.chatbot-welcome')?.remove();
-            log.append(messageRow({sender: 'USER', content}));
-            syncQuick();
-            const pending = api.element('div', 'Trợ lý đang tìm sản phẩm…', 'chatbot-pending muted');
-            pending.setAttribute('role', 'status');
-            log.append(pending);
-            log.scrollTop = log.scrollHeight;
-            const started = Date.now();
-            const timer = setInterval(() => {
-                pending.textContent =
-                    'Trợ lý đang tìm sản phẩm… ' + Math.round((Date.now() - started) / 1000) + ' giây';
-            }, 1000);
-            return () => {
-                clearInterval(timer);
-                pending.remove();
+        // Không còn yêu cầu nào đang chờ trong trang này (đã chuyển trang, tải lại, hoặc mạng chập chờn): hỏi lại
+        // server vài giây một lần tới khi có câu trả lời hoặc quá PENDING_LIMIT.
+        function watch(conversationId) {
+            if (watching === conversationId) return;
+            watching = conversationId;
+            const tick = async () => {
+                if (watching !== conversationId || pending?.conversation !== conversationId) return;
+                if (Date.now() - pending.started > PENDING_LIMIT) {
+                    stopPending();
+                    if (conversation === conversationId && !fresh) {
+                        log.append(
+                            api.element(
+                                'p',
+                                'Chưa nhận được câu trả lời của trợ lý. Bạn gửi lại câu hỏi nhé.',
+                                'chatbot-note muted',
+                            ),
+                        );
+                    }
+                    return;
+                }
+                try {
+                    const messages = await api.request('/api/v1/conversations/' + conversationId + '/messages');
+                    if (watching !== conversationId) return;
+                    if (messages.at(-1)?.sender === 'ASSISTANT') {
+                        stopPending();
+                        if (conversation === conversationId && !fresh) render(messages);
+                        if (panel.hidden) announceReply();
+                        return;
+                    }
+                } catch (error) {
+                    if (error.status === 404 || error.status === 401) {
+                        stopPending();
+                        return;
+                    }
+                }
+                setTimeout(tick, POLL_MS);
             };
+            setTimeout(tick, POLL_MS);
+        }
+        // Mở khung chat: nếu tin cuối là câu hỏi vừa gửi (từ trang trước) mà chưa có trả lời thì tiếp tục chờ.
+        function resumeIfWaiting(messages) {
+            if (sending || pending || fresh) return;
+            const last = messages.at(-1);
+            const sentAt = last?.createdAt ? new Date(last.createdAt).getTime() : NaN;
+            if (last?.sender !== 'USER' || !(Date.now() - sentAt < PENDING_LIMIT)) return;
+            startPending(conversation, sentAt);
+            watch(conversation);
         }
         toggle.addEventListener('click', async () => {
             panel.hidden = !panel.hidden;
             toggle.setAttribute('aria-expanded', String(!panel.hidden));
             if (panel.hidden) return;
+            toggle.classList.remove('has-reply');
+            toggle.removeAttribute('aria-label');
             if (!api.state.user) {
                 log.replaceChildren(api.element('p', 'Đăng nhập để lưu và tiếp tục hội thoại.'));
                 const link = api.element('a', 'Đăng nhập');
@@ -187,7 +268,10 @@
                 if (conversation && !fresh) {
                     const requested = conversation;
                     const messages = await api.request('/api/v1/conversations/' + requested + '/messages');
-                    if (!fresh && conversation === requested) render(messages);
+                    if (!fresh && conversation === requested) {
+                        render(messages);
+                        resumeIfWaiting(messages);
+                    }
                 }
             } catch (error) {
                 window.storeToast?.(error.message);
@@ -222,7 +306,6 @@
             const button = form.querySelector('button');
             button.disabled = true;
             if (newButton) newButton.disabled = true;
-            let stopPending = null;
             try {
                 if (!conversation) {
                     const created = await api.request('/api/v1/conversations', {
@@ -234,19 +317,35 @@
                     fresh = false;
                 }
                 const target = conversation;
-                stopPending = showPending(content);
-                const messages = await api.request('/api/v1/conversations/' + target + '/messages', {
-                    method: 'POST',
-                    body: {content},
-                });
+                log.querySelector('.chatbot-welcome')?.remove();
+                log.querySelector('.chatbot-note')?.remove();
+                log.append(messageRow({sender: 'USER', content}));
+                syncQuick();
+                startPending(target);
+                let messages;
+                try {
+                    messages = await api.request('/api/v1/conversations/' + target + '/messages', {
+                        method: 'POST',
+                        body: {content},
+                    });
+                } catch (error) {
+                    // Mất kết nối giữa chừng: server có thể vẫn đang trả lời, nên chuyển sang hỏi lại định kỳ.
+                    if (error.status === undefined && pending?.conversation === target) {
+                        watch(target);
+                        return;
+                    }
+                    throw error;
+                }
+                stopPending();
+                if (input.value.trim() === content) input.value = '';
+                if (panel.hidden) announceReply();
                 // Người dùng đã chuyển sang hội thoại khác trong lúc chờ: tin vẫn lưu vào hội thoại cũ, không vẽ đè.
                 if (fresh || conversation !== target) return;
                 render(messages);
-                if (input.value.trim() === content) input.value = '';
             } catch (error) {
+                stopPending();
                 window.storeToast?.(error.message);
             } finally {
-                stopPending?.();
                 // eslint-disable-next-line require-atomic-updates
                 sending = false;
                 button.disabled = false;
@@ -264,9 +363,30 @@
             fresh = false;
             panel.hidden = false;
             toggle.setAttribute('aria-expanded', 'true');
+            toggle.classList.remove('has-reply');
+            toggle.removeAttribute('aria-label');
             const messages = await api.request('/api/v1/conversations/' + id + '/messages');
-            if (!fresh && conversation === id) render(messages);
+            if (!fresh && conversation === id) {
+                render(messages);
+                resumeIfWaiting(messages);
+            }
         };
+        // Tải trang khi câu hỏi ở trang trước còn đang chờ: tiếp tục theo dõi để báo khi có trả lời.
+        if (api.state.user) {
+            let saved = null;
+            try {
+                saved = JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null');
+            } catch {
+                saved = null;
+            }
+            if (saved?.conversation && Date.now() - saved.started < PENDING_LIMIT) {
+                conversation = saved.conversation;
+                startPending(saved.conversation, saved.started);
+                watch(saved.conversation);
+            } else if (saved) {
+                stopPending();
+            }
+        }
     } catch (error) {
         window.storeToast?.(error.message);
     }

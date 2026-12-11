@@ -362,3 +362,131 @@ test('câu trả lời AI: in đậm, các bước đã làm và bảng sản ph
         page.close();
     }
 });
+
+// Server giả của hội thoại "c1": chưa hỏi → đang chờ (chỉ có câu hỏi) → đã trả lời. Trang đã gửi câu hỏi từ trước
+// (asked) thì GET tự có câu trả lời sau `answeredAfterPolls` lần hỏi lại.
+function waitingPage({saved = null, asked = true, sentAgoMs = 1000, answeredAfterPolls = 2} = {}) {
+    let polls = 0;
+    const state = {asked, answered: false};
+    const posts = [];
+    const question = () => ({
+        sender: 'USER',
+        content: 'Laptop đồ hoạ 50 triệu',
+        createdAt: new Date(Date.now() - sentAgoMs).toISOString(),
+    });
+    const answer = {sender: 'ASSISTANT', content: 'Có 2 mẫu phù hợp.'};
+    const page = load({
+        html: chatHtml,
+        user: customer,
+        scripts: ['chatbot.js'],
+        before: window => {
+            window.storeChatPollMs = 10;
+            if (saved) window.sessionStorage.setItem('smart-store-chat-pending', JSON.stringify(saved));
+        },
+        route: r => {
+            if (r.path === '/api/v1/conversations' && r.method === 'GET') return json(200, [{id: 'c1'}]);
+            if (r.path === '/api/v1/conversations' && r.method === 'POST') return json(200, {id: 'c1'});
+            if (r.path === '/api/v1/conversations/c1/messages' && r.method === 'POST') {
+                state.asked = true;
+                return new Promise(resolve =>
+                    posts.push(() => {
+                        state.answered = true;
+                        resolve(json(200, [question(), answer]));
+                    }),
+                );
+            }
+            if (r.path === '/api/v1/conversations/c1/messages') {
+                polls += 1;
+                if (state.asked && !posts.length && polls > answeredAfterPolls) state.answered = true;
+                if (!state.asked) return json(200, []);
+                return json(200, state.answered ? [question(), answer] : [question()]);
+            }
+            return undefined;
+        },
+    });
+    const $ = id => page.document.getElementById(id);
+    return {...page, $, posts, polls: () => polls};
+}
+
+test('đóng khung chat khi đang chờ: mở lại vẫn thấy dòng chờ, trả lời về lúc đang ẩn thì báo trên nút Trợ lý', async () => {
+    const page = waitingPage({asked: false, answeredAfterPolls: 99});
+    try {
+        await settle();
+        page.$('chatbot-toggle').click();
+        await settle();
+        page.$('chatbot-input').value = 'Laptop đồ hoạ 50 triệu';
+        page.$('chatbot-form').requestSubmit();
+        await until(() => page.posts.length === 1);
+        page.$('chatbot-close').click();
+        page.$('chatbot-toggle').click();
+        await until(() => page.$('chatbot-log').textContent.includes('Laptop đồ hoạ 50 triệu'));
+        await settle();
+        assert.ok(
+            page.$('chatbot-log').querySelector('.chatbot-pending'),
+            'mở lại vẫn hiện "Trợ lý đang tìm sản phẩm…"',
+        );
+        page.$('chatbot-close').click();
+        page.posts[0]();
+        await until(() => page.$('chatbot-toggle').classList.contains('has-reply'));
+        assert.match(page.document.getElementById('toast').textContent, /Trợ lý đã trả lời/);
+        assert.equal(page.window.sessionStorage.getItem('smart-store-chat-pending'), null);
+        page.$('chatbot-toggle').click();
+        await until(() => page.$('chatbot-log').textContent.includes('Có 2 mẫu phù hợp.'));
+        await settle();
+        assert.equal(page.$('chatbot-toggle').classList.contains('has-reply'), false);
+        assert.equal(page.$('chatbot-log').querySelector('.chatbot-pending'), null);
+    } finally {
+        page.close();
+    }
+});
+
+test('chuyển trang khi đang chờ: trang mới tự hỏi lại server và báo khi có trả lời', async () => {
+    const page = waitingPage({saved: {conversation: 'c1', started: Date.now() - 5000}});
+    try {
+        await until(() => page.$('chatbot-toggle').classList.contains('has-reply'));
+        assert.ok(page.polls() >= 3);
+        assert.equal(page.window.sessionStorage.getItem('smart-store-chat-pending'), null);
+        page.$('chatbot-toggle').click();
+        await until(() => page.$('chatbot-log').textContent.includes('Có 2 mẫu phù hợp.'));
+        await settle();
+        assert.equal(page.$('chatbot-toggle').classList.contains('has-reply'), false);
+    } finally {
+        page.close();
+    }
+});
+
+test('mở khung chat thấy câu hỏi vừa gửi chưa có trả lời: hiện dòng chờ rồi tự cập nhật', async () => {
+    const page = waitingPage({sentAgoMs: 20_000, answeredAfterPolls: 3});
+    try {
+        await settle();
+        page.$('chatbot-toggle').click();
+        await until(() => page.$('chatbot-log').querySelector('.chatbot-pending'));
+        assert.match(
+            page.$('chatbot-log').querySelector('.chatbot-pending').textContent,
+            /đang tìm sản phẩm… 2\d giây/,
+        );
+        await until(() => page.$('chatbot-log').textContent.includes('Có 2 mẫu phù hợp.'));
+        assert.equal(page.$('chatbot-log').querySelector('.chatbot-pending'), null);
+        assert.equal(
+            page.$('chatbot-toggle').classList.contains('has-reply'),
+            false,
+            'khung đang mở thì không cần báo',
+        );
+    } finally {
+        page.close();
+    }
+});
+
+test('câu hỏi đã gửi quá lâu (trên 5 phút) không bị coi là đang chờ', async () => {
+    const page = waitingPage({sentAgoMs: 6 * 60 * 1000, answeredAfterPolls: 99});
+    try {
+        await settle();
+        page.$('chatbot-toggle').click();
+        await until(() => page.$('chatbot-log').textContent.includes('Laptop đồ hoạ 50 triệu'));
+        await settle();
+        assert.equal(page.$('chatbot-log').querySelector('.chatbot-pending'), null);
+        assert.equal(page.polls(), 1);
+    } finally {
+        page.close();
+    }
+});

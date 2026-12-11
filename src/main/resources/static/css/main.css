@@ -2519,6 +2519,21 @@ th,td {
     font-weight:600;
     box-shadow:0 6px 24px #0e264b35
 }
+.chatbot-launcher.has-reply::after {
+    content:"";
+    position:absolute;
+    top:-3px;
+    right:-3px;
+    width:14px;
+    height:14px;
+    border:2px solid var(--white);
+    border-radius:50%;
+    background:#d64545
+}
+.chatbot-note {
+    margin:6px 0 0;
+    font-size:13px
+}
 .chatbot-panel {
     position:fixed;
     right:22px;

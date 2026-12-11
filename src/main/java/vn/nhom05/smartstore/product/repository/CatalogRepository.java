@@ -8,13 +8,19 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import vn.nhom05.smartstore.common.CatalogLabels;
@@ -138,6 +144,8 @@ public class CatalogRepository {
 
     private final JdbcTemplate db;
 
+    private static final Logger log = LoggerFactory.getLogger(CatalogRepository.class);
+
     public CatalogRepository(JdbcTemplate db) {
         this.db = db;
     }
@@ -248,6 +256,33 @@ public class CatalogRepository {
                         key)
                 .stream()
                 .findFirst();
+    }
+
+    /** Mã web theo gold_key (khoá Gold mà nhóm AI dùng làm product_id / listing_key). */
+    public Map<String, String> keysByGold(String table, Collection<String> goldKeys) {
+        String column =
+                switch (table) {
+                    case "products" -> "product_key";
+                    case "product_listings" -> "listing_key";
+                    default -> throw new IllegalArgumentException(table);
+                };
+        if (goldKeys.isEmpty()) return Map.of();
+        Map<String, String> keys = new HashMap<>();
+        try {
+            db.query(
+                    "SELECT gold_key, " + column + " AS id FROM public." + table + " WHERE gold_key IN ("
+                            + placeholders(goldKeys.size()) + ")",
+                    (RowCallbackHandler) r -> keys.putIfAbsent(r.getString("gold_key"), r.getString("id")),
+                    goldKeys.toArray());
+        } catch (BadSqlGrammarException e) {
+            // Catalog chưa có cột gold_key: bỏ qua ánh xạ, gợi ý của AI vẫn hiện nhưng không có nút mua/lưu.
+            log.warn(
+                    "Catalog chưa có cột gold_key ở {}: {}",
+                    table,
+                    e.getMostSpecificCause().getMessage());
+            return Map.of();
+        }
+        return keys;
     }
 
     public Set<Long> knownProducts(Collection<Long> keys) {

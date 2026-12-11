@@ -421,6 +421,23 @@ public class CatalogService {
         return Long.toString(key);
     }
 
+    /** Mã sản phẩm web theo gold_key; khoá lạ hoặc không còn trong catalog thì không có trong kết quả. */
+    public Map<String, String> productIdsByGold(Collection<String> goldKeys) {
+        return catalog.keysByGold("products", goldSet(goldKeys));
+    }
+
+    /** Mã tin đăng web (dùng cho giỏ hàng) theo gold_key của tin đăng. */
+    public Map<String, String> offerIdsByGold(Collection<String> goldKeys) {
+        return catalog.keysByGold("product_listings", goldSet(goldKeys));
+    }
+
+    private static Set<String> goldSet(Collection<String> goldKeys) {
+        return goldKeys.stream()
+                .filter(k -> k != null && k.matches("[0-9a-f]{64}"))
+                .limit(50)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
     public List<String> knownProducts(List<String> ids) {
         Map<String, Long> keys = ids.stream()
                 .filter(id -> CatalogRepository.key(id) != null)

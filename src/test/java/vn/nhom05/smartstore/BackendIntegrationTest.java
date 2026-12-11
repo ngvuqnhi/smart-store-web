@@ -98,6 +98,20 @@ class BackendIntegrationTest {
     }
 
     @Test
+    void aiGoldKeysMapToWebProductAndOfferIds() {
+        var product = db.queryForMap(
+                "SELECT product_key::text AS id, gold_key FROM public.products ORDER BY product_key LIMIT 1");
+        var listing = db.queryForMap(
+                "SELECT listing_key::text AS id, gold_key FROM public.product_listings ORDER BY listing_key LIMIT 1");
+        String unknown = "f".repeat(64);
+        assertThat(catalog.productIdsByGold(java.util.List.of((String) product.get("gold_key"), unknown, "not-hex")))
+                .containsExactly(java.util.Map.entry((String) product.get("gold_key"), (String) product.get("id")));
+        assertThat(catalog.offerIdsByGold(java.util.Arrays.asList((String) listing.get("gold_key"), null)))
+                .containsExactly(java.util.Map.entry((String) listing.get("gold_key"), (String) listing.get("id")));
+        assertThat(catalog.productIdsByGold(java.util.List.of())).isEmpty();
+    }
+
+    @Test
     void csrfRegistrationDuplicateAndLogout() throws Exception {
         mvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)

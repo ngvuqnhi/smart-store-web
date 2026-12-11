@@ -296,6 +296,14 @@ test('câu trả lời AI: in đậm, các bước đã làm và bảng sản ph
                             steps: ['Đã cập nhật yêu cầu', 'Đã tổng hợp câu trả lời'],
                             products: [
                                 {
+                                    name: 'Laptop B',
+                                    price: 12190000,
+                                    availability: 'IN_STOCK',
+                                    specs: [],
+                                    productId: '55792',
+                                    offerId: '30569',
+                                },
+                                {
                                     name: 'Laptop A 16GB',
                                     price: 18299000,
                                     availability: 'IN_STOCK',
@@ -331,16 +339,23 @@ test('câu trả lời AI: in đậm, các bước đã làm và bảng sản ph
             [...table.querySelectorAll('thead th')].map(th => th.textContent),
             ['Sản phẩm', 'Giá', 'Cấu hình'],
         );
-        const row = table.querySelector('.chatbot-row');
+        const [linkedRow, row] = table.querySelectorAll('.chatbot-row');
+        assert.equal(linkedRow.querySelector('a').getAttribute('href'), '/products/55792');
+        const linkedActions = linkedRow.nextElementSibling.querySelector('.chatbot-actions');
+        assert.equal(linkedActions.querySelector('[data-favorite]').dataset.favorite, '55792');
+        assert.equal(linkedActions.querySelector('[data-add-cart]').dataset.addCart, '30569');
+        assert.match(linkedActions.textContent, /LưuThêm vào giỏ/);
+        assert.equal(
+            row.nextElementSibling.querySelector('.chatbot-actions'),
+            null,
+            'chưa khớp catalog thì không có nút',
+        );
         assert.match(row.querySelector('.chatbot-cell-price').textContent, /18\.299\.000 ₫Còn hàng/);
         assert.deepEqual(
             [...row.querySelectorAll('.chatbot-cell-specs span')].map(span => span.textContent),
             ['RAM 16 GB', '14 inch'],
         );
-        assert.match(
-            table.querySelector('.chatbot-row-note').textContent,
-            /Vì sao: Nhẹ, đủ RAMLưu ý: Hãng ít phổ biến/,
-        );
+        assert.match(row.nextElementSibling.textContent, /Vì sao: Nhẹ, đủ RAMLưu ý: Hãng ít phổ biến/);
         assert.equal(row.querySelector('a').getAttribute('href'), '/products?q=Laptop%20A%2016GB');
         assert.ok(page.document.getElementById('chatbot-panel').classList.contains('has-table'), 'khung chat mở rộng');
     } finally {

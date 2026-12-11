@@ -112,6 +112,34 @@ class AdvisorChatProviderTest {
     }
 
     @Test
+    void keepsAiGoldKeysForCatalogLookupButNeverSendsThemToTheBrowser() throws Exception {
+        String hashA = "a".repeat(64), listingA = "b".repeat(64);
+        messageReplies.add(new Planned(
+                200,
+                """
+                {"request_id":"x","version":1,"response":{"status":"recommended","answer":"Có 1 mẫu.",
+                  "product_table":[{"product_id":"%s","name":"Laptop A","price_vnd":12190000}],
+                  "product_cards":[{"product_id":"%s","name":"Laptop A","offer":{"listing_key":"%s"}}]}}
+                """
+                        .formatted(hashA, hashA, listingA),
+                0));
+
+        var details = provider.reply(UUID.randomUUID(), "Laptop").details();
+        var product = details.products().getFirst();
+
+        assertThat(product.aiProductId()).isEqualTo(hashA);
+        assertThat(product.aiListingId()).isEqualTo(listingA);
+        assertThat(product.productId()).isNull();
+        var linked = details.withCatalogIds(java.util.Map.of(hashA, "55792"), java.util.Map.of(listingA, "30569"))
+                .products()
+                .getFirst();
+        String sent = json.writeValueAsString(linked);
+        assertThat(sent)
+                .contains("\"productId\":\"55792\"", "\"offerId\":\"30569\"")
+                .doesNotContain(hashA, listingA);
+    }
+
+    @Test
     void sendsSubjectIdWhenOpeningTheAiSession() {
         messageReplies.add(new Planned(200, ENVELOPE.formatted(1), 0));
         messageReplies.add(new Planned(200, ENVELOPE.formatted(1), 0));

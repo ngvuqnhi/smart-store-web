@@ -27,6 +27,29 @@
             }
             return box;
         }
+        // Nút Lưu (yêu thích) và Thêm vào giỏ dùng chung bộ xử lý data-favorite, data-add-cart của favorites.js, cart.js.
+        function productActions(product) {
+            if (!product.productId && !product.offerId) return null;
+            const actions = api.element('div', undefined, 'chatbot-actions');
+            if (product.productId) {
+                const save = api.element('button', undefined, 'button button-small favorite-button');
+                save.type = 'button';
+                save.dataset.favorite = product.productId;
+                save.setAttribute('aria-pressed', 'false');
+                save.setAttribute('aria-label', 'Lưu ' + (product.name || 'sản phẩm') + ' vào Yêu thích');
+                save.append(api.icon('heart'), api.element('span', 'Lưu', undefined));
+                actions.append(save);
+            }
+            if (product.offerId) {
+                const add = api.element('button', undefined, 'button button-small button-primary');
+                add.type = 'button';
+                add.dataset.addCart = product.offerId;
+                add.setAttribute('aria-label', 'Thêm ' + (product.name || 'sản phẩm') + ' vào giỏ');
+                add.append(api.icon('cart'), api.element('span', 'Thêm vào giỏ'));
+                actions.append(add);
+            }
+            return actions;
+        }
         // Sản phẩm AI gợi ý dạng bảng: mỗi máy một dòng (tên, giá, cấu hình), dòng phụ ghi lý do và lưu ý.
         function suggestionTable(products) {
             const wrap = api.element('div', undefined, 'chatbot-table-wrap');
@@ -45,10 +68,14 @@
                 const row = api.element('tr', undefined, 'chatbot-row');
                 const name = api.element('th', undefined, 'chatbot-cell-name');
                 name.scope = 'row';
-                // Mã sản phẩm của AI chưa khớp mã của cửa hàng nên dẫn sang trang tìm kiếm theo tên.
+                // Sản phẩm đã khớp catalog thì mở trang sản phẩm; chưa khớp thì tìm theo tên.
                 const link = api.element('a', product.name || 'Sản phẩm', 'chatbot-product-name');
-                link.href = '/products?q=' + encodeURIComponent(product.name || '');
-                link.title = 'Tìm trên cửa hàng: ' + (product.name || '');
+                if (product.productId) {
+                    link.href = api.productUrl(product.productId);
+                } else {
+                    link.href = '/products?q=' + encodeURIComponent(product.name || '');
+                    link.title = 'Tìm trên cửa hàng: ' + (product.name || '');
+                }
                 const label = api.element('div', undefined, 'chatbot-name');
                 label.append(link);
                 if (product.brand) label.append(api.element('small', product.brand, 'muted'));
@@ -64,7 +91,8 @@
                 else specs.append(api.element('span', '—', 'muted'));
                 row.append(name, price, specs);
                 body.append(row);
-                if (product.reason || product.limitations?.length) {
+                const actions = productActions(product);
+                if (product.reason || product.limitations?.length || actions) {
                     const noteRow = api.element('tr', undefined, 'chatbot-row-note');
                     const cell = api.element('td');
                     cell.colSpan = 3;
@@ -74,6 +102,7 @@
                             api.element('p', 'Lưu ý: ' + product.limitations.join('; '), 'chatbot-product-limit'),
                         );
                     }
+                    if (actions) cell.append(actions);
                     noteRow.append(cell);
                     body.append(noteRow);
                 }
@@ -112,6 +141,7 @@
         function syncQuick() {
             if (quick) quick.hidden = Boolean(log.querySelector('.chatbot-message'));
             panel.classList.toggle('has-table', Boolean(log.querySelector('.chatbot-table')));
+            document.dispatchEvent(new Event('favorites-refresh'));
         }
         function render(messages) {
             log.replaceChildren(...messages.map(messageRow));

@@ -2526,6 +2526,9 @@ th,td {
 .chatbot-row-note td { padding: 0 10px 9px 38px; white-space: normal; color: var(--muted); font-size: 12.5px; }
 .chatbot-row-note p { margin: 0; }
 .chatbot-product-limit { color: #8a5a00; }
+.chatbot-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.chatbot-actions .button { min-height: 32px; padding: 5px 11px; gap: 6px; font-size: 12.5px; }
+.chatbot-actions .icon { width: 15px; height: 15px; }
 @media (max-width: 760px) { .chatbot-panel.has-table { width: auto; } }
 .chatbot-quick {
     display:flex;

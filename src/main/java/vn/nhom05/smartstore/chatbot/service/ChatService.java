@@ -66,8 +66,20 @@ public class ChatService {
                 reply.content(),
                 provider.modelVersion(),
                 catalog.knownProducts(productIds)));
-        if (reply.details() != null && messageId != null) details.put(messageId, reply.details());
+        if (reply.details() != null && messageId != null) details.put(messageId, withCatalogIds(reply.details()));
         return withDetails(chats.messages(conversationId));
+    }
+
+    /** Đổi khoá Gold của AI sang mã sản phẩm, mã tin đăng của web để mở trang, lưu yêu thích, thêm vào giỏ. */
+    private AssistantDetails withCatalogIds(AssistantDetails reply) {
+        if (reply.products().isEmpty()) return reply;
+        return reply.withCatalogIds(
+                catalog.productIdsByGold(reply.products().stream()
+                        .map(AssistantDetails.SuggestedProduct::aiProductId)
+                        .toList()),
+                catalog.offerIdsByGold(reply.products().stream()
+                        .map(AssistantDetails.SuggestedProduct::aiListingId)
+                        .toList()));
     }
 
     private List<ChatMessage> withDetails(List<ChatMessage> messages) {

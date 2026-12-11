@@ -55,6 +55,8 @@
             if (result === false) document.dispatchEvent(removed);
         });
         paint();
+        // Nút yêu thích vẽ sau khi tải trang (ví dụ bảng gợi ý trong chat) xin vẽ lại trạng thái.
+        document.addEventListener('favorites-refresh', paint);
 
         const grid = document.getElementById('favorites-grid');
         if (grid && customer) setupPage(grid);

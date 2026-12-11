@@ -215,17 +215,22 @@ public class AdvisorChatProvider implements ChatProvider {
         for (JsonNode pick : response.path("selected_products"))
             selected.put(pick.path("product_id").asText(), pick);
 
+        // product_id và offer.listing_key của AI là khoá Gold, trùng gold_key của web; ChatService tra ra mã web.
+        Map<String, String> listings = new HashMap<>();
+        for (JsonNode card : response.path("product_cards")) {
+            String listing = text(card.path("offer"), "listing_key");
+            if (listing != null) listings.putIfAbsent(card.path("product_id").asText(), listing);
+        }
         List<SuggestedProduct> products = new ArrayList<>();
         JsonNode table = response.path("product_table");
         if (table.isArray() && !table.isEmpty()) {
-            for (JsonNode row : table) products.add(product(row, row, selected));
+            for (JsonNode row : table) products.add(product(row, row, selected, listings));
         } else {
             for (JsonNode card : response.path("product_cards")) {
                 JsonNode offer = card.path("offer");
-                products.add(product(card, merged(card.path("attributes"), offer), selected));
+                products.add(product(card, merged(card.path("attributes"), offer), selected, listings));
             }
         }
-        // product_id của AI là khoá nội bộ phía AI, không khớp mã sản phẩm của web, nên chưa gắn thẻ sản phẩm.
         return new Reply(answer, List.of(), new AssistantDetails(status, steps, products));
     }
 
@@ -236,7 +241,9 @@ public class AdvisorChatProvider implements ChatProvider {
         return node;
     }
 
-    private static SuggestedProduct product(JsonNode identity, JsonNode facts, Map<String, JsonNode> selected) {
+    private static SuggestedProduct product(
+            JsonNode identity, JsonNode facts, Map<String, JsonNode> selected, Map<String, String> listings) {
+        String aiProductId = text(identity, "product_id");
         JsonNode pick = selected.get(identity.path("product_id").asText());
         List<String> specs = new ArrayList<>();
         String cpu = text(facts, "cpu");
@@ -257,7 +264,11 @@ public class AdvisorChatProvider implements ChatProvider {
                 text(facts, "availability_status"),
                 specs,
                 pick == null ? null : text(pick, "reason"),
-                limitations);
+                limitations,
+                aiProductId,
+                aiProductId == null ? null : listings.get(aiProductId),
+                null,
+                null);
     }
 
     private static String text(JsonNode node, String field) {

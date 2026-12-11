@@ -1392,8 +1392,58 @@ fieldset {
     cursor:default;
     outline:none
 }
-.price-chart-point:hover .price-chart-dot,.price-chart-point:focus .price-chart-dot {
+.price-chart-point:hover .price-chart-dot,.price-chart-point:focus .price-chart-dot,.price-chart-point.is-active .price-chart-dot {
     r:6.5
+}
+.price-chart-wrap {
+    position:relative
+}
+.price-chart-wrap .price-chart {
+    cursor:pointer;
+    touch-action:pan-y
+}
+.price-chart-cross {
+    stroke:var(--muted);
+    stroke-width:1;
+    stroke-dasharray:3 3;
+    pointer-events:none
+}
+.price-chart-tip {
+    position:absolute;
+    z-index:2;
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+    min-width:150px;
+    padding:8px 11px;
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    background:var(--white);
+    box-shadow:0 6px 18px #172d4822;
+    font-size:12px;
+    line-height:1.35;
+    white-space:nowrap;
+    pointer-events:none;
+    transform:translate(-50%,calc(-100% - 14px))
+}
+.price-chart-tip.is-below {
+    transform:translate(-50%,14px)
+}
+.price-chart-tip.is-pinned {
+    border-color:var(--navy)
+}
+.price-chart-tip-date {
+    color:var(--muted)
+}
+.price-chart-tip-price {
+    font-size:15px;
+    color:var(--ink)
+}
+.price-chart-tip-meta {
+    color:var(--muted)
+}
+.price-history-table tbody tr.is-active td {
+    background:var(--blue)
 }
 .price-chart-point:focus-visible .price-chart-hit {
     stroke:var(--navy);

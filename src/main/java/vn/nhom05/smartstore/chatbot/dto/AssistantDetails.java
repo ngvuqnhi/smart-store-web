@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Phần đi kèm câu trả lời của trợ lý AI: các bước đã làm và sản phẩm được gợi ý. Chỉ giữ tạm trong bộ nhớ, chưa lưu
- * database.
+ * Phần đi kèm câu trả lời của trợ lý AI: các bước đã làm và sản phẩm được gợi ý. Lưu ở cột
+ * {@code app.chat_messages.details} (V9), không gồm khoá Gold của AI.
  */
 public record AssistantDetails(String status, List<String> steps, List<SuggestedProduct> products) {
     public AssistantDetails {

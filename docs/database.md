@@ -54,7 +54,7 @@ Quy ước đọc (gom ở `CatalogRepository`):
 | `recommendation_requests` | PK UUID `id`; user và danh mục có thể NULL; ngân sách, `needs_text`, `preferences`, `personalized`, model, trạng thái |
 | `recommendation_results` | PK `(request_id, listing_key)`; vị trí (UQ theo yêu cầu), điểm, lý do, giá tại thời điểm đề xuất |
 | `chat_conversations` | PK UUID `id`; `user_id`, tiêu đề, thời điểm tạo/cập nhật |
-| `chat_messages` | PK UUID `id`; `sequence_no` (UQ theo hội thoại), sender USER/ASSISTANT, nội dung, model |
+| `chat_messages` | PK UUID `id`; `sequence_no` (UQ theo hội thoại), sender USER/ASSISTANT, nội dung, model, `details` jsonb (phần đi kèm câu trả lời AI, V9) |
 | `chat_message_products` | PK `(message_id, product_key)`; vị trí thẻ (UQ theo tin nhắn) |
 | `explicit_profiles` | PK `user_id` (FK, xóa theo tài khoản): tối đa một hồ sơ sở thích mỗi tài khoản. `domains` 1–2 mã (mục đầu là chính), `preferred_brands` ≤ 3, `preferred_categories` ≤ 4 là mảng jsonb giữ thứ tự chọn; `budget_band` một trong 7 khoảng hoặc NULL; `profile_version` tăng mỗi lần lưu |
 | `favorites` | PK `(user_id, product_key)` (user_id FK, xóa theo tài khoản); thời điểm lưu; tối đa 500 mục mỗi tài khoản (kiểm tra ở service, không phải ràng buộc database) |
@@ -83,7 +83,8 @@ Chỉ mục: unique `lower(users.email)`, unique `users(phone) WHERE phone IS NO
 | `V6__account_verification.sql` | Số điện thoại, thời điểm xác thực, bảng `verification_codes`; tài khoản có sẵn được coi là đã xác thực email |
 | `V7__explicit_profiles.sql` | Bảng `explicit_profiles` |
 | `V8__favorites.sql` | Bảng `favorites` |
+| `V9__chat_message_details.sql` | Cột `chat_messages.details` (jsonb, NULL được): các bước và bảng sản phẩm AI gợi ý kèm mã sản phẩm/tin đăng của web |
 
-- Không sửa migration đã áp dụng; thay đổi tiếp theo dùng **V9**. Các số V2–V5_4 đã dùng cho dữ liệu mẫu trong `db/dev`.
+- Không sửa migration đã áp dụng; thay đổi tiếp theo dùng **V10**. Các số V2–V5_4 đã dùng cho dữ liệu mẫu trong `db/dev`.
 - `db/dev` chỉ chạy ở dev/test: V2 nạp catalog mẫu, V3 đổi tên nguồn `nvt` thành Thuận Computer, V4 thêm cột tương thích, V5 dựng bản sao các bảng `public`, V5_1–V5_4 mô phỏng đặc điểm dữ liệu thật (trạng thái danh mục, nhóm cùng model, thông số dạng mã, tin trùng tên).
 - Hai tài khoản thử (`DemoAccounts`) bật sẵn ở dev/test; ở `prod` chỉ tạo khi `DEMO_ACCOUNTS=true` với mật khẩu riêng.

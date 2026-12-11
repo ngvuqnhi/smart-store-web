@@ -121,5 +121,5 @@ for cells in pages:
             assert source.startswith('public.') and target.startswith('app.'), (source, target)
             assert source.split('.')[-1] == target.split('.')[-1], (source, target, 'mã logic phải cùng tên cột')
 public_drawn = {n for n in overview if re.fullmatch(r'public\.\w+', n)}
-print(f'PASS: {len(app)} bảng app khớp migration (V1, V6, V7, V8), {len(public_drawn)} bảng catalog khớp bản sao public, '
+print(f'PASS: {len(app)} bảng app khớp migration (V1, V6, V7, V8, V9), {len(public_drawn)} bảng catalog khớp bản sao public, '
       f'{len(fks)} khóa ngoại và {len(logical)} mã logic trên sheet tổng quan, {len(pages)} sheet nhất quán.')

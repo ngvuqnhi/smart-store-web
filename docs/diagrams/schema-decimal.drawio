@@ -269,7 +269,7 @@
           <mxGeometry x="2750" y="931" width="480" height="76" as="geometry" />
         </mxCell>
         <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_messages" value="app.chat_messages" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;swimlane;startSize=38;horizontal=1;collapsible=0;rounded=0;fillColor=#24476A;swimlaneFillColor=#FFFFFF;fontColor=#FFFFFF;strokeColor=#24476A;fontStyle=1;fontSize=16;fontSize=19;" parent="1" vertex="1">
-          <mxGeometry x="70" y="1420" width="480" height="227" as="geometry" />
+          <mxGeometry x="70" y="1420" width="480" height="254" as="geometry" />
         </mxCell>
         <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_messages.id" value="&lt;b&gt;PK&lt;/b&gt;  id &lt;font color=&quot;#718096&quot;&gt;: uuid&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_messages" vertex="1">
           <mxGeometry y="38" width="480" height="27" as="geometry" />
@@ -292,8 +292,11 @@
         <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_messages.created_at" value="&lt;b&gt;NN&lt;/b&gt;  created_at &lt;font color=&quot;#718096&quot;&gt;: timestamptz&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_messages" vertex="1">
           <mxGeometry y="200" width="480" height="27" as="geometry" />
         </mxCell>
+<mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_messages.details" value="&lt;b&gt;NULL&lt;/b&gt;  details &lt;font color=&quot;#718096&quot;&gt;: jsonb&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_messages" vertex="1">
+          <mxGeometry y="227" width="480" height="27" as="geometry" />
+        </mxCell>
         <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_messages.rules" value="UQ(conversation_id, sequence_no); sequence_no &amp;gt; 0. sender: USER / ASSISTANT. Thứ tự theo sequence_no, không chỉ timestamp." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;" parent="1" vertex="1">
-          <mxGeometry x="70" y="1659" width="480" height="97" as="geometry" />
+          <mxGeometry x="70" y="1686" width="480" height="97" as="geometry" />
         </mxCell>
         <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_message_products" value="app.chat_message_products" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;swimlane;startSize=38;horizontal=1;collapsible=0;rounded=0;fillColor=#24476A;swimlaneFillColor=#FFFFFF;fontColor=#FFFFFF;strokeColor=#24476A;fontStyle=1;fontSize=16;fontSize=19;" parent="1" vertex="1">
           <mxGeometry x="740" y="1420" width="480" height="119" as="geometry" />
@@ -1300,7 +1303,7 @@
           <mxGeometry x="760" y="385" width="480" height="97" as="geometry" />
         </mxCell>
         <mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_messages" value="app.chat_messages" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;swimlane;startSize=38;horizontal=1;collapsible=0;rounded=0;fillColor=#24476A;swimlaneFillColor=#FFFFFF;fontColor=#FFFFFF;strokeColor=#24476A;fontStyle=1;fontSize=16;fontSize=19;" parent="1" vertex="1">
-          <mxGeometry x="1440" y="200" width="480" height="227" as="geometry" />
+          <mxGeometry x="1440" y="200" width="480" height="254" as="geometry" />
         </mxCell>
         <mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_messages.id" value="&lt;b&gt;PK&lt;/b&gt;  id &lt;font color=&quot;#718096&quot;&gt;: uuid&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_messages" vertex="1">
           <mxGeometry x="0" y="38" width="480" height="27" as="geometry" />
@@ -1323,8 +1326,11 @@
         <mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_messages.created_at" value="&lt;b&gt;NN&lt;/b&gt;  created_at &lt;font color=&quot;#718096&quot;&gt;: timestamptz&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_messages" vertex="1">
           <mxGeometry x="0" y="200" width="480" height="27" as="geometry" />
         </mxCell>
+<mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_messages.details" value="&lt;b&gt;NULL&lt;/b&gt;  details &lt;font color=&quot;#718096&quot;&gt;: jsonb&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_messages" vertex="1">
+          <mxGeometry x="0" y="227" width="480" height="27" as="geometry" />
+        </mxCell>
         <mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_messages.rules" value="UQ(conversation_id, sequence_no); sequence_no &amp;gt; 0. sender: USER / ASSISTANT. Thứ tự theo sequence_no, không chỉ timestamp." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;" parent="1" vertex="1">
-          <mxGeometry x="1440" y="439" width="480" height="97" as="geometry" />
+          <mxGeometry x="1440" y="466" width="480" height="97" as="geometry" />
         </mxCell>
         <mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-public.products" value="public.products (tham chiếu)" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;swimlane;startSize=38;horizontal=1;collapsible=0;rounded=0;fillColor=#176B68;swimlaneFillColor=#FFFFFF;fontColor=#FFFFFF;strokeColor=#176B68;fontStyle=1;fontSize=16;fontSize=19;" parent="1" vertex="1">
           <mxGeometry x="760" y="950" width="480" height="65" as="geometry" />

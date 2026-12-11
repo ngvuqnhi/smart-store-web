@@ -14,8 +14,4 @@ public record ChatMessage(
         List<ProductCard> products,
         AssistantDetails details) {
     public record ProductCard(String id, String name) {}
-
-    public ChatMessage withDetails(AssistantDetails value) {
-        return new ChatMessage(id, sequenceNo, sender, content, modelVersion, createdAt, products, value);
-    }
 }

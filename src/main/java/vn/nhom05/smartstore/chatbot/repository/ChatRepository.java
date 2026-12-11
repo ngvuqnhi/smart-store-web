@@ -1,13 +1,18 @@
 package vn.nhom05.smartstore.chatbot.repository;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Repository;
+import vn.nhom05.smartstore.chatbot.dto.AssistantDetails;
 import vn.nhom05.smartstore.chatbot.dto.ChatMessage;
 import vn.nhom05.smartstore.chatbot.dto.ChatMessage.ProductCard;
 import vn.nhom05.smartstore.chatbot.dto.ConversationSummary;
@@ -15,10 +20,14 @@ import vn.nhom05.smartstore.common.Rows;
 
 @Repository
 public class ChatRepository {
-    private final JdbcTemplate db;
+    private static final Logger log = LoggerFactory.getLogger(ChatRepository.class);
 
-    public ChatRepository(JdbcTemplate db) {
+    private final JdbcTemplate db;
+    private final ObjectMapper json;
+
+    public ChatRepository(JdbcTemplate db, ObjectMapper json) {
         this.db = db;
+        this.json = json;
     }
 
     public void createConversation(UUID id, UUID userId, String title) {
@@ -61,15 +70,43 @@ public class ChatRepository {
     }
 
     public void insertMessage(
-            UUID id, UUID conversationId, int sequenceNo, String sender, String content, String modelVersion) {
+            UUID id,
+            UUID conversationId,
+            int sequenceNo,
+            String sender,
+            String content,
+            String modelVersion,
+            AssistantDetails details) {
         db.update(
-                "INSERT INTO app.chat_messages(id,conversation_id,sequence_no,sender,content,model_version) VALUES (?,?,?,?,?,?)",
+                "INSERT INTO app.chat_messages(id,conversation_id,sequence_no,sender,content,model_version,details)"
+                        + " VALUES (?,?,?,?,?,?,?::jsonb)",
                 id,
                 conversationId,
                 sequenceNo,
                 sender,
                 content,
-                modelVersion);
+                modelVersion,
+                toJson(details));
+    }
+
+    private String toJson(AssistantDetails details) {
+        if (details == null) return null;
+        try {
+            return json.writeValueAsString(details);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Không ghi được phần đi kèm câu trả lời", e);
+        }
+    }
+
+    /** Dữ liệu hỏng hoặc khác định dạng thì bỏ qua phần đi kèm, vẫn hiện nội dung câu trả lời. */
+    private AssistantDetails fromJson(String value) {
+        if (value == null) return null;
+        try {
+            return json.readValue(value, AssistantDetails.class);
+        } catch (JsonProcessingException e) {
+            log.warn("Bỏ qua details không đọc được của tin nhắn chat: {}", e.getOriginalMessage());
+            return null;
+        }
     }
 
     public void attachProducts(UUID messageId, List<String> productIds) {
@@ -102,7 +139,8 @@ public class ChatRepository {
                 collect,
                 conversationId);
         return db.query(
-                "SELECT id,sequence_no,sender,content,model_version,created_at FROM app.chat_messages WHERE conversation_id=? ORDER BY sequence_no",
+                "SELECT id,sequence_no,sender,content,model_version,created_at,details::text AS details"
+                        + " FROM app.chat_messages WHERE conversation_id=? ORDER BY sequence_no",
                 (r, n) -> {
                     UUID id = r.getObject("id", UUID.class);
                     return new ChatMessage(
@@ -113,7 +151,7 @@ public class ChatRepository {
                             r.getString("model_version"),
                             Rows.instant(r, "created_at"),
                             cards.getOrDefault(id, List.of()),
-                            null);
+                            fromJson(r.getString("details")));
                 },
                 conversationId);
     }

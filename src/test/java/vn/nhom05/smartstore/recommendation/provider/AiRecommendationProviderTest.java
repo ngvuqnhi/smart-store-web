@@ -120,7 +120,7 @@ class AiRecommendationProviderTest {
         assertThat(advisor.questions)
                 .containsExactly(
                         "Gợi ý giúp tôi sản phẩm nên mua. Danh mục: Laptop. Hãng: Dell. RAM: 16GB. Ngân sách tối đa: 20.000.000 ₫. Nhu cầu: sinh viên, pin lâu");
-        assertThat(outcome.status()).isEqualTo("AI");
+        assertThat(outcome.status()).isEqualTo("SUCCESS");
         assertThat(outcome.modelVersion()).isEqualTo("shopping-advisor-api");
         assertThat(outcome.personalized()).isTrue();
         assertThat(outcome.results()).extracting(r -> r.offer().id()).containsExactly("2001", "1002");

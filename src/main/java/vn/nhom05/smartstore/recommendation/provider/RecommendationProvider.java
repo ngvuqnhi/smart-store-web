@@ -19,7 +19,7 @@ public interface RecommendationProvider {
     record Result(Offer offer, BigDecimal score, String reason) {}
 
     /**
-     * Kết quả một lần đề xuất. {@code status}: {@code AI} khi trợ lý AI chọn sản phẩm, {@code FALLBACK} khi lọc theo
+     * Kết quả một lần đề xuất. {@code status}: {@code SUCCESS} khi trợ lý AI chọn sản phẩm, {@code FALLBACK} khi lọc theo
      * điều kiện. {@code note} là một câu ngắn hiện trên kết quả (có thể null), không lưu database.
      */
     record Outcome(String status, String modelVersion, boolean personalized, String note, List<Result> results) {

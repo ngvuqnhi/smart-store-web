@@ -31,7 +31,9 @@ import vn.nhom05.smartstore.product.service.CatalogService;
 @ConditionalOnExpression("'${app.ai.base-url:}' != ''")
 public class AiRecommendationProvider implements RecommendationProvider {
     private static final Logger log = LoggerFactory.getLogger(AiRecommendationProvider.class);
-    static final String STATUS = "AI";
+    /** Ràng buộc DB: status IN ('SUCCESS','FALLBACK','FAILED'); nguồn AI phân biệt bằng model_version. */
+    public static final String STATUS = "SUCCESS";
+
     private static final int LIMIT = 10;
     private static final int NOTE_LIMIT = 400;
     static final String UNAVAILABLE =

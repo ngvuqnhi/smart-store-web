@@ -28,7 +28,7 @@
     }
     // Nguồn kết quả: trợ lý AI chọn (kèm tóm tắt của AI) hay lọc theo điều kiện (kèm lý do dùng bộ lọc).
     function sourceBox(result) {
-        const ai = result.status === 'AI';
+        const ai = result.status === 'SUCCESS';
         const box = api.element('div', undefined, 'results-source' + (ai ? ' is-ai' : ''));
         const label = ai
             ? result.personalized

@@ -130,7 +130,7 @@
         const budget = request.max_budget == null ? 'mọi mức giá' : 'tối đa ' + api.money(request.max_budget);
         const meta = [
             api.dateTime(request.requested_at),
-            request.item_count + (request.status === 'AI' ? ' gợi ý của trợ lý AI' : ' gợi ý'),
+            request.item_count + (request.status === 'SUCCESS' ? ' gợi ý của trợ lý AI' : ' gợi ý'),
         ];
         if (request.needs_text) meta.push('“' + request.needs_text + '”');
         const category =

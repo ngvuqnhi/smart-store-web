@@ -52,6 +52,9 @@ class BackendIntegrationTest {
     @Autowired
     vn.nhom05.smartstore.chatbot.repository.ChatRepository chats;
 
+    @Autowired
+    vn.nhom05.smartstore.recommendation.repository.RecommendationRepository recommendationRows;
+
     record Login(String email, String id, MockHttpSession session) {}
 
     JsonNode read(MvcResult result) throws Exception {
@@ -542,6 +545,25 @@ class BackendIntegrationTest {
                         .content("{\"needsText\":\"một món quà\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.note").value(nullValue()));
+    }
+
+    @Test
+    void aiRecommendationStatusFitsTheDatabaseConstraint() throws Exception {
+        // Môi trường test không bật AI; kiểm tra riêng rằng trạng thái nhánh AI lưu được (CHECK status của V1).
+        Login a = user();
+        UUID id = UUID.randomUUID();
+        var input = new vn.nhom05.smartstore.recommendation.provider.RecommendationProvider.Input(
+                UUID.fromString(a.id()), "2", new BigDecimal("20000000"), "laptop", Map.of());
+        recommendationRows.saveRequest(
+                id,
+                UUID.fromString(a.id()),
+                "s",
+                input,
+                true,
+                "shopping-advisor-api",
+                vn.nhom05.smartstore.recommendation.provider.AiRecommendationProvider.STATUS);
+        assertThat(db.queryForObject("SELECT status FROM app.recommendation_requests WHERE id=?", String.class, id))
+                .isEqualTo("SUCCESS");
     }
 
     @Test

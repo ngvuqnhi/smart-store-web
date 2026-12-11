@@ -138,7 +138,7 @@ test('kết quả của trợ lý AI có nhãn, tóm tắt, lý do riêng từng
     const p = page({
         response: {
             requestId: 'r2',
-            status: 'AI',
+            status: 'SUCCESS',
             personalized: true,
             note: 'Dưới đây là 2 mẫu laptop trong tầm ngân sách.',
             items: [

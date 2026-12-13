@@ -18,7 +18,7 @@ function adminPage({patch} = {}) {
         scripts: ['admin.js'],
         route: r => {
             if (r.path === '/api/v1/admin/dashboard') {
-                return json(200, {users: 2, events: 1234, requests: 2, products: 14, pendingEvents: 123});
+                return json(200, {users: 2, events: 1234, conversations: 2, products: 14, pendingEvents: 123});
             }
             if (r.path === '/api/v1/admin/users') {
                 return json(200, [
@@ -71,7 +71,7 @@ test('ô số liệu có nhãn, số định dạng và cảnh báo sự kiện 
         assert.deepEqual(tiles, [
             {label: 'Sản phẩm trong catalog', value: '14'},
             {label: 'Tài khoản', value: '2'},
-            {label: 'Yêu cầu đề xuất', value: '2'},
+            {label: 'Hội thoại với trợ lý', value: '2'},
             {label: 'Sự kiện hành vi', value: '1.234'},
             {label: 'Sự kiện chưa gửi DE', value: '123'},
         ]);

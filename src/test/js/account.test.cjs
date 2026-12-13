@@ -10,7 +10,6 @@ const profileHtml = `
     </form>
     <button id="logout-button">Đăng xuất</button>
     <ul id="activity-list"></ul>
-    <div id="recommendation-history"></div>
     <div id="conversation-history"></div>`;
 
 function profileWith(events) {
@@ -20,8 +19,7 @@ function profileWith(events) {
         scripts: ['forms.js', 'profile.js', 'profile-history.js'],
         route: r => {
             if (r.path.split('?')[0] === '/api/v1/me/events') return json(200, events);
-            if (r.path.split('?')[0] === '/api/v1/recommendations' || r.path.split('?')[0] === '/api/v1/conversations')
-                return json(200, []);
+            if (r.path.split('?')[0] === '/api/v1/conversations') return json(200, []);
             return undefined;
         },
     });
@@ -168,120 +166,39 @@ test('chưa có hoạt động thì báo rõ', async () => {
     }
 });
 
-function historyPage({requests = [], detail = {items: []}, conversations = []}) {
-    const opened = [];
-    const page = load({
+function historyPage({conversations = []}) {
+    return load({
         html: profileHtml,
         user: customer,
         scripts: ['forms.js', 'profile.js', 'profile-history.js'],
-        before: window => {
-            window.storeOpenConversation = async id => opened.push(id);
-        },
         route: r => {
             if (r.path.split('?')[0] === '/api/v1/me/events') return json(200, []);
-            if (r.path.split('?')[0] === '/api/v1/recommendations') return json(200, requests);
-            if (r.path.startsWith('/api/v1/recommendations/')) return json(200, detail);
             if (r.path.split('?')[0] === '/api/v1/conversations') return json(200, conversations);
             return undefined;
         },
     });
-    return {...page, opened};
 }
 
-test('lịch sử đề xuất tóm tắt bằng tên danh mục, ngân sách và mở ra danh sách tên sản phẩm', async () => {
-    const page = historyPage({
-        requests: [
-            {
-                id: 'r1',
-                category_name: 'Laptop',
-                max_budget: '30000000.00',
-                needs_text: 'học tập',
-                item_count: 2,
-                requested_at: at(0),
-            },
-        ],
-        detail: {
-            items: [
-                {
-                    product_id: '101',
-                    product_name: 'Dell Latitude 7420 (16GB / 512GB)',
-                    supplier_name: 'FPT Shop',
-                    price_snapshot: '24470000.00',
-                },
-            ],
-        },
-    });
-    try {
-        await until(() => page.document.querySelector('#recommendation-history .history-toggle'));
-        const toggle = page.document.querySelector('#recommendation-history .history-toggle');
-        assert.equal(toggle.querySelector('.history-title').textContent, 'Laptop · tối đa 30.000.000 ₫');
-        assert.match(toggle.querySelector('.history-meta').textContent, /2 gợi ý · “học tập”$/);
-        toggle.click();
-        await until(() => page.document.querySelector('.history-results li'));
-        const li = page.document.querySelector('.history-results li');
-        assert.equal(li.textContent, 'Dell Latitude 7420 (16GB / 512GB) · FPT Shop · 24.470.000 ₫');
-        assert.equal(li.querySelector('a').getAttribute('href'), '/products/101');
-        assert.equal(toggle.getAttribute('aria-expanded'), 'true');
-        toggle.click();
-        await until(() => page.document.querySelector('.history-results').hidden);
-        assert.equal(toggle.querySelector('.history-action').textContent, 'Xem kết quả');
-        assert.equal(page.document.querySelectorAll('.history-results').length, 1);
-    } finally {
-        page.close();
-    }
-});
-
-test('lịch sử đề xuất sau khi pipeline nạp lại: danh mục/sản phẩm đã gỡ được ghi rõ, không hiện null', async () => {
-    const page = historyPage({
-        requests: [
-            {id: 'r1', category_id: '18', category_name: null, max_budget: null, item_count: 1, requested_at: at(0)},
-            {id: 'r2', category_id: null, category_name: null, max_budget: null, item_count: 0, requested_at: at(0)},
-        ],
-        detail: {
-            items: [{product_id: null, product_name: null, supplier_name: null, price_snapshot: '1500000.00'}],
-        },
-    });
-    try {
-        await until(() => page.document.querySelectorAll('#recommendation-history .history-toggle').length === 2);
-        const [gone, all] = page.document.querySelectorAll('#recommendation-history .history-toggle');
-        assert.equal(
-            gone.querySelector('.history-title').textContent,
-            'Danh mục không còn trong catalog · mọi mức giá',
-        );
-        assert.equal(all.querySelector('.history-title').textContent, 'Mọi danh mục · mọi mức giá');
-        gone.click();
-        await until(() => page.document.querySelector('.history-results li'));
-        const li = page.document.querySelector('.history-results li');
-        assert.equal(li.textContent, 'Sản phẩm không còn bán · 1.500.000 ₫');
-        assert.equal(li.querySelector('a'), null);
-    } finally {
-        page.close();
-    }
-});
-
-test('hội thoại đã lưu hiện tiêu đề, thời gian và mở đúng hội thoại trong trợ lý', async () => {
+test('hội thoại đã lưu hiện tiêu đề, thời gian và mở đúng hội thoại ở trang Trợ lý AI', async () => {
     const page = historyPage({conversations: [{id: 'c7', title: 'So sánh nhà cung cấp giúp tôi', updated_at: at(0)}]});
     try {
         await until(() => page.document.querySelector('#conversation-history .history-toggle'));
-        const toggle = page.document.querySelector('#conversation-history .history-toggle');
-        assert.equal(toggle.querySelector('.history-title').textContent, 'So sánh nhà cung cấp giúp tôi');
-        assert.match(toggle.querySelector('.history-meta').textContent, /^Cập nhật \d{2}:\d{2} · /);
-        toggle.click();
-        await until(() => page.opened.length === 1);
-        assert.deepEqual(page.opened, ['c7']);
+        const link = page.document.querySelector('#conversation-history .history-toggle');
+        assert.equal(link.querySelector('.history-title').textContent, 'So sánh nhà cung cấp giúp tôi');
+        assert.match(link.querySelector('.history-meta').textContent, /^Cập nhật \d{2}:\d{2} · /);
+        assert.equal(link.getAttribute('href'), '/assistant?c=c7');
     } finally {
         page.close();
     }
 });
 
-test('hai khung lịch sử trống thì có câu hướng dẫn thay vì để trắng', async () => {
+test('chưa có hội thoại thì có câu hướng dẫn và link tới trang Trợ lý AI', async () => {
     const page = historyPage({});
     try {
-        await until(() => page.document.querySelectorAll('.history-empty').length === 2);
-        const [recommendations, conversations] = page.document.querySelectorAll('.history-empty');
-        assert.match(recommendations.textContent, /Chưa có yêu cầu đề xuất nào/);
-        assert.equal(recommendations.querySelector('a').getAttribute('href'), '/recommendations');
-        assert.match(conversations.textContent, /Chưa có hội thoại nào/);
+        await until(() => page.document.querySelector('.history-empty'));
+        const empty = page.document.querySelector('.history-empty');
+        assert.match(empty.textContent, /Chưa có hội thoại nào/);
+        assert.equal(empty.querySelector('a').getAttribute('href'), '/assistant');
     } finally {
         page.close();
     }
@@ -323,8 +240,7 @@ function accountPage(html, {user = customer, url = 'http://localhost/profile'} =
         scripts: ['forms.js', 'profile.js', 'account-edit.js'],
         route: r => {
             if (r.path.split('?')[0] === '/api/v1/me/events') return json(200, []);
-            if (r.path.split('?')[0] === '/api/v1/recommendations' || r.path.split('?')[0] === '/api/v1/conversations')
-                return json(200, []);
+            if (r.path.split('?')[0] === '/api/v1/conversations') return json(200, []);
             if (r.path === '/api/v1/me/email' && r.method === 'PUT') {
                 return json(200, {
                     channel: 'EMAIL',
@@ -555,7 +471,6 @@ test('lịch sử dài tải theo trang: "Xem thêm" nạp trang kế, hết d�
         route: r => {
             const path = r.path.split('?')[0];
             if (path === '/api/v1/me/events') return json(200, slice(events, r.path));
-            if (path === '/api/v1/recommendations') return json(200, []);
             if (path === '/api/v1/conversations') return json(200, slice(conversations, r.path));
             return undefined;
         },
@@ -567,7 +482,6 @@ test('lịch sử dài tải theo trang: "Xem thêm" nạp trang kế, hết d�
         assert.equal(page.document.querySelectorAll('#activity-list li').length, 30);
         assert.equal(more('activity-list').hidden, false);
         assert.equal(more('conversation-history').hidden, false);
-        assert.equal(more('recommendation-history').hidden, true, 'trang đầu đã thiếu thì không có trang sau');
 
         more('conversation-history').click();
         await until(() => chats() === 13);

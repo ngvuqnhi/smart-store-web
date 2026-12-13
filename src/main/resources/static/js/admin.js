@@ -35,7 +35,7 @@
         const tiles = [
             {label: 'Sản phẩm trong catalog', value: dashboard.products, hint: 'Mọi tin đăng của các nhà bán'},
             {label: 'Tài khoản', value: dashboard.users, hint: 'Khách hàng và quản trị viên'},
-            {label: 'Yêu cầu đề xuất', value: dashboard.requests, hint: 'Đã lưu kèm kết quả'},
+            {label: 'Hội thoại với trợ lý', value: dashboard.conversations, hint: 'Khách hàng đã mở'},
             {label: 'Sự kiện hành vi', value: dashboard.events, hint: 'Ghi nhận từ trình duyệt'},
             {
                 label: 'Sự kiện chưa gửi DE',

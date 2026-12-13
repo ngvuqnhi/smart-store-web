@@ -3,15 +3,7 @@
 (async () => {
     const api = window.storeApi;
     const storageKey = 'smart-store.pending-events.v2';
-    const allowed = new Set([
-        'page_view',
-        'product_view',
-        'search',
-        'add_to_cart',
-        'recommendation_view',
-        'chatbot_open',
-        'outbound_click',
-    ]);
+    const allowed = new Set(['page_view', 'product_view', 'search', 'add_to_cart', 'chatbot_open', 'outbound_click']);
     try {
         await api.ready;
         if (api.isAdmin()) {

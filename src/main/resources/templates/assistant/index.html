@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+    <body class="assistant-body">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <main id="main-content" class="assistant-page">
+            <aside class="assistant-sidebar" id="assistant-sidebar" aria-label="Lịch sử hội thoại">
+                <button class="button button-primary assistant-new" type="button" id="assistant-new">
+                    <svg class="icon"><use th:href="@{/images/icons.svg#plus}" /></svg>Cuộc trò chuyện mới
+                </button>
+                <h2 class="assistant-sidebar-title">Hội thoại gần đây</h2>
+                <ul class="assistant-history" id="assistant-history"></ul>
+                <button class="button button-small assistant-more" type="button" id="assistant-more" hidden>
+                    Xem thêm
+                </button>
+            </aside>
+            <div class="assistant-backdrop" id="assistant-backdrop" hidden></div>
+            <section class="assistant-main" aria-labelledby="assistant-title">
+                <div class="assistant-topbar">
+                    <button
+                        class="icon-button assistant-menu"
+                        type="button"
+                        id="assistant-menu"
+                        aria-controls="assistant-sidebar"
+                        aria-expanded="false"
+                        aria-label="Mở lịch sử hội thoại"
+                    >
+                        <svg class="icon"><use th:href="@{/images/icons.svg#menu}" /></svg>
+                    </button>
+                    <h1 id="assistant-title">Trợ lý mua sắm AI</h1>
+                </div>
+                <div class="assistant-scroll" id="assistant-scroll">
+                    <div
+                        class="assistant-thread"
+                        id="assistant-log"
+                        role="log"
+                        aria-live="polite"
+                        aria-atomic="false"
+                        hidden
+                    ></div>
+                    <div class="assistant-welcome" id="assistant-welcome">
+                        <span class="assistant-welcome-icon"
+                            ><svg class="icon"><use th:href="@{/images/icons.svg#bot}" /></svg
+                        ></span>
+                        <h2 id="assistant-welcome-title">Hôm nay bạn muốn tìm sản phẩm gì?</h2>
+                        <p class="muted" id="assistant-welcome-text">
+                            Kể nhu cầu, ngân sách và cách bạn dùng máy. Trợ lý tìm sản phẩm còn hàng trong catalog, so
+                            giá giữa các nhà bán và giải thích vì sao nên chọn.
+                        </p>
+                        <div class="assistant-prompts" id="assistant-prompts">
+                            <button type="button" data-assistant-prompt="Tư vấn laptop mỏng nhẹ cho sinh viên dưới 20 triệu">
+                                <strong>Laptop cho sinh viên</strong><span>Mỏng nhẹ, dưới 20 triệu</span></button
+                            ><button type="button" data-assistant-prompt="Tư vấn laptop gaming khoảng 30 triệu">
+                                <strong>Laptop gaming</strong><span>Khoảng 30 triệu, chơi game mượt</span></button
+                            ><button type="button" data-assistant-prompt="Điện thoại chụp ảnh đẹp dưới 15 triệu nên mua máy nào?">
+                                <strong>Điện thoại chụp ảnh đẹp</strong><span>Dưới 15 triệu</span></button
+                            ><button type="button" data-assistant-prompt="Màn hình nào hợp để lập trình, ngân sách 6 triệu?">
+                                <strong>Màn hình lập trình</strong><span>Ngân sách khoảng 6 triệu</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <form class="assistant-composer" id="assistant-form">
+                    <label class="sr-only" for="assistant-input">Nhập câu hỏi cho trợ lý</label>
+                    <div class="assistant-input-box">
+                        <textarea
+                            id="assistant-input"
+                            rows="1"
+                            maxlength="2000"
+                            autocomplete="off"
+                            placeholder="Hỏi về sản phẩm, giá, nhà bán…"
+                        ></textarea
+                        ><button class="button button-primary assistant-send" type="submit" aria-label="Gửi câu hỏi">
+                            <svg class="icon"><use th:href="@{/images/icons.svg#send}" /></svg>
+                        </button>
+                    </div>
+                    <p class="assistant-hint muted" id="assistant-hint">
+                        Enter để gửi, Shift + Enter để xuống dòng. Mỗi câu trả lời mất khoảng 30–60 giây; bạn có thể
+                        chuyển trang, câu trả lời vẫn được lưu.
+                    </p>
+                </form>
+            </section>
+        </main>
+        <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+        <script defer th:src="@{/js/assistant.js}"></script>
+    </body>
+</html>

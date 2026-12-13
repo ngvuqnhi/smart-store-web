@@ -23,7 +23,7 @@ public class ChatService {
     private final ChatProvider provider;
     private final CatalogService catalog;
     private final TransactionTemplate transaction;
-    /** Bước xử lý và sản phẩm AI gợi ý theo từng tin; chỉ giữ trong RAM (chưa có cột lưu trong database). */
+
     public ChatService(
             ChatRepository chats, ChatProvider provider, CatalogService catalog, TransactionTemplate transaction) {
         this.chats = chats;

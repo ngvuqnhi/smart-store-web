@@ -81,7 +81,7 @@ class StorefrontTest {
                 "/suppliers/5",
                 "/suppliers/compare",
                 "/suppliers/compare?category=18",
-                "/recommendations",
+                "/assistant",
                 "/login",
                 "/register"
             })

@@ -20,15 +20,26 @@
                         <h2 id="chatbot-title">Trợ lý mua sắm</h2>
                         <p class="muted">Hỏi về sản phẩm, giá và nhà bán</p>
                     </div>
-                    <button
-                        class="button button-small chatbot-new"
-                        type="button"
-                        id="chatbot-new"
-                        hidden
-                        title="Bắt đầu cuộc trò chuyện mới"
-                    >
-                        + Mới</button
-                    ><button class="icon-button" type="button" id="chatbot-close" aria-label="Đóng trợ lý">✕</button>
+                    <div class="chatbot-head-actions">
+                        <button
+                            class="button button-small chatbot-new"
+                            type="button"
+                            id="chatbot-new"
+                            hidden
+                            title="Bắt đầu cuộc trò chuyện mới"
+                        >
+                            + Mới</button
+                        ><a
+                            class="icon-button chatbot-expand"
+                            id="chatbot-expand"
+                            th:href="@{/assistant}"
+                            aria-label="Mở trang Trợ lý AI"
+                            title="Mở toàn trang, xem lịch sử hội thoại"
+                            ><svg class="icon"><use th:href="@{/images/icons.svg#expand}" /></svg></a
+                        ><button class="icon-button" type="button" id="chatbot-close" aria-label="Đóng trợ lý">
+                            ✕
+                        </button>
+                    </div>
                 </div>
                 <div class="chatbot-log" id="chatbot-log" role="log" aria-live="polite" aria-atomic="false"></div>
                 <div class="chatbot-quick" id="chatbot-quick">

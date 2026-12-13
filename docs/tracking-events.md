@@ -27,7 +27,6 @@ Server gắn `user_id` từ phiên, `session_key` từ khóa ngẫu nhiên của
 | product_view | Mở chi tiết | productId bắt buộc |
 | search | Có q | payload.query được browser cắt 100 ký tự |
 | add_to_cart | Sau khi bấm "Thêm vào giỏ" và API lưu thành công | offerId bắt buộc; sửa số lượng hoặc xóa trong trang giỏ không phát sự kiện này |
-| recommendation_view | Hiển thị kết quả gợi ý | payload rỗng |
 | chatbot_open | Mở widget khi đăng nhập | payload rỗng |
 | outbound_click | Bấm link sang nhà cung cấp | offerId bắt buộc |
 

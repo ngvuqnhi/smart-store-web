@@ -107,7 +107,7 @@ class WebsiteHttpTest {
                 "/suppliers",
                 "/suppliers/compare",
                 "/compare",
-                "/recommendations",
+                "/assistant",
                 "/login",
                 "/register",
                 "/verify",
@@ -190,10 +190,6 @@ class WebsiteHttpTest {
                 .isEqualByComparingTo(
                         new BigDecimal(card.get("bestOffer").get("price").asText()).multiply(BigDecimal.TWO));
         session.api("PUT", "/cart/items/" + offer, Map.of("quantity", 100), 400);
-        var recommendation =
-                session.api("POST", "/recommendations", Map.of("maxBudget", "50000000", "preferences", Map.of()), 200);
-        assertThat(recommendation.get("status").asText()).isEqualTo("FALLBACK");
-        session.api("GET", "/recommendations/" + recommendation.get("requestId").asText(), null, 200);
         String conversation = session.api("POST", "/conversations", Map.of("title", "HTTP QA"), 200)
                 .get("id")
                 .asText();
@@ -266,6 +262,6 @@ class WebsiteHttpTest {
             session.api("GET", route, null, 200);
         for (String route : List.of("/cart", "/favorites", "/conversations", "/me/explicit-profile"))
             session.api("GET", route, null, 403);
-        session.api("POST", "/recommendations", Map.of(), 403);
+        session.api("POST", "/conversations", Map.of("title", "x"), 403);
     }
 }

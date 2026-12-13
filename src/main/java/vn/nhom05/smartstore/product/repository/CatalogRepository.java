@@ -397,22 +397,4 @@ public class CatalogRepository {
                 (r, n) -> new SpecValue(r.getLong("product_key"), r.getString("spec_name"), r.getString("value")),
                 args.toArray());
     }
-
-    public List<Offer> buyableOffers(Collection<Long> productKeys, BigDecimal maxBudget) {
-        if (productKeys.isEmpty()) return List.of();
-        List<Object> args = new ArrayList<>(productKeys);
-        String budget = "";
-        if (maxBudget != null) {
-            budget = " AND o.price <= ?";
-            args.add(maxBudget);
-        }
-        return db.query(
-                "SELECT * FROM (" + OFFERS + " WHERE l.product_key IN (" + placeholders(productKeys.size()) + ")) o"
-                        + " WHERE o.visible AND NOT o.display_url AND o.availability IN " + BUYABLE
-                        + " AND o.price IS NOT NULL"
-                        + budget
-                        + " ORDER BY o.price, o.listing_key",
-                OFFER,
-                args.toArray());
-    }
 }

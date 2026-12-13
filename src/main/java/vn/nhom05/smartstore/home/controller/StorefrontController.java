@@ -142,11 +142,10 @@ public class StorefrontController {
         return page(model, title.length() > 160 ? title.substring(0, 157) + "…" : title, "products", "product/compare");
     }
 
-    @GetMapping("/recommendations")
-    String recommendations(Model model) {
-        model.addAttribute("categories", catalog.categories());
-        model.addAttribute("brands", catalog.brands());
-        return page(model, "Gợi ý phù hợp với nhu cầu", "recommendations", "recommendation/request");
+    /** Trợ lý AI toàn trang: danh sách hội thoại bên trái, khung chat bên phải; dữ liệu tải bằng JS. */
+    @GetMapping("/assistant")
+    String assistant(Model model) {
+        return page(model, "Trợ lý AI", "assistant", "assistant/index");
     }
 
     @GetMapping("/login")

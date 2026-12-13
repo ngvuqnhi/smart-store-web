@@ -1,12 +1,12 @@
 # Tổng quan Smart Store Web
 
-Smart Store Web là website hỗ trợ tìm kiếm sản phẩm công nghệ, so sánh giá cùng cấu hình giữa các nhà bán, nhận đề xuất và chuyển người dùng sang trang nhà bán để mua. Website chạy trên catalog thật do pipeline của nhóm dữ liệu thu thập từ 6 nhà bán: FPT Shop, CellphoneS, Phong Vũ, Thuận Computer, Hoàng Hà Mobile và Phúc Anh.
+Smart Store Web là website hỗ trợ tìm kiếm sản phẩm công nghệ, so sánh giá cùng cấu hình giữa các nhà bán, hỏi trợ lý AI và chuyển người dùng sang trang nhà bán để mua. Website chạy trên catalog thật do pipeline của nhóm dữ liệu thu thập từ 6 nhà bán: FPT Shop, CellphoneS, Phong Vũ, Thuận Computer, Hoàng Hà Mobile và Phúc Anh.
 
 Tài liệu kỹ thuật chi tiết: [kiến trúc](architecture.md), [database](database.md), [API](api-contracts.md), [sơ đồ thiết kế](diagrams.md).
 
 ## 1. Phạm vi và quy tắc nghiệp vụ
 
-- Website dừng ở tìm kiếm, so sánh, đề xuất và chuyển sang nhà bán; không xử lý đơn hàng, thanh toán hay vận chuyển.
+- Website dừng ở tìm kiếm, so sánh, tư vấn qua trợ lý AI và chuyển sang nhà bán; không xử lý đơn hàng, thanh toán hay vận chuyển.
 - Nhà bán là nguồn dữ liệu, không phải tài khoản: không có chức năng nhà bán tự sửa giá hay Admin duyệt giá.
 - Catalog do pipeline ghi, web chỉ đọc. Mỗi trang nhà bán là một sản phẩm; web so sánh giá các sản phẩm cùng model (`product_group_key`) và **cùng cấu hình** (RAM, ổ cứng, CPU).
 - Tài khoản có hai vai trò CUSTOMER và ADMIN. Khách chưa đăng nhập dùng được mọi chức năng công khai; dữ liệu cá nhân cần phiên đăng nhập.
@@ -17,9 +17,9 @@ Tài liệu kỹ thuật chi tiết: [kiến trúc](architecture.md), [database]
 
 | Đối tượng | Quyền |
 | --- | --- |
-| Khách chưa đăng nhập | Xem, tìm, lọc, sắp xếp sản phẩm; xem chi tiết, thông số, bảo hành theo nhà bán, lịch sử giá, nhà cung cấp; so sánh giá và so sánh thông số; nhận đề xuất; mở trang nhà bán; đăng ký, xác thực, đặt lại mật khẩu |
+| Khách chưa đăng nhập | Xem, tìm, lọc, sắp xếp sản phẩm; xem chi tiết, thông số, bảo hành theo nhà bán, lịch sử giá, nhà cung cấp; so sánh giá và so sánh thông số; xem trang Trợ lý AI (hỏi cần đăng nhập); mở trang nhà bán; đăng ký, xác thực, đặt lại mật khẩu |
 | Khách hàng đã đăng nhập | Các chức năng công khai; khảo sát sở thích, giỏ nhu cầu, sản phẩm yêu thích, lịch sử, hồ sơ, đổi email/số điện thoại/mật khẩu, chat tư vấn |
-| Quản trị viên | Thống kê, quản lý vai trò và trạng thái tài khoản, kiểm tra độ mới dữ liệu theo nhà bán; cập nhật hồ sơ, đổi email/số điện thoại/mật khẩu, đặt lại mật khẩu; xem cửa hàng nhưng không dùng giỏ, yêu thích, chat hay tạo đề xuất |
+| Quản trị viên | Thống kê, quản lý vai trò và trạng thái tài khoản, kiểm tra độ mới dữ liệu theo nhà bán; cập nhật hồ sơ, đổi email/số điện thoại/mật khẩu, đặt lại mật khẩu; xem cửa hàng nhưng không dùng giỏ, yêu thích hay chat |
 | Pipeline của nhóm dữ liệu | Công bố catalog và giá vào database dùng chung |
 
 ## 3. Chức năng
@@ -39,7 +39,7 @@ Danh sách theo 29 use case trên [sơ đồ use case](diagrams/use-case-final.d
 | 9 | Xem lịch sử giá | Biểu đồ giá theo thời gian và bảng mốc giá, tình trạng |
 | 10 | Xem thông tin nhà cung cấp | Số tin đăng và danh sách chào bán có phân trang |
 | 11 | Mở trang sản phẩm tại nhà cung cấp | Chuyển hướng tới URL sản phẩm của nhà bán |
-| 12 | Nhận đề xuất sản phẩm và nhà cung cấp | Lọc theo danh mục, ngân sách, hãng, RAM, ổ cứng; tối đa 10 chào bán còn hàng, rẻ trước |
+| 12 | Trang Trợ lý AI | Menu "Trợ lý AI" (`/assistant`), thay trang Đề xuất AI từ 13/12/2026: giao diện chat toàn trang, cột trái là lịch sử hội thoại, cuộc trò chuyện mới, câu hỏi gợi ý; trả lời kèm các bước và bảng sản phẩm có nút Lưu/Thêm vào giỏ |
 | 13 | Đăng ký tài khoản | Email và số điện thoại bắt buộc, duy nhất; sau đó chuyển sang bước xác thực |
 | 14 | Xác thực email hoặc số điện thoại | Chọn nhận mã qua email hoặc SMS; mã 6 chữ số, hết hạn 10 phút, sai tối đa 5 lần; đúng mã thì tự đăng nhập |
 | 15 | Đăng nhập | Bằng email hoặc số điện thoại; xong thì quay lại trang đang xem, không có thì về trang chủ (admin vào trang quản trị) |
@@ -48,8 +48,8 @@ Danh sách theo 29 use case trên [sơ đồ use case](diagrams/use-case-final.d
 | 18 | Khảo sát sở thích mua sắm | 4 câu chọn thẻ (lĩnh vực, danh mục, thương hiệu, ngân sách), bắt buộc một lần, sửa được ở trang cá nhân; AI đọc qua API nội bộ có token |
 | 19 | Lưu và xem sản phẩm yêu thích | Nút trái tim trên thẻ và trang chi tiết; trang Yêu thích dùng cùng thẻ sản phẩm, sắp xếp theo mới lưu, giá, tên; tối đa 500 sản phẩm |
 | 20 | Quản lý giỏ nhu cầu | Thêm, sửa số lượng 1–99, xóa; món không khả dụng nằm riêng cuối giỏ, không tính vào tổng |
-| 21 | Xem lịch sử đã xem và lịch sử đề xuất | Hoạt động gần nhất và 100 yêu cầu đề xuất gần nhất trên trang cá nhân |
-| 22 | Xem lại và tiếp tục hội thoại | Lịch sử hội thoại theo tài khoản |
+| 21 | Xem lịch sử đã xem | Hoạt động gần nhất trên trang cá nhân, tải thêm theo trang |
+| 22 | Xem lại và tiếp tục hội thoại | Lịch sử hội thoại theo tài khoản, ở cột trái trang Trợ lý AI và trên trang cá nhân |
 | 23 | Cập nhật hồ sơ và tùy chọn theo dõi hành vi | Họ tên, tạm dừng ghi nhận hành vi; đổi email/số điện thoại cần mật khẩu hiện tại và mã xác thực; đổi mật khẩu cần mật khẩu hiện tại và nhập lại mật khẩu mới |
 | 24 | Chat tư vấn sản phẩm | Gọi trợ lý AI (Shopping Advisor) khi có cấu hình: câu trả lời, các bước đã làm, sản phẩm gợi ý; không cấu hình thì trả lời theo kịch bản |
 | 25 | Xem thẻ sản phẩm trong câu trả lời | Tối đa 3 thẻ sản phẩm mỗi câu trả lời |
@@ -66,7 +66,7 @@ Danh sách theo 29 use case trên [sơ đồ use case](diagrams/use-case-final.d
 
 **Lưu nhu cầu.** Thêm chào bán còn hàng vào giỏ hoặc lưu sản phẩm vào Yêu thích → đăng nhập lại trên thiết bị khác vẫn còn. Món hết hàng hoặc tin đã rời catalog được giữ ở mục riêng để khách tự xử lý.
 
-**Đề xuất và hội thoại.** Chọn danh mục, ngân sách, hãng, RAM, ổ cứng → nhận danh sách chào bán phù hợp; hoặc hỏi trợ lý → nhận câu trả lời kèm thẻ sản phẩm. Yêu cầu, kết quả và hội thoại được lưu để xem lại.
+**Hỏi trợ lý AI.** Mở menu "Trợ lý AI" hoặc khung chat ở góc màn hình → kể nhu cầu, ngân sách → nhận câu trả lời kèm bảng sản phẩm còn hàng, lưu yêu thích hoặc thêm vào giỏ ngay trong câu trả lời. Hội thoại được lưu để xem lại.
 
 **Quản trị.** Admin xem thống kê, kiểm tra độ mới dữ liệu theo nhà bán và quản lý tài khoản. Dữ liệu nguồn sai được chuyển cho nhóm dữ liệu xử lý.
 
@@ -82,7 +82,7 @@ Danh sách theo 29 use case trên [sơ đồ use case](diagrams/use-case-final.d
 | Hạng mục | Nội dung |
 | --- | --- |
 | Dữ liệu từ pipeline | Khóa ổn định giữa các lần nạp, chất lượng gom model, trường tình trạng máy (mới/trưng bày), ảnh và mô tả đúng sản phẩm, lịch cập nhật catalog trên Neon |
-| Tích hợp AI | Thay provider mẫu của đề xuất và chat bằng dịch vụ AI; cá nhân hóa dựa trên hồ sơ sở thích |
+| Tích hợp AI | Trợ lý đã gọi Shopping Advisor API và đọc hồ sơ sở thích; còn cá nhân hóa theo hành vi, tốc độ trả lời (30–70 giây mỗi câu) |
 | Gửi sự kiện | Giao thức gửi `app.events` cho nhóm dữ liệu, xác nhận tiếp nhận, chính sách lưu trữ |
 | Gửi email/SMS | Nối dịch vụ gửi thật thay `SimulatedCodeSender`, tắt `VERIFICATION_REVEAL_CODE` |
 | Database | Xóa schema `serving` không còn dùng bằng migration mới; tách quyền role cho migration, pipeline và web |

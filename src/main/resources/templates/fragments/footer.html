@@ -15,7 +15,7 @@
                     </p>
                     <span class="pipeline"
                         ><svg class="icon"><use th:href="@{/images/icons.svg#database}" /></svg>Data Sources → Lakehouse
-                        → Recommendation → Decision</span
+                        → AI Assistant → Decision</span
                     >
                 </div>
                 <div>
@@ -23,7 +23,7 @@
                     <a th:href="@{/products}">Tất cả sản phẩm</a><a th:href="@{/categories}">Danh mục</a
                     ><a th:href="@{/suppliers}">Nhà cung cấp</a
                     ><a th:href="@{/suppliers/compare}">So sánh nhà cung cấp</a
-                    ><a th:href="@{/recommendations}">Đề xuất AI</a>
+                    ><a th:href="@{/assistant}">Trợ lý AI</a>
                 </div>
                 <div>
                     <h3>Mua ở đâu?</h3>
@@ -39,7 +39,7 @@
                     <span class="muted">© 2026 Lakehouse Supplier AI</span>
                 </div>
             </div>
-            <div th:replace="~{fragments/chatbot-widget :: widget}"></div>
+            <div th:if="${activePage != 'assistant'}" th:replace="~{fragments/chatbot-widget :: widget}"></div>
             <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
         </footer>
     </body>

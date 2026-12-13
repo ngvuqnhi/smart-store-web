@@ -35,7 +35,7 @@ public class SampleChatProvider implements ChatProvider {
                         .map(ProductCard::id)
                         .toList();
         return new Reply(
-                "Trả lời mẫu, chưa kết nối AI. Bạn có thể xem bảng so sánh giá giữa các nhà bán, hoặc dùng trang Đề xuất để lọc theo ngân sách. Các thẻ dưới đây chỉ minh họa theo danh mục nhận diện được.",
+                "Trả lời mẫu, chưa kết nối AI. Bạn có thể xem bảng so sánh giá giữa các nhà bán, hoặc dùng bộ lọc ở trang Sản phẩm để chọn theo khoảng giá. Các thẻ dưới đây chỉ minh họa theo danh mục nhận diện được.",
                 ids);
     }
 

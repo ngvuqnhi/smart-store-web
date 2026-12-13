@@ -43,7 +43,7 @@
     function showAdminView(form) {
         form.elements.trackingOptOut.closest('label').hidden = true;
         form.querySelector('.profile-note')?.remove();
-        for (const id of ['activity-list', 'recommendation-history', 'conversation-history']) {
+        for (const id of ['activity-list', 'conversation-history']) {
             const section = document.getElementById(id)?.closest('section');
             if (section) section.hidden = true;
         }

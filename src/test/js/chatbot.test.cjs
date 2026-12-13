@@ -38,7 +38,7 @@ function chatPage() {
             }
             return undefined;
         },
-        scripts: ['chatbot.js'],
+        scripts: ['chat-view.js', 'chatbot.js'],
     });
     return {...page, waiting, created: () => created, release: () => waiting.shift()?.()};
 }
@@ -102,10 +102,11 @@ function pageWithHistory({hold = false, slowHistory = false} = {}) {
     const page = load({
         html: chatHtml.replace(
             '<button id="chatbot-close">',
-            '<button id="chatbot-new" hidden>Mới</button><button id="chatbot-close">',
+            '<button id="chatbot-new" hidden>Mới</button><a id="chatbot-expand" href="/assistant">Mở</a>' +
+                '<button id="chatbot-close">',
         ),
         user: customer,
-        scripts: ['chatbot.js'],
+        scripts: ['chat-view.js', 'chatbot.js'],
         route: r => {
             if (r.path === '/api/v1/conversations' && r.method === 'GET') return json(200, [{id: 'old'}]);
             if (r.path === '/api/v1/conversations/old/messages' && r.method === 'GET') {
@@ -215,11 +216,29 @@ test('khách chưa đăng nhập không thấy nút "Mới"', async () => {
             '<button id="chatbot-close">',
             '<button id="chatbot-new">Mới</button><button id="chatbot-close">',
         ),
-        scripts: ['chatbot.js'],
+        scripts: ['chat-view.js', 'chatbot.js'],
     });
     try {
         await settle();
         assert.equal(page.document.getElementById('chatbot-new').hidden, true);
+    } finally {
+        page.close();
+    }
+});
+
+test('nút mở toàn trang mang theo hội thoại đang xem; cuộc trò chuyện mới thì mở trang trống', async () => {
+    const page = pageWithHistory();
+    try {
+        await settle();
+        const expand = page.$('chatbot-expand');
+        // jsdom không chuyển trang khi bấm link; chặn mặc định để test chỉ đọc href đã đổi.
+        expand.addEventListener('click', event => event.preventDefault());
+        await page.window.storeOpenConversation('old');
+        expand.click();
+        assert.equal(expand.getAttribute('href'), '/assistant?c=old');
+        page.$('chatbot-new').click();
+        expand.click();
+        assert.equal(expand.getAttribute('href'), '/assistant');
     } finally {
         page.close();
     }
@@ -318,7 +337,7 @@ test('câu trả lời AI: in đậm, các bước đã làm và bảng sản ph
             }
             return undefined;
         },
-        scripts: ['chatbot.js'],
+        scripts: ['chat-view.js', 'chatbot.js'],
     });
     try {
         await settle();
@@ -378,7 +397,7 @@ function waitingPage({saved = null, asked = true, sentAgoMs = 1000, answeredAfte
     const page = load({
         html: chatHtml,
         user: customer,
-        scripts: ['chatbot.js'],
+        scripts: ['chat-view.js', 'chatbot.js'],
         before: window => {
             window.storeChatPollMs = 10;
             if (saved) window.sessionStorage.setItem('smart-store-chat-pending', JSON.stringify(saved));

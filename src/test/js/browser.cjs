@@ -49,4 +49,11 @@ async function until(condition, timeout = 2000) {
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 30));
 
-module.exports = {load, json, until, settle};
+/** Phần <main> của một template Thymeleaf (thuộc tính th:* không ảnh hưởng jsdom), để test dùng đúng markup thật. */
+function templateMain(name) {
+    const file = path.join(__dirname, '../../main/resources/templates', name);
+    const html = fs.readFileSync(file, 'utf8');
+    return html.slice(html.indexOf('<main'), html.indexOf('</main>') + '</main>'.length);
+}
+
+module.exports = {load, json, until, settle, templateMain};

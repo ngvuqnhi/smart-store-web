@@ -8,12 +8,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +18,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
@@ -51,9 +49,6 @@ class BackendIntegrationTest {
 
     @Autowired
     vn.nhom05.smartstore.chatbot.repository.ChatRepository chats;
-
-    @Autowired
-    vn.nhom05.smartstore.recommendation.repository.RecommendationRepository recommendationRows;
 
     record Login(String email, String id, MockHttpSession session) {}
 
@@ -391,191 +386,33 @@ class BackendIntegrationTest {
     }
 
     @Test
-    void recommendationStoresInputsSnapshotAndRejectsCrossAccountRead() throws Exception {
-        Login a = user(), b = user();
-        String body =
-                "{\"categoryId\":\"2\",\"maxBudget\":\"30000000.00\",\"needsText\":\"học tập\",\"preferences\":{\"ram\":\"32GB\"}}";
-        var response = read(mvc.perform(post("/api/v1/recommendations")
+    void recommendationFeatureIsRemoved() throws Exception {
+        // Đề xuất AI đã gỡ hẳn (13/12/2026, V10): không còn trang, API, bảng hay loại sự kiện.
+        mvc.perform(get("/assistant")).andExpect(status().isOk());
+        Login a = user();
+        mvc.perform(get("/recommendations").session(a.session())).andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/recommendations")
                         .session(a.session())
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("FALLBACK"))
-                .andExpect(jsonPath("$.personalized").value(false))
-                .andReturn());
-        assertThat(response.get("items").size()).isPositive();
-        for (var item : response.get("items")) {
-            var offer = catalog.offer(item.get("offerId").asText(), true);
-            assertThat(item.get("productName").asText())
-                    .isEqualTo(catalog.find(offer.productId()).orElseThrow().name());
-            assertThat(item.get("supplierName").asText()).isEqualTo(offer.supplierName());
-            assertThat(item.get("score").isNull()).isTrue();
-            assertThat(item.get("priceSnapshot").isTextual()).isTrue();
-            assertThat(new BigDecimal(item.get("priceSnapshot").asText()))
-                    .isLessThanOrEqualTo(new BigDecimal("30000000"));
-            var ram = db.queryForObject(
-                    "SELECT raw_value FROM public.product_specifications WHERE product_key=? AND spec_name='Dung lượng RAM'",
-                    String.class,
-                    Long.valueOf(item.get("productId").asText()));
-            assertThat(ram).isEqualTo("32GB");
-        }
-        String id = response.get("requestId").asText();
-        mvc.perform(get("/api/v1/recommendations/" + id).session(b.session())).andExpect(status().isNotFound());
-        var item = response.get("items").get(0);
-        var firstOffer = catalog.offer(item.get("offerId").asText(), true);
-        mvc.perform(get("/api/v1/recommendations/" + id).session(a.session()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[0].product_name")
-                        .value(catalog.find(firstOffer.productId())
-                                .orElseThrow()
-                                .name()))
-                .andExpect(jsonPath("$.items[0].supplier_name").value(firstOffer.supplierName()));
-        mvc.perform(get("/api/v1/recommendations").session(a.session()))
-                .andExpect(jsonPath("$[0].category_name").value("Laptop"))
-                .andExpect(
-                        jsonPath("$[0].item_count").value(response.get("items").size()));
-        String offer = item.get("offerId").asText();
-        String current = "SELECT price FROM public.product_listing_snapshots WHERE listing_key=? AND is_current";
-        BigDecimal old = db.queryForObject(current, BigDecimal.class, Long.valueOf(offer));
-        db.update(
-                "UPDATE public.product_listing_snapshots SET price=price-100 WHERE listing_key=? AND is_current",
-                Long.valueOf(offer));
-        try {
-            assertThat(db.queryForObject(
-                            "SELECT price_snapshot FROM app.recommendation_results WHERE request_id=? AND listing_key=?",
-                            BigDecimal.class,
-                            UUID.fromString(id),
-                            offer))
-                    .isEqualByComparingTo(old);
-        } finally {
-            db.update(
-                    "UPDATE public.product_listing_snapshots SET price=? WHERE listing_key=? AND is_current",
-                    old,
-                    Long.valueOf(offer));
-        }
-        var computers = read(mvc.perform(post("/api/v1/recommendations")
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"categoryId\":\"1\"}"))
-                .andExpect(status().isOk())
-                .andReturn());
-        assertThat(computers.get("items").size()).isPositive();
-        for (var result : computers.get("items"))
-            assertThat(catalog.product(result.get("productId").asText()).categoryId())
-                    .isIn("2", "3");
-        mvc.perform(post("/api/v1/recommendations")
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"categoryId\":\"999\"}"))
-                .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/v1/recommendations")
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"maxBudget\":\"0.00\"}"))
-                .andExpect(jsonPath("$.items", hasSize(0)));
-        mvc.perform(post("/api/v1/recommendations")
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"maxBudget\":\"1.001\"}"))
-                .andExpect(status().isBadRequest());
-        for (String ram : new String[] {"%", "16", "DDR4"})
-            mvc.perform(post("/api/v1/recommendations")
-                            .with(csrf())
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"preferences\":{\"ram\":\"" + ram + "\"}}"))
-                    .andExpect(status().isBadRequest());
+                        .content("{}"))
+                .andExpect(status().isForbidden());
+        assertThat(db.queryForObject(
+                        "SELECT count(*) FROM information_schema.tables WHERE table_schema='app' AND table_name LIKE 'recommendation%'",
+                        Long.class))
+                .isZero();
+        assertThatThrownBy(() -> db.update(
+                        "INSERT INTO app.events(id,session_key,event_type,occurred_at) VALUES (?,?,?,now())",
+                        UUID.randomUUID(),
+                        "s-removed",
+                        "recommendation_view"))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
-    void recommendationBrandMatchesTheListFilterSpellingAndStorageNarrowsResults() throws Exception {
-        var items = read(mvc.perform(post("/api/v1/recommendations")
-                                .with(csrf())
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"preferences\":{\"brand\":\" DELL \",\"storage\":\"512GB\"}}"))
-                        .andExpect(status().isOk())
-                        .andReturn())
-                .get("items");
-        assertThat(items.size()).isPositive();
-        for (var item : items) {
-            var product = catalog.find(
-                            catalog.offer(item.get("offerId").asText(), true).productId())
-                    .orElseThrow();
-            assertThat(product.brand()).isEqualToIgnoringCase("dell");
-            assertThat(product.name()).doesNotContain("1TB");
-        }
-        mvc.perform(post("/api/v1/recommendations")
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"preferences\":{\"brand\":\"!!!\"}}"))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void filterRecommendationReadsTheCategoryFromNeedsAndPrefersModelsThatUseTheBudget() throws Exception {
-        var response = read(mvc.perform(post("/api/v1/recommendations")
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"maxBudget\":\"30000000\",\"needsText\":\"Cần máy tính xách tay cho sinh viên\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("FALLBACK"))
-                .andExpect(jsonPath("$.modelVersion").value("budget-filter-v2"))
-                .andExpect(jsonPath("$.note").value(containsString("nhận ra từ nhu cầu")))
-                .andReturn());
-        var items = response.get("items");
-        assertThat(items.size()).isPositive();
-        Set<String> products = new HashSet<>();
-        BigDecimal floor = new BigDecimal("18000000");
-        boolean belowFloorSeen = false;
-        for (var item : items) {
-            var product = catalog.product(item.get("productId").asText());
-            assertThat(product.categoryId()).isEqualTo("2");
-            assertThat(products.add(item.get("productId").asText()))
-                    .as("mỗi sản phẩm một chào bán")
-                    .isTrue();
-            BigDecimal price = new BigDecimal(item.get("priceSnapshot").asText());
-            assertThat(price).isLessThanOrEqualTo(new BigDecimal("30000000"));
-            if (price.compareTo(floor) < 0) belowFloorSeen = true;
-            else
-                assertThat(belowFloorSeen).as("giá từ 60% ngân sách đứng trước").isFalse();
-        }
-        mvc.perform(post("/api/v1/recommendations")
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"needsText\":\"một món quà\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.note").value(nullValue()));
-    }
-
-    @Test
-    void aiRecommendationStatusFitsTheDatabaseConstraint() throws Exception {
-        // Môi trường test không bật AI; kiểm tra riêng rằng trạng thái nhánh AI lưu được (CHECK status của V1).
-        Login a = user();
-        UUID id = UUID.randomUUID();
-        var input = new vn.nhom05.smartstore.recommendation.provider.RecommendationProvider.Input(
-                UUID.fromString(a.id()), "2", new BigDecimal("20000000"), "laptop", Map.of());
-        recommendationRows.saveRequest(
-                id,
-                UUID.fromString(a.id()),
-                "s",
-                input,
-                true,
-                "shopping-advisor-api",
-                vn.nhom05.smartstore.recommendation.provider.AiRecommendationProvider.STATUS);
-        assertThat(db.queryForObject("SELECT status FROM app.recommendation_requests WHERE id=?", String.class, id))
-                .isEqualTo("SUCCESS");
-    }
-
-    @Test
-    void recommendationAndConversationHistoriesArePaged() throws Exception {
+    void conversationHistoryIsPaged() throws Exception {
         Login a = user();
         for (int i = 0; i < 3; i++) {
-            mvc.perform(post("/api/v1/recommendations")
-                            .session(a.session())
-                            .with(csrf())
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"needsText\":\"lần " + i + "\"}"))
-                    .andExpect(status().isOk());
             mvc.perform(post("/api/v1/conversations")
                             .session(a.session())
                             .with(csrf())
@@ -583,7 +420,7 @@ class BackendIntegrationTest {
                             .content("{\"title\":\"Hội thoại " + i + "\"}"))
                     .andExpect(status().isOk());
         }
-        for (String path : new String[] {"/api/v1/recommendations", "/api/v1/conversations"}) {
+        for (String path : new String[] {"/api/v1/conversations"}) {
             mvc.perform(get(path).session(a.session())).andExpect(jsonPath("$", hasSize(3)));
             var first = read(
                     mvc.perform(get(path).param("page", "0").param("size", "2").session(a.session()))
@@ -883,13 +720,6 @@ class BackendIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"x\"}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/v1/recommendations")
-                        .session(admin)
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"preferences\":{}}"))
-                .andExpect(status().isForbidden());
-        mvc.perform(get("/api/v1/recommendations").session(admin)).andExpect(status().isForbidden());
         mvc.perform(get("/cart").session(admin)).andExpect(status().isForbidden());
         UUID id = UUID.randomUUID();
         mvc.perform(post("/api/v1/events")
@@ -917,11 +747,6 @@ class BackendIntegrationTest {
                 .isZero();
         Login customer = user();
         mvc.perform(get("/api/v1/cart").session(customer.session())).andExpect(status().isOk());
-        mvc.perform(post("/api/v1/recommendations")
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"preferences\":{}}"))
-                .andExpect(status().isOk());
     }
 
     @Test
@@ -948,7 +773,7 @@ class BackendIntegrationTest {
         assertThat(db.queryForObject(
                         "SELECT count(*) FROM information_schema.tables WHERE table_schema='app' AND table_type='BASE TABLE'",
                         Long.class))
-                .isEqualTo(12);
+                .isEqualTo(10);
         assertThat(db.queryForList(
                         "SELECT column_name FROM information_schema.columns WHERE table_schema='app' AND table_name='users'",
                         String.class))
@@ -960,10 +785,6 @@ class BackendIntegrationTest {
                 .contains("products", "product_listings", "product_specifications", "product_listing_snapshots");
         assertThat(db.queryForObject("SELECT count(*) FROM public.product_catalog_current", Long.class))
                 .isEqualTo(20);
-        assertThat(db.queryForObject(
-                        "SELECT numeric_scale FROM information_schema.columns WHERE table_schema='app' AND table_name='recommendation_results' AND column_name='price_snapshot'",
-                        Integer.class))
-                .isEqualTo(2);
         UUID owner = db.queryForObject(
                 "INSERT INTO app.users(email,password_hash) VALUES (?, 'x') RETURNING id",
                 UUID.class,

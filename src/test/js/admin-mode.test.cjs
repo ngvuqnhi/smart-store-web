@@ -1,12 +1,13 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {load, json, settle} = require('./browser.cjs');
+const {load, json, settle, templateMain} = require('./browser.cjs');
+
+const ASSISTANT_HTML = templateMain('assistant/index.html');
 
 const admin = {id: 'a1', email: 'admin@example.test', role: 'ADMIN', status: 'ACTIVE', trackingOptOut: false};
 const customer = {id: 'c1', email: 'customer@example.test', role: 'CUSTOMER', status: 'ACTIVE', trackingOptOut: false};
 const accepted = r => json(200, {acceptedIds: (r.body?.events || []).map(e => e.id), ignored: false});
-const shoppingCalls = page =>
-    page.requests.filter(r => /\/api\/v1\/(cart|conversations|recommendations|events)/.test(r.path));
+const shoppingCalls = page => page.requests.filter(r => /\/api\/v1\/(cart|conversations|events)/.test(r.path));
 
 test('trang được đánh dấu is-admin khi đăng nhập quản trị, không đánh dấu với khách hàng', async () => {
     const asAdmin = load({user: admin});
@@ -46,7 +47,7 @@ test('admin: trợ lý chat bị ẩn và không gọi API hội thoại', async
         html: `<button id="chatbot-toggle">Trợ lý</button><section id="chatbot-panel" hidden><button id="chatbot-close">x</button>
                <div id="chatbot-log"></div><form id="chatbot-form"><input id="chatbot-input"><button>Gửi</button></form></section>`,
         user: admin,
-        scripts: ['chatbot.js'],
+        scripts: ['chat-view.js', 'chatbot.js'],
     });
     try {
         await settle();
@@ -59,26 +60,18 @@ test('admin: trợ lý chat bị ẩn và không gọi API hội thoại', async
     }
 });
 
-test('admin: form đề xuất bị khóa kèm lời giải thích, không gửi yêu cầu', async () => {
+test('admin: trang Trợ lý AI báo không dùng được, không gọi API hội thoại', async () => {
     const page = load({
-        html: `<form id="recommendation-form"><input name="maxBudget"><button>Gợi ý</button><p class="form-status"></p></form>
-               <div id="recommendation-results"></div>`,
+        html: ASSISTANT_HTML,
         user: admin,
-        scripts: ['recommendation.js'],
+        scripts: ['chat-view.js', 'assistant.js'],
+        url: 'http://localhost/assistant',
     });
     try {
         await settle();
-        const form = page.document.getElementById('recommendation-form');
-        assert.equal(form.querySelector('button').disabled, true);
-        assert.equal(form.elements.maxBudget.disabled, true);
-        assert.match(page.document.querySelector('.admin-notice').textContent, /quản trị chỉ xem/);
-        assert.equal(
-            page.document.querySelector('.admin-notice').nextElementSibling,
-            form,
-            'lời giải thích nằm ngay trên form',
-        );
-        form.requestSubmit();
-        await settle();
+        assert.match(page.document.getElementById('assistant-welcome-title').textContent, /quản trị/);
+        assert.equal(page.document.getElementById('assistant-form').hidden, true);
+        assert.equal(page.document.getElementById('assistant-sidebar').hidden, true);
         assert.deepEqual(shoppingCalls(page), []);
     } finally {
         page.close();
@@ -95,7 +88,6 @@ test('admin: trang cá nhân chỉ còn thông tin tài khoản, ẩn các mục
                  <p class="profile-note">Ghi chú</p><button>Lưu</button><p class="form-status"></p></form>
                  <button id="logout-button">Đăng xuất</button></section>
                <section class="panel"><ul id="activity-list"></ul></section>
-               <section class="panel"><div id="recommendation-history"></div></section>
                <section class="panel"><div id="conversation-history"></div></section>`,
         user: admin,
         scripts: ['forms.js', 'profile.js', 'profile-history.js'],
@@ -104,7 +96,7 @@ test('admin: trang cá nhân chỉ còn thông tin tài khoản, ẩn các mục
     try {
         await settle();
         const sectionOf = id => page.document.getElementById(id).closest('section');
-        for (const id of ['activity-list', 'recommendation-history', 'conversation-history']) {
+        for (const id of ['activity-list', 'conversation-history']) {
             assert.equal(sectionOf(id).hidden, true, id + ' phải bị ẩn');
         }
         assert.equal(page.document.querySelector('.checkbox-label').hidden, true);

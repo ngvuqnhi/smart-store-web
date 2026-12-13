@@ -1,6 +1,6 @@
 # Smart Store Web
 
-Website tìm kiếm sản phẩm công nghệ, so sánh giá cùng cấu hình giữa các nhà bán, gợi ý theo nhu cầu và chuyển người dùng sang trang nhà bán để mua. Catalog do pipeline của nhóm dữ liệu ghi vào database dùng chung; web đọc catalog và lưu dữ liệu của mình (tài khoản, giỏ, yêu thích, lịch sử, hội thoại) trong schema `app`.
+Website tìm kiếm sản phẩm công nghệ, so sánh giá cùng cấu hình giữa các nhà bán, hỏi trợ lý AI và chuyển người dùng sang trang nhà bán để mua. Catalog do pipeline của nhóm dữ liệu ghi vào database dùng chung; web đọc catalog và lưu dữ liệu của mình (tài khoản, giỏ, yêu thích, lịch sử, hội thoại) trong schema `app`.
 
 Chức năng và phạm vi: [docs/project-summary.md](docs/project-summary.md).
 
@@ -85,7 +85,7 @@ Nếu máy có bộ công cụ PostgreSQL (`initdb`, `pg_ctl`), `./scripts/test-
 
 ## Migration
 
-- `src/main/resources/db/migration` chạy ở mọi môi trường: `V1` (schema `app`), `V6` (xác thực tài khoản), `V7` (hồ sơ sở thích), `V8` (sản phẩm yêu thích). Thay đổi tiếp theo dùng **V9**.
+- `src/main/resources/db/migration` chạy ở mọi môi trường: `V1` (schema `app`), `V6` (xác thực tài khoản), `V7` (hồ sơ sở thích), `V8` (sản phẩm yêu thích), `V9` (chi tiết câu trả lời AI), `V10` (xóa bảng đề xuất). Thay đổi tiếp theo dùng **V11**.
 - Không sửa migration đã áp dụng.
 - `src/main/resources/db/dev` (V2–V5_4) chỉ chạy ở dev/test để nạp catalog mẫu; không chuyển database đã nạp dữ liệu mẫu sang production.
 

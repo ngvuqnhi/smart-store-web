@@ -11,15 +11,12 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AccountStatusException;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
-import org.springframework.security.authorization.AuthorizationDecision;
-import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CsrfException;
 import vn.nhom05.smartstore.preference.service.ExplicitProfileService;
@@ -77,17 +74,11 @@ public class SecurityConfig {
      * phải được liệt kê rõ, còn lại chặn.
      */
     private static void authorize(HttpSecurity http) throws Exception {
-        AuthorizationManager<RequestAuthorizationContext> notAdmin =
-                (auth, context) -> new AuthorizationDecision(!isAdmin(auth.get()));
         http.authorizeHttpRequests(a -> a.requestMatchers("/api/v1/admin/**", "/admin/**")
                 .hasRole("ADMIN")
                 .requestMatchers(
                         "/api/v1/cart/**", "/api/v1/conversations/**", "/api/v1/favorites/**", "/cart", "/favorites")
                 .hasRole("CUSTOMER")
-                .requestMatchers(HttpMethod.GET, "/api/v1/recommendations/**")
-                .hasRole("CUSTOMER")
-                .requestMatchers(HttpMethod.POST, "/api/v1/recommendations")
-                .access(notAdmin)
                 .requestMatchers(
                         "/api/v1/me/explicit-profile",
                         "/api/v1/me/explicit-profile/**",

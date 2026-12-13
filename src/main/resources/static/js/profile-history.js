@@ -1,5 +1,5 @@
 'use strict';
-// Trang cá nhân: lịch sử hoạt động, lịch sử đề xuất và các hội thoại đã lưu, tải theo trang.
+// Trang cá nhân: lịch sử hoạt động và các hội thoại đã lưu, tải theo trang.
 (async () => {
     const api = window.storeApi;
     const internalPath = path => (typeof path === 'string' && /^\/(?!\/)/.test(path) ? path : null);
@@ -26,8 +26,6 @@
                 };
             case 'search':
                 return {text: 'Tìm kiếm “' + query + '”', href: '/products?q=' + encodeURIComponent(query)};
-            case 'recommendation_view':
-                return {text: 'Xem gợi ý sản phẩm theo nhu cầu', href: '/recommendations'};
             case 'chatbot_open':
                 return {text: 'Mở trợ lý mua sắm', href: null};
             case 'page_view': {
@@ -92,15 +90,6 @@
         }
         return paragraph;
     }
-    function historyToggle(title, meta, action) {
-        const button = api.element('button', undefined, 'history-toggle');
-        button.type = 'button';
-        const text = api.element('span');
-        text.append(api.element('span', title, 'history-title'), api.element('span', meta, 'history-meta'));
-        button.append(text, api.element('span', action, 'history-action'));
-        return button;
-    }
-
     function activityItem(event) {
         const {text, href} = describeEvent(event);
         const item = api.element('li', undefined, 'activity-item');
@@ -110,70 +99,18 @@
         return item;
     }
 
-    async function recommendationResults(request) {
-        const detail = await api.request('/api/v1/recommendations/' + request.id);
-        const results = api.element('ol', undefined, 'history-results');
-        for (const result of detail.items) {
-            const li = api.element('li');
-            const name = result.product_name || 'Sản phẩm không còn bán';
-            const link = api.element(result.product_id ? 'a' : 'span', name);
-            if (result.product_id) link.href = api.productUrl(result.product_id);
-            const where = [result.supplier_name, api.money(result.price_snapshot)].filter(Boolean);
-            li.append(link, api.element('span', ' · ' + where.join(' · '), 'muted'));
-            results.append(li);
-        }
-        if (!detail.items.length) results.append(api.element('li', 'Không có lựa chọn phù hợp.'));
-        return results;
-    }
-    /** Một lần xin đề xuất: tóm tắt danh mục, ngân sách; bấm để tải và mở danh sách sản phẩm đã gợi ý. */
-    function recommendationItem(request) {
-        const budget = request.max_budget == null ? 'mọi mức giá' : 'tối đa ' + api.money(request.max_budget);
-        const meta = [
-            api.dateTime(request.requested_at),
-            request.item_count + (request.status === 'SUCCESS' ? ' gợi ý của trợ lý AI' : ' gợi ý'),
-        ];
-        if (request.needs_text) meta.push('“' + request.needs_text + '”');
-        const category =
-            request.category_name || (request.category_id ? 'Danh mục không còn trong catalog' : 'Mọi danh mục');
-        const item = api.element('div', undefined, 'history-item');
-        const toggle = historyToggle(category + ' · ' + budget, meta.join(' · '), 'Xem kết quả');
-        toggle.setAttribute('aria-expanded', 'false');
-        const action = toggle.querySelector('.history-action');
-        let results = null;
-        toggle.addEventListener('click', async () => {
-            if (results) {
-                results.hidden = !results.hidden;
-            } else {
-                if (toggle.disabled) return;
-                toggle.disabled = true;
-                try {
-                    // eslint-disable-next-line require-atomic-updates
-                    results = await recommendationResults(request);
-                    item.append(results);
-                } catch (error) {
-                    window.storeToast?.(error.message);
-                    return;
-                } finally {
-                    toggle.disabled = false;
-                }
-            }
-            toggle.setAttribute('aria-expanded', String(!results.hidden));
-            action.textContent = results.hidden ? 'Xem kết quả' : 'Thu gọn';
-        });
-        item.append(toggle);
-        return item;
-    }
+    /** Hội thoại đã lưu: mở ở trang Trợ lý AI, tiếp tục hỏi trong cùng hội thoại. */
     function conversationItem(conversation) {
         const item = api.element('div', undefined, 'history-item');
-        const toggle = historyToggle(
-            conversation.title || 'Hội thoại',
-            'Cập nhật ' + api.dateTime(conversation.updated_at),
-            'Mở trong trợ lý',
+        const link = api.element('a', undefined, 'history-toggle');
+        link.href = '/assistant?c=' + encodeURIComponent(conversation.id);
+        const text = api.element('span');
+        text.append(
+            api.element('span', conversation.title || 'Hội thoại', 'history-title'),
+            api.element('span', 'Cập nhật ' + api.dateTime(conversation.updated_at), 'history-meta'),
         );
-        toggle.addEventListener('click', () =>
-            window.storeOpenConversation?.(conversation.id).catch(error => window.storeToast?.(error.message)),
-        );
-        item.append(toggle);
+        link.append(text, api.element('span', 'Mở trong trợ lý', 'history-action'));
+        item.append(link);
         return item;
     }
 
@@ -195,18 +132,6 @@
             empty: () => host.append(api.element('li', 'Chưa có hoạt động.')),
         });
     }
-    async function showRecommendations(host) {
-        await pagedList(host, {
-            path: '/api/v1/recommendations',
-            size: 10,
-            render: requests => {
-                for (const request of requests) host.append(recommendationItem(request));
-                return requests.length;
-            },
-            empty: () =>
-                host.append(emptyState('Chưa có yêu cầu đề xuất nào. ', 'Thử trang Đề xuất AI', '/recommendations')),
-        });
-    }
     async function showConversations(host) {
         await pagedList(host, {
             path: '/api/v1/conversations',
@@ -215,7 +140,7 @@
                 for (const conversation of conversations) host.append(conversationItem(conversation));
                 return conversations.length;
             },
-            empty: () => host.append(emptyState('Chưa có hội thoại nào. Bấm "Trợ lý" ở góc dưới bên phải để bắt đầu.')),
+            empty: () => host.append(emptyState('Chưa có hội thoại nào. ', 'Hỏi trợ lý AI', '/assistant')),
         });
     }
 
@@ -224,7 +149,6 @@
         const activity = document.getElementById('activity-list');
         if (!activity || !api.state.user || api.isAdmin()) return;
         await showActivity(activity);
-        await showRecommendations(document.getElementById('recommendation-history'));
         await showConversations(document.getElementById('conversation-history'));
     } catch (error) {
         window.storeToast?.(error.message);

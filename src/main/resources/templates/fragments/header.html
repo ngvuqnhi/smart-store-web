@@ -44,10 +44,10 @@
                         >Nhà cung cấp</a
                     >
                     <a
-                        th:href="@{/recommendations}"
-                        th:classappend="${activePage == 'recommendations'} ? 'active'"
-                        th:attr="aria-current=${activePage == 'recommendations' ? 'page' : null}"
-                        >Đề xuất AI</a
+                        th:href="@{/assistant}"
+                        th:classappend="${activePage == 'assistant'} ? 'active'"
+                        th:attr="aria-current=${activePage == 'assistant' ? 'page' : null}"
+                        >Trợ lý AI</a
                     >
                 </nav>
                 <form class="header-search" th:action="@{/products}" method="get" role="search">

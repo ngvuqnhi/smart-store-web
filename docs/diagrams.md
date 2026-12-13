@@ -4,21 +4,21 @@ Bộ sơ đồ mô tả các chức năng đang chạy của Smart Store Web và
 
 | Sơ đồ | Tổng quan (sheet 01) | Sheet chi tiết | Ảnh xem trước |
 | --- | --- | --- | --- |
-| [Use case UML](diagrams/use-case-final.drawio) | 29 use case, 4 actor, 46 association, 4 quan hệ «extend» | 02 Khám phá và chức năng dùng chung · 03 Tài khoản và chức năng cá nhân · 04 Quản trị · 05 Nguồn dữ liệu | [PNG](diagrams/previews/use-case-final.png) |
-| [ERD Chen](diagrams/erd-chen-final.drawio) | 14 thực thể, 20 quan hệ, 87 thuộc tính thực thể và 8 thuộc tính quan hệ (đủ cột của từng bảng, trừ khóa ngoại) | 02 Catalog và giá · 03 Tài khoản, giỏ và hành vi · 04 Yêu cầu và kết quả đề xuất · 05 Hội thoại và thẻ sản phẩm · 06 Sở thích và yêu thích | [PNG](diagrams/previews/erd-chen-final.png) |
-| [Schema quan hệ](diagrams/schema-decimal.drawio) | 19 bảng (7 `public`, 12 `app`), 18 khóa ngoại, 7 mã logic | 02 Catalog đọc từ pipeline · 03 Tài khoản, giỏ và hành vi · 04 Yêu cầu và kết quả đề xuất · 05 Hội thoại và thẻ sản phẩm · 06 Khóa, ràng buộc và phạm vi · 07 Xác thực tài khoản · 08 Sở thích và yêu thích | [PNG](diagrams/previews/schema-decimal.png) |
+| [Use case UML](diagrams/use-case-final.drawio) | 28 use case, 4 actor, 44 association, 4 quan hệ «extend» | 02 Khám phá và chức năng dùng chung · 03 Tài khoản và chức năng cá nhân · 04 Quản trị · 05 Nguồn dữ liệu | [PNG](diagrams/previews/use-case-final.png) |
+| [ERD Chen](diagrams/erd-chen-final.drawio) | 13 thực thể, 17 quan hệ, 78 thuộc tính thực thể và 4 thuộc tính quan hệ (đủ cột của từng bảng, trừ khóa ngoại) | 02 Catalog và giá · 03 Tài khoản, giỏ và hành vi · 04 Hội thoại và thẻ sản phẩm · 05 Sở thích và yêu thích | [PNG](diagrams/previews/erd-chen-final.png) |
+| [Schema quan hệ](diagrams/schema-decimal.drawio) | 17 bảng (7 `public`, 10 `app`), 16 khóa ngoại, 5 mã logic | 02 Catalog đọc từ pipeline · 03 Tài khoản, giỏ và hành vi · 04 Hội thoại và thẻ sản phẩm · 05 Khóa, ràng buộc và phạm vi · 06 Xác thực tài khoản · 07 Sở thích và yêu thích | [PNG](diagrams/previews/schema-decimal.png) |
 
-`python3 scripts/check-schema.py` (chạy trong CI) đối chiếu sơ đồ schema với migration `V1`, `V6`, `V7`, `V8` (cột, kiểu, NN/NULL, khóa ngoại) và bản sao catalog `public` dùng cho dev/test; kiểm tra đủ 7 mã logic trên tổng quan và các sheet nhất quán với tổng quan. Ảnh xem trước là sheet 01 của mỗi file; sau khi sửa sơ đồ, chạy `./scripts/export-diagram-previews.sh` (cần draw.io Desktop) để xuất lại.
+`python3 scripts/check-schema.py` (chạy trong CI) đối chiếu sơ đồ schema với migration `V1`, `V6`–`V10` (cột, kiểu, NN/NULL, khóa ngoại; bảng bị `DROP TABLE` thì loại khỏi so sánh) và bản sao catalog `public` dùng cho dev/test; kiểm tra đủ 5 mã logic trên tổng quan và các sheet nhất quán với tổng quan. Ảnh xem trước là sheet 01 của mỗi file; sau khi sửa sơ đồ, chạy `./scripts/export-diagram-previews.sh` (cần draw.io Desktop) để xuất lại.
 
-Phạm vi kiểm tra tự động: FK của `app` được đọc từ migration; 7 FK catalog được đối chiếu với danh sách khai báo trong script, còn bản sao dev không dựng các FK này. Script không tự kết nối database chung, không xác minh mọi CHECK/UQ hoặc toàn bộ bảng của pipeline. Lần đối chiếu metadata thật ngày 05/12/2026 đã xác nhận các cột và 18 FK được vẽ; xem [báo cáo rà soát](review-2026-12-05.md). Sơ đồ là phần database phục vụ web, không phải toàn bộ schema Gold.
+Phạm vi kiểm tra tự động: FK của `app` được đọc từ migration; 7 FK catalog được đối chiếu với danh sách khai báo trong script, còn bản sao dev không dựng các FK này. Script không tự kết nối database chung, không xác minh mọi CHECK/UQ hoặc toàn bộ bảng của pipeline. Lần đối chiếu metadata thật ngày 05/12/2026 đã xác nhận các cột và 18 FK được vẽ lúc đó (trước khi `V10` xóa hai bảng đề xuất); xem [báo cáo rà soát](review-2026-12-05.md). Sơ đồ là phần database phục vụ web, không phải toàn bộ schema Gold.
 
 ## 1. Phạm vi mô hình
 
-- Website hỗ trợ tìm kiếm, so sánh, đề xuất và chuyển người dùng sang trang nhà bán để mua. Không có đơn hàng, thanh toán hay vận chuyển.
+- Website hỗ trợ tìm kiếm, so sánh, tư vấn qua trợ lý AI và chuyển người dùng sang trang nhà bán để mua. Không có đơn hàng, thanh toán hay vận chuyển.
 - Catalog (danh mục, sản phẩm, nhóm model, tin đăng, giá, nhà bán, thông số) nằm trong các bảng `public` do pipeline của nhóm dữ liệu ghi; web chỉ đọc. Dữ liệu phát sinh từ website nằm trong schema `app`.
 - Mỗi trang nhà bán là một sản phẩm; các sản phẩm cùng model được gom bằng `product_group_key`. Web chỉ so giá các tin đăng cùng nhóm **và cùng cấu hình** (RAM, ổ cứng, CPU).
 - Nhà bán là nguồn dữ liệu, không phải actor: không có tài khoản nhà bán, màn hình sửa giá hay bước duyệt giá.
-- Sơ đồ chỉ vẽ chức năng đang chạy. Đề xuất hiện chọn bằng bộ lọc, chat trả lời theo kịch bản. Cá nhân hóa bằng AI và gửi sự kiện cho nhóm dữ liệu chưa triển khai nên chưa vẽ; các cột dành sẵn (`personalized`, `score`, `synced_at`) vẫn có trên schema vì database có.
+- Sơ đồ chỉ vẽ chức năng đang chạy. Chat gọi trợ lý AI (Shopping Advisor) khi web được cấu hình, nếu không thì trả lời theo kịch bản. Trang Đề xuất AI đã gỡ ngày 13/12/2026; `V10` xóa hai bảng `recommendation_requests`, `recommendation_results` và sự kiện `recommendation_view`. Gửi sự kiện cho nhóm dữ liệu chưa triển khai nên chưa vẽ; cột dành sẵn `synced_at` vẫn có trên schema vì database có.
 
 ## 2. Use case
 
@@ -26,12 +26,12 @@ Phạm vi kiểm tra tự động: FK của `app` được đọc từ migration
 
 | Actor | Phạm vi |
 | --- | --- |
-| Khách chưa đăng ký | Chức năng công khai: xem, tìm, lọc, sắp xếp, xem chi tiết và bảo hành, so sánh giá và thông số, lịch sử giá, nhà cung cấp, đề xuất, mở trang nhà bán; đăng ký và xác thực tài khoản |
+| Khách chưa đăng ký | Chức năng công khai: xem, tìm, lọc, sắp xếp, xem chi tiết và bảo hành, so sánh giá và thông số, lịch sử giá, nhà cung cấp, mở trang nhà bán; đăng ký và xác thực tài khoản |
 | Người dùng đã đăng ký | Các chức năng công khai; đăng nhập, đăng xuất, đặt lại mật khẩu; sau khi đăng nhập: giỏ, yêu thích, khảo sát sở thích, lịch sử, hồ sơ, chat |
 | Quản trị viên | Đăng nhập, đăng xuất, cập nhật hồ sơ, đặt lại mật khẩu; thống kê, quản lý tài khoản và phân quyền, kiểm tra độ mới dữ liệu |
 | Hệ thống DE / Pipeline Gold | Công bố catalog và giá vào các bảng `public`; web đọc |
 
-Quyền theo tài khoản đang đăng nhập: phiên ADMIN xem được cửa hàng nhưng không dùng giỏ, yêu thích, chat hay tạo đề xuất (chức năng của tài khoản CUSTOMER).
+Quyền theo tài khoản đang đăng nhập: phiên ADMIN xem được cửa hàng nhưng không dùng giỏ, yêu thích hay chat (chức năng của tài khoản CUSTOMER).
 
 ### Tiền điều kiện
 
@@ -82,29 +82,27 @@ Mỗi thực thể có đủ thuộc tính ứng với các cột của bảng; 
 | HỒ SƠ SỞ THÍCH (thực thể yếu qua CÓ HỒ SƠ; ba thuộc tính đa trị) | `app.explicit_profiles` (mảng jsonb giữ thứ tự chọn) |
 | GIỎ NHU CẦU | `app.carts` |
 | SỰ KIỆN | `app.events` |
-| YÊU CẦU ĐỀ XUẤT | `app.recommendation_requests` |
 | HỘI THOẠI, TIN NHẮN | `app.chat_conversations`, `app.chat_messages` |
 
-Bốn quan hệ N–N có thuộc tính sinh bảng liên kết:
+Ba quan hệ N–N sinh bảng liên kết:
 
 | Quan hệ | Bảng | Khóa chính |
 | --- | --- | --- |
 | GIỎ NHU CẦU — CHỨA — TIN ĐĂNG | `app.cart_items` | `(cart_id, listing_key)` |
-| YÊU CẦU ĐỀ XUẤT — ĐỀ XUẤT — TIN ĐĂNG | `app.recommendation_results` | `(request_id, listing_key)`, UQ `(request_id, position)` |
 | TIN NHẮN — NHẮC ĐẾN — SẢN PHẨM | `app.chat_message_products` | `(message_id, product_key)`, UQ `(message_id, position)` |
 | NGƯỜI DÙNG — YÊU THÍCH — SẢN PHẨM | `app.favorites` | `(user_id, product_key)` |
 
-Quan hệ 1–N đặt khóa ngoại ở phía N. Một người dùng có tối đa một giỏ (`carts.user_id` NOT NULL UNIQUE). Khách chưa đăng ký không có dòng `users`; `events` và `recommendation_requests` cho phép `user_id` NULL. Bảo hành là một thông số của SẢN PHẨM nên không có thực thể riêng; so sánh thông số chỉ đọc catalog, không lưu dữ liệu.
+Quan hệ 1–N đặt khóa ngoại ở phía N. Một người dùng có tối đa một giỏ (`carts.user_id` NOT NULL UNIQUE). Khách chưa đăng ký không có dòng `users`; `events` cho phép `user_id` NULL. Bảo hành là một thông số của SẢN PHẨM nên không có thực thể riêng; so sánh thông số chỉ đọc catalog, không lưu dữ liệu.
 
 ## 4. Schema quan hệ
 
 Ký hiệu: PK khóa chính, FK khóa ngoại, UQ duy nhất, NN bắt buộc, NULL cho phép thiếu (NULL khác chuỗi rỗng và khác 0). Màu xanh lá là bảng `public` do pipeline ghi; xanh dương là bảng `app` do web ghi. Bảng `public` vẽ các cột web đọc cùng khóa của bảng (`product_groups.product_group_key`; `date_key`, `crawl_batch_key` của quan sát giá); bảng `app` vẽ đủ mọi cột của migration.
 
-- **18 khóa ngoại:** 7 trong catalog `public` (do pipeline quản lý) và 11 trong `app` (8 của `V1`, `verification_codes.user_id` của `V6`, `explicit_profiles.user_id` của `V7`, `favorites.user_id` của `V8`).
-- **7 mã logic** (nét đứt, không phải khóa ngoại) từ `app` tới catalog: `cart_items.listing_key`, `events.product_key`, `events.listing_key`, `recommendation_requests.category_key`, `recommendation_results.listing_key`, `chat_message_products.product_key`, `favorites.product_key`. Pipeline cấp lại khóa catalog sau mỗi lần nạp, nên `app` lưu mã dạng chữ và không ràng buộc khóa ngoại.
-- **Tiền:** `NUMERIC`, đơn vị VND; `price_snapshot` > 0, `max_budget` ≥ 0. Giá catalog bằng 0 hoặc NULL là chưa có giá.
+- **16 khóa ngoại:** 7 trong catalog `public` (do pipeline quản lý) và 9 trong `app` (6 của `V1` còn lại sau `V10`, `verification_codes.user_id` của `V6`, `explicit_profiles.user_id` của `V7`, `favorites.user_id` của `V8`).
+- **5 mã logic** (nét đứt, không phải khóa ngoại) từ `app` tới catalog: `cart_items.listing_key`, `events.product_key`, `events.listing_key`, `chat_message_products.product_key`, `favorites.product_key`. Pipeline cấp lại khóa catalog sau mỗi lần nạp, nên `app` lưu mã dạng chữ và không ràng buộc khóa ngoại.
+- **Tiền:** `NUMERIC`, đơn vị VND. Giá catalog bằng 0 hoặc NULL là chưa có giá.
 - **Tình trạng hàng** suy ra từ `stock_status`, `stock_quantity`, `is_pre_order` của quan sát giá; sắp hết hàng vẫn tính là còn hàng.
-- **Giới hạn:** số lượng giỏ 1–99; `position`, `sequence_no` > 0; `score` 0–100 khi khác NULL; `payload`, `preferences` là JSON object.
+- **Giới hạn:** số lượng giỏ 1–99; `position`, `sequence_no` > 0; `payload` là JSON object.
 - **Thứ tự:** mỗi tin nhắn có `sequence_no` duy nhất trong hội thoại; chỉ tin ASSISTANT gắn thẻ sản phẩm.
 
 ## 5. Đối chiếu use case → dữ liệu
@@ -122,7 +120,6 @@ Ký hiệu: PK khóa chính, FK khóa ngoại, UQ duy nhất, NN bắt buộc, N
 | Xem lịch sử giá | QUAN SÁT GIÁ | Các lần ghi nhận giá và tình trạng theo `observed_at` |
 | Xem thông tin nhà cung cấp | NHÀ BÁN, TIN ĐĂNG | Số tin đăng và danh sách chào bán của nhà bán |
 | Mở trang sản phẩm tại nhà cung cấp | `product_listings.product_url`; `events` | Chuyển hướng tới trang nhà bán; `outbound_click` không phải giao dịch |
-| Nhận đề xuất sản phẩm và nhà cung cấp | YÊU CẦU ĐỀ XUẤT, ĐỀ XUẤT | Lưu nhu cầu, bộ lọc, ngân sách, kết quả và giá lúc đề xuất; khách có `user_id` NULL |
 | Đăng ký tài khoản | NGƯỜI DÙNG | Tạo CUSTOMER chưa xác thực; email và số điện thoại duy nhất |
 | Xác thực email hoặc số điện thoại | NGƯỜI DÙNG, MÃ XÁC THỰC | Mã 6 chữ số, chỉ lưu bản băm; đúng mã thì ghi thời điểm xác thực và tự đăng nhập |
 | Đăng nhập | NGƯỜI DÙNG; phiên ứng dụng | Kiểm tra ACTIVE và đã xác thực; phiên không phải thực thể nghiệp vụ |
@@ -131,12 +128,12 @@ Ký hiệu: PK khóa chính, FK khóa ngoại, UQ duy nhất, NN bắt buộc, N
 | Khảo sát sở thích mua sắm | HỒ SƠ SỞ THÍCH | Một hồ sơ mỗi tài khoản; mã danh mục và thương hiệu lấy từ catalog |
 | Lưu và xem sản phẩm yêu thích | YÊU THÍCH | Một dòng mỗi (tài khoản, sản phẩm); giá theo catalog hiện tại |
 | Quản lý giỏ nhu cầu | GIỎ NHU CẦU, CHỨA | Số lượng nhu cầu 1–99; món không khả dụng được giữ để khách tự xóa |
-| Xem lịch sử đã xem và lịch sử đề xuất | SỰ KIỆN, YÊU CẦU ĐỀ XUẤT | Đọc theo tài khoản từ phiên |
+| Xem lịch sử đã xem | SỰ KIỆN | Đọc theo tài khoản từ phiên |
 | Xem lại và tiếp tục hội thoại | HỘI THOẠI, TIN NHẮN | Chỉ chủ sở hữu; giữ thứ tự tin nhắn |
 | Cập nhật hồ sơ và tùy chọn theo dõi hành vi | NGƯỜI DÙNG, MÃ XÁC THỰC | Đổi email/số điện thoại cần mật khẩu hiện tại và mã; đổi mật khẩu cần mật khẩu hiện tại và nhập lại mật khẩu mới |
 | Chat tư vấn sản phẩm | HỘI THOẠI, TIN NHẮN | Lưu tin USER/ASSISTANT theo thứ tự |
 | Xem thẻ sản phẩm trong câu trả lời | NHẮC ĐẾN | Chỉ tin ASSISTANT; bỏ mã không còn trong catalog |
-| Xem thống kê hoạt động website | `users`, `events`, `recommendation_requests`, `products` | Tổng hợp dữ liệu có sẵn; không cần bảng riêng |
+| Xem thống kê hoạt động website | `users`, `events`, `chat_conversations`, `products` | Tổng hợp dữ liệu có sẵn; không cần bảng riêng |
 | Quản lý tài khoản và phân quyền | `users.role`, `users.status` | Luôn còn ít nhất một admin hoạt động |
 | Kiểm tra dữ liệu đã đồng bộ và thời điểm cập nhật giá | `retailers`, `product_listings`, snapshot | Số tin đăng và thời điểm ghi nhận gần nhất theo nhà bán |
 | Đọc catalog và giá do pipeline công bố | Các bảng `public` | Pipeline ghi; web chỉ đọc |

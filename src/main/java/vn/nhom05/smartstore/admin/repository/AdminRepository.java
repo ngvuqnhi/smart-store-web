@@ -21,14 +21,14 @@ public class AdminRepository {
                 """
                 SELECT (SELECT count(*) FROM app.users) AS users,
                        (SELECT count(*) FROM app.events) AS events,
-                       (SELECT count(*) FROM app.recommendation_requests) AS requests,
+                       (SELECT count(*) FROM app.chat_conversations) AS conversations,
                        (SELECT count(*) FROM public.products) AS products,
                        (SELECT count(*) FROM app.events WHERE synced_at IS NULL) AS pending_events
                 """,
                 (r, n) -> new DashboardStats(
                         r.getLong("users"),
                         r.getLong("events"),
-                        r.getLong("requests"),
+                        r.getLong("conversations"),
                         r.getLong("products"),
                         r.getLong("pending_events")));
     }

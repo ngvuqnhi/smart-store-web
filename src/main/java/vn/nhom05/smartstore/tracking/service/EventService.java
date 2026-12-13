@@ -20,14 +20,8 @@ import vn.nhom05.smartstore.user.service.AccountService;
 
 @Service
 public class EventService {
-    private static final Set<String> TYPES = Set.of(
-            "page_view",
-            "product_view",
-            "search",
-            "add_to_cart",
-            "recommendation_view",
-            "chatbot_open",
-            "outbound_click");
+    private static final Set<String> TYPES =
+            Set.of("page_view", "product_view", "search", "add_to_cart", "chatbot_open", "outbound_click");
     private static final Set<String> NEEDS_OFFER = Set.of("add_to_cart", "outbound_click");
     private static final int MAX_PAYLOAD_CHARS = 4000;
     private static final int MAX_PAYLOAD_FIELDS = 10;

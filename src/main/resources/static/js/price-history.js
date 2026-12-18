@@ -36,13 +36,10 @@
         const date = new Date(time);
         return String(date.getDate()).padStart(2, '0') + '/' + String(date.getMonth() + 1).padStart(2, '0');
     }
-    function stockText(row) {
-        return api.availability(row.availability) || row.availability;
-    }
 
     /**
-     * Biểu đồ giá dạng bậc thang. Rê chuột: đường dóng dọc bám mốc gần nhất và khung hiện ngày giờ, giá, thay đổi,
-     * tình trạng. Bấm (hoặc chạm) vào biểu đồ để ghim khung ở mốc đó, bấm lại để bỏ ghim. Bàn phím: Tab tới một chấm,
+     * Biểu đồ giá dạng bậc thang. Rê chuột: đường dóng dọc bám mốc gần nhất và khung hiện ngày giờ, giá, thay đổi.
+     * Bấm (hoặc chạm) vào biểu đồ để ghim khung ở mốc đó, bấm lại để bỏ ghim. Bàn phím: Tab tới một chấm,
      * mũi tên trái/phải chuyển mốc, Enter ghim, Esc bỏ ghim. {@code onActive(row|null)} báo mốc đang xem để tô dòng bảng.
      */
     function priceChart(rows, availableWidth, onActive = () => {}) {
@@ -120,7 +117,6 @@
         wrap.append(tip);
 
         const groups = points.map((point, index) => {
-            const buyable = ['IN_STOCK', 'LOW_STOCK'].includes(point.row.availability);
             const group = svg('g', {class: 'price-chart-point', tabindex: 0}, chart);
             svg('circle', {cx: x(point, index), cy: y(point.price), r: 12, class: 'price-chart-hit'}, group);
             svg(
@@ -129,13 +125,13 @@
                     cx: x(point, index),
                     cy: y(point.price),
                     r: 4.5,
-                    class: 'price-chart-dot' + (buyable ? '' : ' is-out'),
+                    class: 'price-chart-dot',
                 },
                 group,
             );
             group.setAttribute(
                 'aria-label',
-                api.dateTime(point.row.recordedAt) + ': ' + api.money(point.row.price) + ' · ' + stockText(point.row),
+                api.dateTime(point.row.recordedAt) + ': ' + api.money(point.row.price),
             );
             return group;
         });
@@ -152,7 +148,7 @@
                 ? priceChange(point.row.price, point.previous.price)
                 : {text: 'Lần đầu ghi nhận', className: ''};
             const meta = api.element('span', undefined, 'price-chart-tip-meta');
-            meta.append(api.element('span', change.text, change.className), ' · ' + stockText(point.row));
+            meta.append(api.element('span', change.text, change.className));
             tip.replaceChildren(
                 api.element('span', api.dateTime(point.row.recordedAt), 'price-chart-tip-date'),
                 api.element('strong', api.money(point.row.price), 'price-chart-tip-price'),
@@ -252,7 +248,7 @@
         } else {
             const table = api.element('table', undefined, 'price-history-table');
             const head = api.element('tr');
-            for (const title of ['Thời điểm', 'Giá', 'Thay đổi', 'Tình trạng']) head.append(api.element('th', title));
+            for (const title of ['Thời điểm', 'Giá', 'Thay đổi']) head.append(api.element('th', title));
             const body = api.element('tbody');
             const lines = new Map();
             rows.forEach((row, index) => {
@@ -262,7 +258,6 @@
                     api.element('td', api.dateTime(row.recordedAt)),
                     api.element('td', api.money(row.price)),
                     api.element('td', change.text, change.className),
-                    api.element('td', api.availability(row.availability) || row.availability),
                 );
                 lines.set(row, tr);
                 body.prepend(tr);
@@ -281,15 +276,6 @@
                         'muted chart-note',
                     ),
                 );
-                if (rows.some(row => !['IN_STOCK', 'LOW_STOCK'].includes(row.availability))) {
-                    host.append(
-                        api.element(
-                            'p',
-                            'Chấm rỗng: lần ghi nhận hết hàng hoặc chưa rõ tình trạng.',
-                            'muted chart-note',
-                        ),
-                    );
-                }
             }
             host.append(table);
         }

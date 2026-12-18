@@ -101,7 +101,7 @@ Ký hiệu: PK khóa chính, FK khóa ngoại, UQ duy nhất, NN bắt buộc, N
 - **16 khóa ngoại:** 7 trong catalog `public` (do pipeline quản lý) và 9 trong `app` (6 của `V1` còn lại sau `V10`, `verification_codes.user_id` của `V6`, `explicit_profiles.user_id` của `V7`, `favorites.user_id` của `V8`).
 - **5 mã logic** (nét đứt, không phải khóa ngoại) từ `app` tới catalog: `cart_items.listing_key`, `events.product_key`, `events.listing_key`, `chat_message_products.product_key`, `favorites.product_key`. Pipeline cấp lại khóa catalog sau mỗi lần nạp, nên `app` lưu mã dạng chữ và không ràng buộc khóa ngoại.
 - **Tiền:** `NUMERIC`, đơn vị VND. Giá catalog bằng 0 hoặc NULL là chưa có giá.
-- **Tình trạng hàng** suy ra từ `stock_status`, `stock_quantity`, `is_pre_order` của quan sát giá; sắp hết hàng vẫn tính là còn hàng.
+- **Tồn kho** (`stock_status`, `stock_quantity`, `is_pre_order`) không dùng trên web vì dữ liệu các nhà bán không đồng đều; mua được là có giá.
 - **Giới hạn:** số lượng giỏ 1–99; `position`, `sequence_no` > 0; `payload` là JSON object.
 - **Thứ tự:** mỗi tin nhắn có `sequence_no` duy nhất trong hội thoại; chỉ tin ASSISTANT gắn thẻ sản phẩm.
 
@@ -111,13 +111,13 @@ Ký hiệu: PK khóa chính, FK khóa ngoại, UQ duy nhất, NN bắt buộc, N
 | --- | --- | --- |
 | Xem danh sách sản phẩm | SẢN PHẨM, TIN ĐĂNG, QUAN SÁT GIÁ, DANH MỤC | Mỗi model cùng cấu hình một thẻ, kèm số nơi bán và giá tốt nhất |
 | Tìm kiếm sản phẩm | `products`, `categories`; `events` | Tìm không dấu theo tên, hãng, danh mục; ghi `search` nếu cho phép ghi nhận |
-| Lọc sản phẩm | `categories`, `product_listing_snapshots` | Lọc danh mục (gồm danh mục con) và còn hàng; không cần bảng bộ lọc |
+| Lọc sản phẩm | `categories`, `product_listing_snapshots` | Lọc danh mục (gồm danh mục con) và khoảng giá; không cần bảng bộ lọc |
 | Sắp xếp sản phẩm | `products`, `product_listing_snapshots` | Nổi bật, giá tăng, giá giảm theo giá trên thẻ |
 | Xem chi tiết sản phẩm | `products`, `product_specifications`, `product_listings`, snapshot; `events` | Giá tại nhà bán đang xem, bảng giá cùng cấu hình, thông số theo nhóm, mô tả đã lọc quảng cáo |
 | Xem thông tin bảo hành theo nhà bán | `product_specifications`, `product_listings`, `retailers` | Thông số bảo hành của từng tin đăng cùng model, nhà bán đang xem đứng đầu |
 | So sánh giá cùng cấu hình giữa các nhà cung cấp | NHÓM MODEL, TIN ĐĂNG, `product_specifications` | Mỗi nhà bán một dòng; tách nhóm khi RAM, ổ cứng hoặc CPU khác nhau |
 | So sánh thông số nhiều sản phẩm | `products`, `product_specifications`, snapshot | Tối đa 3 sản phẩm cùng danh mục lớn; không lưu database |
-| Xem lịch sử giá | QUAN SÁT GIÁ | Các lần ghi nhận giá và tình trạng theo `observed_at` |
+| Xem lịch sử giá | QUAN SÁT GIÁ | Các lần ghi nhận giá theo `observed_at` |
 | Xem thông tin nhà cung cấp | NHÀ BÁN, TIN ĐĂNG | Số tin đăng và danh sách chào bán của nhà bán |
 | Mở trang sản phẩm tại nhà cung cấp | `product_listings.product_url`; `events` | Chuyển hướng tới trang nhà bán; `outbound_click` không phải giao dịch |
 | Đăng ký tài khoản | NGƯỜI DÙNG | Tạo CUSTOMER chưa xác thực; email và số điện thoại duy nhất |

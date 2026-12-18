@@ -30,7 +30,6 @@
                         <tr>
                             <th>Sản phẩm</th>
                             <th>Giá bán</th>
-                            <th>Tình trạng</th>
                             <th><span class="sr-only">Thao tác</span></th>
                         </tr>
                     </thead>
@@ -44,13 +43,6 @@
                                 ></a>
                             </td>
                             <td class="price" th:text="${row.offer.formattedPrice()}"></td>
-                            <td>
-                                <span
-                                    class="stock"
-                                    th:classappend="${row.offer.stockClass()}"
-                                    th:text="${row.offer.stockLabel()}"
-                                ></span>
-                            </td>
                             <td>
                                 <button
                                     class="button button-small"

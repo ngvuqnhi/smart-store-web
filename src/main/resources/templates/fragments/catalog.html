@@ -70,12 +70,7 @@
                     ><span class="tag display-unit" th:if="${p.bestOffer().displayUnit}">Hàng trưng bày</span>
                 </p>
                 <div class="price-row">
-                    <strong class="price" th:text="${p.bestOffer().formattedPrice()}"></strong
-                    ><span
-                        class="stock"
-                        th:classappend="${p.bestOffer().stockClass()}"
-                        th:text="${p.bestOffer().stockLabel()}"
-                    ></span>
+                    <strong class="price" th:text="${p.bestOffer().formattedPrice()}"></strong>
                 </div>
                 <span th:replace="~{fragments/catalog :: freshness(${p.bestOffer()})}"></span>
                 <label class="compare-check"

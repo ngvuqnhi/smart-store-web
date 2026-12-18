@@ -27,21 +27,11 @@
         return data;
     }
     function money(value) {
-        if (value == null) return 'Chưa có giá';
+        if (value == null) return 'Liên hệ nhà bán';
         const match = String(value).match(/^(-?\d+)(?:\.(\d+))?$/);
         if (!match) return 'Giá không hợp lệ';
         const fraction = (match[2] || '').slice(0, 2).replace(/0+$/, '');
         return BigInt(match[1]).toLocaleString('vi-VN') + (fraction ? ',' + fraction : '') + ' ₫';
-    }
-    const availabilityLabels = {
-        IN_STOCK: 'Còn hàng',
-        LOW_STOCK: 'Sắp hết hàng',
-        OUT_OF_STOCK: 'Hết hàng',
-        PRE_ORDER: 'Đặt trước',
-        UNKNOWN: 'Chưa rõ tình trạng',
-    };
-    function availability(code) {
-        return availabilityLabels[code];
     }
     /** Dòng trạng thái của form: kind 'error' được trình đọc màn hình đọc ngay, 'success' hoặc rỗng thì bình thường. */
     function formStatus(form, text, kind) {
@@ -129,7 +119,6 @@
         dateTime,
         productUrl,
         formStatus,
-        availability,
         ready,
         isAdmin,
         navigate,

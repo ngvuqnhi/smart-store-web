@@ -38,10 +38,11 @@ class ProductDetails {
         this.variants = variants;
     }
 
+    /** Sản phẩm theo mã; sản phẩm không còn nơi bán mà có sản phẩm mới cùng link thì trả sản phẩm mới. */
     Optional<Product> find(String id) {
         Long key = CatalogRepository.key(id);
         if (key == null) return Optional.empty();
-        return catalog.product(key).map(this::product);
+        return catalog.product(index.get().resolve(key)).map(this::product);
     }
 
     private Product product(ProductRow row) {
@@ -52,6 +53,7 @@ class ProductDetails {
         List<Offer> offers = Offer.onePerRetailer(
                 catalog.offersOfProducts(s.sameModel(row.key())).stream()
                         .filter(Offer::active)
+                        .filter(s::current)
                         .toList(),
                 viewed);
         List<SpecRow> specRows = catalog.specs(row.key());

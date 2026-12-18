@@ -167,9 +167,11 @@ public class CatalogService {
                 .sorted(FEATURED)
                 .toList();
         List<Entry> shown = slice(matches, page, size);
+        Snapshot s = index.get();
         Map<String, Offer> offers = catalog
                 .retailerOffers(key, shown.stream().map(Entry::key).toList())
                 .stream()
+                .filter(s::current)
                 .collect(Collectors.toMap(Offer::productId, Function.identity(), (best, other) -> best));
         List<SupplierOffer> rows = shown.stream()
                 .filter(e -> offers.containsKey(e.id()))
@@ -180,17 +182,16 @@ public class CatalogService {
 
     // ---- Danh sách sản phẩm, tìm kiếm, bộ lọc ----
 
-    public PageResult<ProductCard> page(
-            String query, String category, String sort, boolean inStock, int page, int size) {
-        return page(query, category, sort, inStock, page, size, CatalogFilter.ALL);
+    public PageResult<ProductCard> page(String query, String category, String sort, int page, int size) {
+        return page(query, category, sort, page, size, CatalogFilter.ALL);
     }
 
     /**
      * Một trang thẻ sản phẩm, mỗi model một thẻ. Có từ khóa và sắp "nổi bật" thì sản phẩm khớp sát hơn lên trước. Lọc
-     * theo nhà bán thì giá, tình trạng và thứ tự theo chào bán của nhà bán đó.
+     * theo nhà bán thì giá và thứ tự theo chào bán của nhà bán đó.
      */
     public PageResult<ProductCard> page(
-            String query, String category, String sort, boolean inStock, int page, int size, CatalogFilter filters) {
+            String query, String category, String sort, int page, int size, CatalogFilter filters) {
         checkPage(page, size);
         CatalogOrder.check(sort);
         CatalogSearch.Query q = search.query(query);
@@ -198,9 +199,9 @@ public class CatalogService {
         Comparator<Entry> relevance = CatalogSearch.relevance(q, candidates, FEATURED);
         boolean byRelevance = relevance != null && sort.equals(CatalogOrder.FEATURED_SORT);
         if (!filters.supplier().isEmpty())
-            return supplierPage(candidates, filters, sort, inStock, page, size, byRelevance ? relevance : null);
+            return supplierPage(candidates, filters, sort, page, size, byRelevance ? relevance : null);
         List<Entry> matches = onePerModel(candidates.stream()
-                .filter(e -> (!inStock || e.inStock()) && filters.acceptsPrice(e.shownPrice()))
+                .filter(e -> filters.acceptsPrice(e.shownPrice()))
                 .sorted(byRelevance ? relevance : CatalogOrder.of(sort))
                 .toList());
         return new PageResult<>(cards(slice(matches, page, size)), page, size, matches.size());
@@ -210,7 +211,6 @@ public class CatalogService {
             List<Entry> candidates,
             CatalogFilter filters,
             String sort,
-            boolean inStock,
             int page,
             int size,
             Comparator<Entry> relevance) {
@@ -222,10 +222,11 @@ public class CatalogService {
                 .map(Entry::key)
                 .toList();
         Map<String, Offer> offers = new HashMap<>();
+        Snapshot s = index.get();
         for (int start = 0; start < keys.size(); start += SQL_BATCH)
             for (Offer offer :
                     catalog.retailerOffers(retailer, keys.subList(start, Math.min(start + SQL_BATCH, keys.size()))))
-                if ((!inStock || offer.available()) && filters.acceptsPrice(offer.price()))
+                if (s.current(offer) && filters.acceptsPrice(offer.price()))
                     offers.putIfAbsent(offer.productId(), offer);
         Comparator<Entry> order = relevance != null ? relevance : FEATURED;
         if (!sort.equals(CatalogOrder.FEATURED_SORT)) {
@@ -273,14 +274,14 @@ public class CatalogService {
                 .toList());
     }
 
-    /** Sản phẩm cùng danh mục, còn hàng và giá gần nhất trước. */
+    /** Sản phẩm cùng danh mục, có giá và giá gần nhất trước. */
     public List<ProductCard> related(Product product, int limit) {
         if (CatalogRepository.key(product.categoryId()) == null) return List.of();
         Snapshot s = index.get();
         Set<Long> sameModel = new HashSet<>(s.sameModel(Long.parseLong(product.id())));
         Offer own = product.ownOffer();
         double price = own == null || own.price() == null ? 0 : own.price().doubleValue();
-        Comparator<Entry> order = Comparator.comparing(Entry::inStock, Comparator.reverseOrder())
+        Comparator<Entry> order = Comparator.comparing(Entry::priced, Comparator.reverseOrder())
                 .thenComparingDouble(e ->
                         price <= 0 || e.shownPrice() == null || e.shownPrice().signum() <= 0
                                 ? Double.MAX_VALUE
@@ -309,6 +310,7 @@ public class CatalogService {
         for (Entry e : shown) for (Long member : s.sameModel(e.key())) rowOf.put(member, e.key());
         Map<Long, List<Offer>> offers = catalog.offersOfProducts(rowOf.keySet()).stream()
                 .filter(Offer::active)
+                .filter(s::current)
                 .collect(Collectors.groupingBy(o -> rowOf.get(Long.valueOf(o.productId()))));
         List<ComparisonRow> rows = cards(shown).stream()
                 .map(card -> new ComparisonRow(
@@ -317,16 +319,23 @@ public class CatalogService {
         return new PageResult<>(rows, page, size, matches.size());
     }
 
+    /**
+     * Thẻ theo mã đã lưu (yêu thích); mã của sản phẩm không còn nơi bán mà có sản phẩm mới cùng link thì nhận thẻ của
+     * sản phẩm mới. Khóa kết quả vẫn là mã đã lưu.
+     */
     public Map<String, ProductCard> cardsOf(Collection<String> ids) {
         Snapshot s = index.get();
-        List<Entry> entries = ids.stream()
-                .map(CatalogRepository::key)
-                .filter(Objects::nonNull)
-                .map(s.byKey()::get)
-                .filter(Objects::nonNull)
-                .toList();
-        return cards(entries).stream()
-                .collect(Collectors.toMap(ProductCard::id, Function.identity(), (a, b) -> a, LinkedHashMap::new));
+        Map<String, Entry> entryOf = new LinkedHashMap<>();
+        for (String id : ids) {
+            Long key = CatalogRepository.key(id);
+            Entry entry = key == null ? null : s.byKey().get(s.resolve(key));
+            if (entry != null) entryOf.putIfAbsent(id, entry);
+        }
+        List<String> keys = List.copyOf(entryOf.keySet());
+        List<ProductCard> cards = cards(List.copyOf(entryOf.values()));
+        Map<String, ProductCard> result = new LinkedHashMap<>();
+        for (int i = 0; i < keys.size(); i++) result.put(keys.get(i), cards.get(i));
+        return result;
     }
 
     private List<ProductCard> cards(List<Entry> entries) {
@@ -367,10 +376,13 @@ public class CatalogService {
                 .toList();
     }
 
+    /** Chào bán tốt nhất của mỗi sản phẩm (danh sách đã xếp tốt nhất trước), bỏ tin cũ cùng link. */
     private Map<String, Offer> bestOffers(Snapshot s, List<Entry> entries) {
         Set<Long> keys = new HashSet<>();
         for (Entry e : entries) keys.addAll(s.sameModel(e.key()));
-        return catalog.bestOffers(keys).stream()
+        return catalog.offersOfProducts(keys).stream()
+                .filter(Offer::active)
+                .filter(s::current)
                 .collect(Collectors.toMap(Offer::productId, Function.identity(), (a, b) -> a));
     }
 
@@ -414,10 +426,11 @@ public class CatalogService {
         return key != null && index.get().byKey().containsKey(key);
     }
 
+    /** Mã chuẩn để lưu: sản phẩm không còn nơi bán mà có sản phẩm mới cùng link thì lưu mã sản phẩm mới. */
     public String canonicalProductId(String id) {
         Long key = CatalogRepository.key(id);
         if (key == null) throw ApiException.missing();
-        return Long.toString(key);
+        return Long.toString(index.get().resolve(key));
     }
 
     /** Mã sản phẩm web theo gold_key; khoá lạ hoặc không còn trong catalog thì không có trong kết quả. */
@@ -464,9 +477,10 @@ public class CatalogService {
         return catalog.offers(keys).stream().collect(Collectors.toMap(Offer::id, Function.identity(), (a, b) -> a));
     }
 
+    /** Lịch sử giá của chào bán, gộp cả các tin cũ cùng nhà bán, cùng link. */
     public List<PricePoint> history(String offerId) {
         offer(offerId, false);
-        return catalog.priceHistory(CatalogRepository.key(offerId));
+        return catalog.priceHistory(index.get().sameLink(CatalogRepository.key(offerId)));
     }
 
     public URI sourceUrl(String offerId) {

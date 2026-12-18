@@ -48,20 +48,19 @@ public class StorefrontController {
             @RequestParam(defaultValue = "") String q,
             @RequestParam(defaultValue = "") String category,
             @RequestParam(defaultValue = "featured") String sort,
-            @RequestParam(defaultValue = "false") boolean inStock,
             CatalogFilter filters,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam Map<String, String> params,
             Model model) {
         filters = filters.withTraits(params);
         model.addAttribute("categories", catalog.categories());
-        var result = catalog.page(q, category, sort, inStock, page, PRODUCTS_PER_PAGE, filters);
+        var result = catalog.page(q, category, sort, page, PRODUCTS_PER_PAGE, filters);
         model.addAttribute("result", result);
         model.addAttribute("filters", filters);
         model.addAttribute("facets", catalog.facets(q, category, filters));
         model.addAttribute(
                 "filterCount",
-                filters.activeCount() + (q.isBlank() ? 0 : 1) + (category.isBlank() ? 0 : 1) + (inStock ? 1 : 0));
+                filters.activeCount() + (q.isBlank() ? 0 : 1) + (category.isBlank() ? 0 : 1));
         model.addAttribute(
                 "pagerBase",
                 ServletUriComponentsBuilder.fromCurrentRequest()
@@ -77,13 +76,14 @@ public class StorefrontController {
         model.addAttribute("category", category);
         model.addAttribute("categoryName", catalog.categoryName(category));
         model.addAttribute("sort", sort);
-        model.addAttribute("inStock", inStock);
         return page(model, "Khám phá sản phẩm", "products", "product/list");
     }
 
     @GetMapping("/products/{id}")
     String product(@PathVariable String id, Model model) {
         var product = catalog.product(id);
+        // Mã cũ (sản phẩm không còn nơi bán, đã có sản phẩm mới cùng link) → trang của sản phẩm mới.
+        if (!product.id().equals(id)) return "redirect:/products/" + product.id();
         model.addAttribute("product", product);
         model.addAttribute("products", catalog.related(product, 4));
         model.addAttribute("specSections", catalog.specSections(product.specs()));

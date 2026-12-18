@@ -31,7 +31,7 @@ public class SampleChatProvider implements ChatProvider {
                 .orElse("");
         List<String> ids = category.isEmpty()
                 ? List.of()
-                : catalog.page("", category, "price-asc", true, 0, 3).items().stream()
+                : catalog.page("", category, "price-asc", 0, 3).items().stream()
                         .map(ProductCard::id)
                         .toList();
         return new Reply(

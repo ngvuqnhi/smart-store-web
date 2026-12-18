@@ -9,7 +9,7 @@ public final class Formats {
     private Formats() {}
 
     public static String money(BigDecimal value) {
-        if (value == null) return "Chưa có giá";
+        if (value == null) return "Liên hệ nhà bán";
         var format = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"));
         format.setMaximumFractionDigits(2);
         return format.format(value) + " ₫";

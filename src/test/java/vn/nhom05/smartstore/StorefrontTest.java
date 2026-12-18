@@ -58,7 +58,7 @@ class StorefrontTest {
     SampleChatProvider chat;
 
     String productId(String query) {
-        return catalog.page(query, "", "featured", false, 0, 1)
+        return catalog.page(query, "", "featured", 0, 1)
                 .items()
                 .getFirst()
                 .id();
@@ -119,18 +119,17 @@ class StorefrontTest {
 
     @Test
     void searchIgnoresAccentsAndWordOrder() throws Exception {
-        assertThat(catalog.page("Laptop Dell", "", "featured", false, 0, 24).items())
+        assertThat(catalog.page("Laptop Dell", "", "featured", 0, 24).items())
                 .extracting(ProductCard::name)
                 .containsExactlyInAnyOrder("Dell Latitude 7420 (16GB / 512GB)", "Dell Latitude 7420 (32GB / 1TB)");
-        assertThat(catalog.page("dell laptop 32gb", "", "featured", false, 0, 24)
+        assertThat(catalog.page("dell laptop 32gb", "", "featured", 0, 24)
                         .total())
                 .isEqualTo(1);
-        assertThat(catalog.page("man hinh dell", "18", "featured", false, 0, 24).total())
+        assertThat(catalog.page("man hinh dell", "18", "featured", 0, 24).total())
                 .isEqualTo(1);
-        assertThat(catalog.page("cap sac", "", "featured", false, 0, 24).items())
+        assertThat(catalog.page("cap sac", "", "featured", 0, 24).items())
                 .extracting(ProductCard::name)
                 .containsExactly("Cáp sạc USB-C 1m");
-        assertThat(catalog.page("", "22", "featured", true, 0, 24).items()).isEmpty();
         mvc.perform(get("/products").param("q", "<script>alert(1)</script>"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("<script>alert(1)</script>"))));
@@ -148,35 +147,35 @@ class StorefrontTest {
                     assertThat(c.name()).isEqualTo("Màn hình");
                     assertThat(c.parentId()).isNull();
                 });
-        assertThat(catalog.page("Dell P2723D", "", "featured", false, 0, 1)
+        assertThat(catalog.page("Dell P2723D", "", "featured", 0, 1)
                         .items()
                         .getFirst()
                         .categoryName())
                 .isEqualTo("Màn hình");
-        assertThat(catalog.page("", "none", "featured", false, 0, 24).items())
+        assertThat(catalog.page("", "none", "featured", 0, 24).items())
                 .extracting(ProductCard::name)
                 .containsExactlyInAnyOrder("Cáp sạc USB-C 1m", "Chuột Logitech M331 Silent Plus Đen");
-        var computers = catalog.page("", "1", "featured", false, 0, 100).items();
+        var computers = catalog.page("", "1", "featured", 0, 100).items();
         assertThat(computers).extracting(ProductCard::categoryId).containsOnly("2", "3");
-        assertThat(catalog.page("", "999", "featured", false, 0, 24).total()).isZero();
+        assertThat(catalog.page("", "999", "featured", 0, 24).total()).isZero();
     }
 
     @Test
     void pagingAndSortingRunOnTheIndex() {
-        var first = catalog.page("", "", "price-asc", false, 0, 5);
-        var second = catalog.page("", "", "price-asc", false, 1, 5);
-        assertThat(first.total()).isEqualTo(23);
+        var first = catalog.page("", "", "price-asc", 0, 5);
+        var second = catalog.page("", "", "price-asc", 1, 5);
+        assertThat(first.total()).isEqualTo(24);
         assertThat(first.totalPages()).isEqualTo(5);
         assertThat(first.items()).hasSize(5);
         assertThat(second.items())
                 .extracting(ProductCard::id)
                 .doesNotContainAnyElementsOf(
                         first.items().stream().map(ProductCard::id).toList());
-        var prices = catalog.page("", "", "price-asc", true, 0, 100).items().stream()
+        var prices = catalog.page("", "", "price-asc", 0, 100).items().stream()
                 .map(p -> p.bestOffer().price())
                 .toList();
         assertThat(prices).isSortedAccordingTo(BigDecimal::compareTo);
-        assertThat(catalog.page("", "", "featured", false, 9, 5).items()).isEmpty();
+        assertThat(catalog.page("", "", "featured", 9, 5).items()).isEmpty();
     }
 
     @Test
@@ -190,7 +189,7 @@ class StorefrontTest {
         assertThat(product.offers()).extracting(Offer::price).doesNotContain(BigDecimal.ZERO);
         assertThat(product.offers())
                 .noneMatch(o -> o.price() != null && o.price().signum() == 0);
-        assertThat(catalog.page("Dell Latitude 7420 16GB", "", "featured", false, 0, 1)
+        assertThat(catalog.page("Dell Latitude 7420 16GB", "", "featured", 0, 1)
                         .items()
                         .getFirst()
                         .bestOffer()
@@ -222,7 +221,7 @@ class StorefrontTest {
                 "UPDATE public.products SET product_name='Cáp sạc Lightning 1m' WHERE product_key=?", Long.valueOf(id));
         try {
             index.refresh();
-            assertThat(catalog.page("lightning", "", "featured", false, 0, 5).items())
+            assertThat(catalog.page("lightning", "", "featured", 0, 5).items())
                     .extracting(ProductCard::id)
                     .containsExactly(id);
         } finally {
@@ -235,13 +234,13 @@ class StorefrontTest {
     @Test
     void supplierPageListsOnlyThatSuppliersOffers() {
         var fpt = catalog.supplierOffers("5", 0, 30);
-        assertThat(fpt.total()).isEqualTo(19);
+        assertThat(fpt.total()).isEqualTo(20);
         assertThat(fpt.items()).allMatch(row -> row.offer().supplierId().equals("5"));
         assertThat(fpt.items()).extracting(row -> row.productName()).doesNotContain("Cáp sạc USB-C 1m");
         assertThat(catalog.supplierOffers("1", 0, 30).items())
                 .extracting(row -> row.productName())
                 .contains("Cáp sạc USB-C 1m");
-        assertThat(catalog.supplierOffers("5", 1, 10).items()).hasSize(9);
+        assertThat(catalog.supplierOffers("5", 1, 10).items()).hasSize(10);
     }
 
     @Test
@@ -254,7 +253,7 @@ class StorefrontTest {
                         "https://example.com/phucanh/asus-tuf-a16", "https://example.com/cellphones/asus-tuf-a16");
         assertThat(cellphones.bestOffer().supplierName()).isEqualTo("Phúc Anh");
         assertThat(cellphones.offers().getFirst().crawledLabel()).isEqualTo("20:30 · 01/11/2026");
-        assertThat(catalog.page("TUF A16", "", "featured", false, 0, 10).items())
+        assertThat(catalog.page("TUF A16", "", "featured", 0, 10).items())
                 .singleElement()
                 .satisfies(card -> {
                     assertThat(card.retailerCount()).isEqualTo(2);
@@ -329,7 +328,7 @@ class StorefrontTest {
 
     @Test
     void retailerDuplicatesShowAsOneProductWithOnePriceRowPerRetailer() throws Exception {
-        assertThat(catalog.page("VY249HGR", "", "featured", false, 0, 10).items())
+        assertThat(catalog.page("VY249HGR", "", "featured", 0, 10).items())
                 .singleElement()
                 .satisfies(card -> {
                     assertThat(card.retailerCount()).isEqualTo(2);
@@ -341,7 +340,7 @@ class StorefrontTest {
                 });
         assertThat(catalog.product("211").offers())
                 .extracting(Offer::productId, Offer::displayUnit)
-                .containsExactly(tuple("213", true), tuple("211", false));
+                .containsExactly(tuple("212", true), tuple("211", false));
         assertThat(catalog.product("211").bestOffer().productId()).isEqualTo("211");
         var demo = catalog.product("214");
         assertThat(demo.offers()).extracting(Offer::productId).containsExactly("211", "214");
@@ -352,13 +351,14 @@ class StorefrontTest {
                 .filteredOn(row -> row.product().name().contains("VY249HGR"))
                 .singleElement()
                 .satisfies(row ->
-                        assertThat(row.offers()).extracting(Offer::productId).containsExactly("213", "211"));
-        assertThat(catalog.page("Logitech M331", "", "featured", false, 0, 10).items())
+                        assertThat(row.offers()).extracting(Offer::productId).containsExactly("212", "211"));
+        assertThat(catalog.page("Logitech M331", "", "featured", 0, 10).items())
                 .singleElement()
                 .satisfies(card -> assertThat(card.bestOffer().price()).isEqualByComparingTo("289000"));
-        mvc.perform(get("/products/213"))
+        // Không xét tồn kho: dòng Phong Vũ là tin trưng bày rẻ nhất có giá (212), không phải tin còn hàng (213).
+        mvc.perform(get("/products/212"))
                 .andExpect(content().string(containsString("Giá tại Phong Vũ")))
-                .andExpect(content().string(not(containsString("/products/212\""))));
+                .andExpect(content().string(not(containsString("/products/213\""))));
     }
 
     @Test
@@ -401,7 +401,7 @@ class StorefrontTest {
                 + " 30016)");
         try {
             index.refresh();
-            List<String> names = catalog.page("", "", "price-asc", false, 0, 100).items().stream()
+            List<String> names = catalog.page("", "", "price-asc", 0, 100).items().stream()
                     .map(ProductCard::name)
                     .toList();
             int mouse = indexOf(names, "M331");
@@ -410,7 +410,7 @@ class StorefrontTest {
             db.update("UPDATE public.product_listing_snapshots SET stock_status='LOW_STOCK', stock_quantity=NULL"
                     + " WHERE listing_observation_key IN (30015, 30016)");
             index.refresh();
-            assertThat(catalog.page("M331", "", "featured", true, 0, 10).items())
+            assertThat(catalog.page("M331", "", "featured", 0, 10).items())
                     .singleElement()
                     .satisfies(card -> assertThat(card.bestOffer().available()).isTrue());
         } finally {
@@ -437,7 +437,7 @@ class StorefrontTest {
             assertThat(catalog.product("202").offers())
                     .extracting(Offer::supplierName)
                     .containsExactly("Phúc Anh");
-            assertThat(catalog.page("FA607NUQ", "", "featured", false, 0, 10).items())
+            assertThat(catalog.page("FA607NUQ", "", "featured", 0, 10).items())
                     .hasSize(2)
                     .allSatisfy(card -> assertThat(card.retailerCount()).isEqualTo(1));
             assertThat(catalog.comparison("", 0, 100).items())
@@ -482,7 +482,7 @@ class StorefrontTest {
                 Long.valueOf(before.id()));
         try {
             index.refresh();
-            assertThat(catalog.page("cap sac", "", "featured", false, 0, 5).items())
+            assertThat(catalog.page("cap sac", "", "featured", 0, 5).items())
                     .extracting(ProductCard::id)
                     .containsExactly(id);
             Offer after = catalog.product(id).offers().getFirst();
@@ -533,14 +533,14 @@ class StorefrontTest {
             assertThat(monitors).singleElement().satisfies(c -> {
                 assertThat(c.id()).isEqualTo("18");
                 assertThat(c.productCount())
-                        .isEqualTo(catalog.page("", "18", "featured", false, 0, 100)
+                        .isEqualTo(catalog.page("", "18", "featured", 0, 100)
                                 .total());
             });
-            assertThat(catalog.page("", "18", "featured", false, 0, 100).items())
+            assertThat(catalog.page("", "18", "featured", 0, 100).items())
                     .extracting(ProductCard::id)
                     .contains(cable);
-            assertThat(catalog.page("", "950", "featured", false, 0, 100).total())
-                    .isEqualTo(catalog.page("", "18", "featured", false, 0, 100).total());
+            assertThat(catalog.page("", "950", "featured", 0, 100).total())
+                    .isEqualTo(catalog.page("", "18", "featured", 0, 100).total());
             assertThat(catalog.product(cable).categoryName()).isEqualTo("Màn hình");
             assertThat(catalog.related(catalog.product(productId("Dell P2723D")), 50))
                     .extracting(ProductCard::id)
@@ -558,10 +558,10 @@ class StorefrontTest {
         db.update("UPDATE public.categories SET category_status='inactive' WHERE category_key=18");
         try {
             index.refresh();
-            assertThat(catalog.page("", "none", "featured", false, 0, 100).items())
+            assertThat(catalog.page("", "none", "featured", 0, 100).items())
                     .extracting(ProductCard::id)
                     .contains(monitor);
-            assertThat(catalog.page("Dell P2723D", "", "featured", false, 0, 1)
+            assertThat(catalog.page("Dell P2723D", "", "featured", 0, 1)
                             .items()
                             .getFirst()
                             .categoryName())

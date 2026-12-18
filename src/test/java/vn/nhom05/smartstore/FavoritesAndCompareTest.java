@@ -76,7 +76,7 @@ class FavoritesAndCompareTest {
     }
 
     String productId(String query) {
-        return catalog.page(query, "", "featured", false, 0, 1)
+        return catalog.page(query, "", "featured", 0, 1)
                 .items()
                 .getFirst()
                 .id();
@@ -229,7 +229,7 @@ class FavoritesAndCompareTest {
     @Test
     void compareGroupsByTopCategoryNotByExactType() throws Exception {
         String laptop = productId("Dell Latitude 7420 16GB");
-        String desktop = catalog.page("", categoryId("Máy tính để bàn"), "featured", false, 0, 1)
+        String desktop = catalog.page("", categoryId("Máy tính để bàn"), "featured", 0, 1)
                 .items()
                 .getFirst()
                 .id();
@@ -274,7 +274,7 @@ class FavoritesAndCompareTest {
         mvc.perform(get("/compare"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Chưa có sản phẩm để so sánh")));
-        var ids = catalog.page("", "", "featured", false, 0, 4).items().stream()
+        var ids = catalog.page("", "", "featured", 0, 4).items().stream()
                 .map(p -> p.id())
                 .toList();
         mvc.perform(get("/compare").param("ids", String.join(",", ids)))

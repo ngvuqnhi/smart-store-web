@@ -624,23 +624,6 @@ a:hover {
     white-space:nowrap;
     letter-spacing:-.025em
 }
-.stock {
-    font-size:11px;
-    border:1px solid;
-    border-radius:5px;
-    line-height:1.6;
-    padding:0 7px;
-    white-space:nowrap;
-    display:inline-block
-}
-.available {
-    color:#278c4a;
-    background:#eff8f2
-}
-.out {
-    color:#6a7484;
-    background:#f1f3f5
-}
 .card-actions {
     display:flex;
     gap:8px
@@ -1350,10 +1333,6 @@ fieldset {
     fill:var(--navy);
     stroke:var(--white);
     stroke-width:2
-}
-.price-chart-dot.is-out {
-    fill:var(--white);
-    stroke:var(--navy)
 }
 .price-chart-hit {
     fill:transparent;

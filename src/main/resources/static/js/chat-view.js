@@ -70,9 +70,7 @@
             nameCell.append(api.element('span', String(index + 1), 'chatbot-rank'), label);
             name.append(nameCell);
             const price = api.element('td', undefined, 'chatbot-cell-price');
-            price.append(api.element('strong', product.price != null ? api.money(product.price) : 'Chưa có giá'));
-            const stock = api.availability(product.availability);
-            if (stock) price.append(api.element('small', stock, 'muted'));
+            price.append(api.element('strong', api.money(product.price)));
             const specs = api.element('td', undefined, 'chatbot-cell-specs');
             if (product.specs?.length) for (const spec of product.specs) specs.append(api.element('span', spec));
             else specs.append(api.element('span', '—', 'muted'));

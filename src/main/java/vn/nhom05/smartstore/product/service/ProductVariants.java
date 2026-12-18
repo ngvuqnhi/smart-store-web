@@ -105,8 +105,10 @@ class ProductVariants {
     }
 
     private Map<String, List<Offer>> activeOffers(List<Long> keys) {
+        Snapshot s = index.get();
         return catalog.offersOfProducts(keys).stream()
                 .filter(Offer::active)
+                .filter(s::current)
                 .collect(Collectors.groupingBy(Offer::productId));
     }
 

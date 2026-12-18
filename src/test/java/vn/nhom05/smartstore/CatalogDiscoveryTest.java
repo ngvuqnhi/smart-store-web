@@ -31,7 +31,7 @@ class CatalogDiscoveryTest {
 
     @Test
     void variantsHaveSeparateCardsLinksPricesAndOffers() throws Exception {
-        var cards = catalog.page("Dell Latitude 7420", "", "price-asc", false, 0, 24)
+        var cards = catalog.page("Dell Latitude 7420", "", "price-asc", 0, 24)
                 .items();
         assertThat(cards).hasSize(2);
         assertThat(cards).allSatisfy(c -> assertThat(c.variantCount()).isEqualTo(2));
@@ -116,15 +116,15 @@ class CatalogDiscoveryTest {
 
     @Test
     void searchToleratesTyposAndUnitSpacing() throws Exception {
-        long exact = catalog.page("Dell Latitude", "", "featured", false, 0, 24).total();
+        long exact = catalog.page("Dell Latitude", "", "featured", 0, 24).total();
         assertThat(exact).isPositive();
-        assertThat(catalog.page("Dell Latitdue", "", "featured", false, 0, 24).total())
+        assertThat(catalog.page("Dell Latitdue", "", "featured", 0, 24).total())
                 .isEqualTo(exact);
         assertThat(catalog.correctedQuery("Dell Latitdue")).isEqualTo("Dell latitude");
         assertThat(catalog.correctedQuery("Dell Latitude")).isNull();
-        assertThat(catalog.page("Kingston 32 GB", "", "featured", false, 0, 24).items())
+        assertThat(catalog.page("Kingston 32 GB", "", "featured", 0, 24).items())
                 .anySatisfy(c -> assertThat(c.name()).contains("Kingston Fury Beast 32GB"));
-        assertThat(catalog.page("Kingston 64 GB", "", "featured", false, 0, 24).total())
+        assertThat(catalog.page("Kingston 64 GB", "", "featured", 0, 24).total())
                 .isZero();
         mvc.perform(get("/products").param("q", "Dell Latitdue"))
                 .andExpect(status().isOk())
@@ -136,7 +136,7 @@ class CatalogDiscoveryTest {
 
     @Test
     void supplierFilterUsesThatSuppliersPriceAndAvailability() {
-        var product = catalog.product(catalog.page("Dell 16GB", "", "featured", false, 0, 1)
+        var product = catalog.product(catalog.page("Dell 16GB", "", "featured", 0, 1)
                 .items()
                 .getFirst()
                 .id());
@@ -147,7 +147,7 @@ class CatalogDiscoveryTest {
         assertThat(expensive.price()).isGreaterThan(product.bestOffer().price());
         var exact = new CatalogFilter(
                 "dell", 16, 512, null, null, expensive.supplierId(), expensive.price(), expensive.price());
-        var result = catalog.page("Dell", "", "price-asc", true, 0, 24, exact);
+        var result = catalog.page("Dell", "", "price-asc", 0, 24, exact);
         assertThat(result.items()).hasSize(1);
         assertThat(result.items().getFirst().bestOffer().id()).isEqualTo(expensive.id());
         var cheaper = new CatalogFilter(
@@ -159,15 +159,17 @@ class CatalogDiscoveryTest {
                 expensive.supplierId(),
                 null,
                 product.bestOffer().price());
-        assertThat(catalog.page("Dell", "", "price-asc", true, 0, 24, cheaper).items())
+        assertThat(catalog.page("Dell", "", "price-asc", 0, 24, cheaper).items())
                 .isEmpty();
         var out = product.offers().stream()
                 .filter(o -> o.availability().equals("OUT_OF_STOCK"))
                 .findFirst()
                 .orElseThrow();
+        // Hết hàng theo dữ liệu gốc vẫn hiện giá: web không dùng tồn kho.
         var outFilter = new CatalogFilter("dell", 16, 512, null, null, out.supplierId(), null, null);
-        assertThat(catalog.page("Dell", "", "price-asc", true, 0, 24, outFilter).items())
-                .isEmpty();
+        assertThat(catalog.page("Dell", "", "price-asc", 0, 24, outFilter).items())
+                .extracting(c -> c.bestOffer().id())
+                .contains(out.id());
     }
 
     @Test
@@ -190,7 +192,6 @@ class CatalogDiscoveryTest {
                 "",
                 "",
                 "price-asc",
-                false,
                 0,
                 1,
                 new CatalogFilter(null, null, null, null, null, null, BigDecimal.ZERO, BigDecimal.ZERO));
@@ -209,6 +210,31 @@ class CatalogDiscoveryTest {
                     .andExpect(jsonPath("$.items.length()").value(1))
                     .andExpect(jsonPath("$.items[0].configuration")
                             .value(page == 0 ? "RAM 16 GB · Lưu trữ 512 GB" : "RAM 32 GB · Lưu trữ 1 TB"));
+    }
+
+    @Test
+    void aReloadedRetailerLinkShowsOnlyItsNewestListingAndOldKeysMoveToIt() throws Exception {
+        // Dữ liệu mẫu V10_1: cùng link FPT Shop có tin cũ 2021 (sản phẩm 221) và tin mới 2022 (sản phẩm 222, nhóm
+        // khác); sản phẩm 223 không còn tin đăng nào.
+        var cards = catalog.page("HP 14-hc0028TU", "", "featured", 0, 24).items();
+        assertThat(cards).extracting(c -> c.id()).containsExactly("222");
+        assertThat(cards.getFirst().retailerCount()).isEqualTo(1);
+        assertThat(cards.getFirst().bestOffer().id()).isEqualTo("2022");
+        assertThat(cards.getFirst().bestOffer().price()).isEqualByComparingTo("15990000");
+
+        var product = catalog.product("222");
+        assertThat(product.offers()).extracting(Offer::id).containsExactly("2022");
+        assertThat(catalog.history("2022"))
+                .extracting(p -> p.price().toBigInteger().intValue())
+                .containsExactly(15490000, 15990000);
+
+        for (String old : List.of("221", "223")) {
+            assertThat(catalog.product(old).id()).isEqualTo("222");
+            mvc.perform(get("/products/" + old)).andExpect(redirectedUrl("/products/222"));
+        }
+        assertThat(catalog.canonicalProductId("221")).isEqualTo("222");
+        assertThat(catalog.cardsOf(List.of("221")).get("221").id()).isEqualTo("222");
+        mvc.perform(get("/products/222")).andExpect(status().isOk());
     }
 
     @Test

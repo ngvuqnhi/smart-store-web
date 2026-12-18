@@ -9,11 +9,11 @@
                 <p class="eyebrow">So sánh giá</p>
                 <h1>So sánh nhà cung cấp</h1>
                 <p>
-                    Cùng một model được bán ở từ hai nhà cung cấp trở lên: đối chiếu giá, tình trạng hàng và thời điểm
-                    ghi nhận giá của từng nơi.
+                    Cùng một model được bán ở từ hai nhà cung cấp trở lên: đối chiếu giá và thời điểm ghi nhận giá của
+                    từng nơi.
                 </p>
             </div>
-            <p class="notice">Ô được đánh dấu là chào bán rẻ nhất còn hàng.</p>
+            <p class="notice">Ô được đánh dấu là chào bán rẻ nhất. Chưa có giá thì liên hệ nhà bán.</p>
             <form class="filter-bar panel" th:action="@{/suppliers/compare}" method="get">
                 <label
                     >Danh mục<select name="category">
@@ -71,11 +71,6 @@
                                         th:href="@{/products/{id}(id=${offer.productId})}"
                                         th:title="${'Xem sản phẩm này tại ' + offer.supplierName}"
                                         ><strong class="price" th:text="${offer.formattedPrice()}"></strong></a
-                                    ><span
-                                        class="stock"
-                                        th:classappend="${offer.stockClass()}"
-                                        th:text="${offer.stockLabel()}"
-                                    ></span
                                     ><small
                                         class="muted"
                                         th:if="${offer.crawledLabel() != null}"
@@ -86,7 +81,7 @@
                                         class="button button-small"
                                         th:disabled="${!offer.available()}"
                                         th:attr="data-add-cart=${offer.id},aria-label=${'Thêm ' + row.product.name + ' từ ' + offer.supplierName + ' vào giỏ'}"
-                                        th:text="${!offer.available() ? 'Chưa khả dụng' : 'Thêm vào giỏ'}"
+                                        th:text="${!offer.available() ? 'Chưa có giá' : 'Thêm vào giỏ'}"
                                     ></button></th:block
                                 ><span class="muted" th:if="${offer == null}">Không chào bán</span>
                             </td>

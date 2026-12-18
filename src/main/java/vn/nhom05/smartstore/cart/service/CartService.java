@@ -59,7 +59,7 @@ public class CartService {
     @Transactional
     public Cart setQuantity(UUID userId, String offerId, int quantity) {
         var offer = catalog.offer(offerId, true);
-        if (!offer.available()) throw ApiException.conflict("Chào bán chưa có giá hoặc không xác nhận còn hàng.");
+        if (!offer.available()) throw ApiException.conflict("Chào bán chưa có giá, hãy liên hệ nhà bán.");
         UUID cartId = carts.lockCart(userId);
         carts.saveQuantity(cartId, offer.id(), quantity);
         carts.touch(userId);

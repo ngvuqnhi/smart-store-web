@@ -17,7 +17,7 @@ function historyPage(rows) {
     return {...page, host, table};
 }
 
-test('lịch sử giá có tên nhà bán, mới nhất ở trên, ghi rõ tăng giảm và tình trạng tiếng Việt', async () => {
+test('lịch sử giá có tên nhà bán, mới nhất ở trên, ghi rõ tăng giảm, không có cột tình trạng', async () => {
     const page = historyPage([
         {recordedAt: '2026-10-30T03:00:00Z', price: '27870000.00', availability: 'IN_STOCK'},
         {recordedAt: '2026-10-31T03:00:00Z', price: '27870000.00', availability: 'LOW_STOCK'},
@@ -33,14 +33,14 @@ test('lịch sử giá có tên nhà bán, mới nhất ở trên, ghi rõ tăng
         assert.deepEqual(
             rows.map(r => r.slice(1)),
             [
-                ['27.970.000,5 ₫', '▲ 300.000,5 ₫', 'Chưa rõ tình trạng'],
-                ['27.670.000 ₫', '▼ 200.000 ₫', 'Hết hàng'],
-                ['27.870.000 ₫', 'Không đổi', 'Sắp hết hàng'],
-                ['27.870.000 ₫', '—', 'Còn hàng'],
+                ['27.970.000,5 ₫', '▲ 300.000,5 ₫'],
+                ['27.670.000 ₫', '▼ 200.000 ₫'],
+                ['27.870.000 ₫', 'Không đổi'],
+                ['27.870.000 ₫', '—'],
             ],
         );
         assert.match(rows[0][0], /^\d{2}:\d{2} · \d+\/\d+\/2026$/);
-        assert.doesNotMatch(page.host().textContent, /IN_STOCK|OUT_OF_STOCK|LOW_STOCK|UNKNOWN/);
+        assert.doesNotMatch(page.host().textContent, /IN_STOCK|OUT_OF_STOCK|LOW_STOCK|UNKNOWN|Tình trạng|hàng/);
         assert.equal(page.document.querySelector('[data-price-history]').getAttribute('aria-expanded'), 'true');
     } finally {
         page.close();
@@ -75,7 +75,7 @@ test('chưa có lịch sử thì báo rõ thay vì khung trống', async () => {
     }
 });
 
-test('biểu đồ giá: mỗi mốc một chấm, lần không mua được là chấm rỗng, rê chuột xem giá', async () => {
+test('biểu đồ giá: mỗi mốc một chấm, không phân biệt tồn kho, rê chuột xem giá', async () => {
     const page = historyPage([
         {recordedAt: '2026-10-30T03:00:00Z', price: '27870000.00', availability: 'IN_STOCK'},
         {recordedAt: '2026-10-31T03:00:00Z', price: '27870000.00', availability: 'LOW_STOCK'},
@@ -92,15 +92,15 @@ test('biểu đồ giá: mỗi mốc một chấm, lần không mua được là
         const dots = [...chart.querySelectorAll('.price-chart-dot')];
         assert.deepEqual(
             dots.map(dot => dot.classList.contains('is-out')),
-            [false, false, true, true],
+            [false, false, false, false],
         );
         assert.match(chart.querySelector('.price-chart-line').getAttribute('d'), /^M[\d.]+ [\d.]+ H[\d.]+ V[\d.]+/);
         assert.match(
             chart.querySelector('.price-chart-point').getAttribute('aria-label'),
-            /27\.870\.000 ₫ · Còn hàng$/,
+            /27\.870\.000 ₫$/,
         );
         assert.equal(chart.querySelector('title'), null, 'không dùng tooltip mặc định của trình duyệt');
-        assert.match(page.host().textContent, /Chấm rỗng: lần ghi nhận hết hàng hoặc chưa rõ tình trạng\./);
+        assert.doesNotMatch(page.host().textContent, /Chấm rỗng/);
         assert.ok(chart.compareDocumentPosition(page.host().querySelector('table')) & 4);
     } finally {
         page.close();
@@ -130,7 +130,7 @@ test('biểu đồ động: chọn một chấm hiện ngày, giá, thay đổi;
         assert.equal(tip.hidden, false);
         assert.match(tip.querySelector('.price-chart-tip-date').textContent, /^\d{2}:\d{2} · 31\/10\/2026$/);
         assert.equal(tip.querySelector('.price-chart-tip-price').textContent, '27.670.000 ₫');
-        assert.equal(tip.querySelector('.price-chart-tip-meta').textContent, '▼ 200.000 ₫ · Sắp hết hàng');
+        assert.equal(tip.querySelector('.price-chart-tip-meta').textContent, '▼ 200.000 ₫');
         assert.ok(points[1].classList.contains('is-active'));
         assert.equal(cross.style.display, '');
         assert.equal(cross.getAttribute('x1'), points[1].querySelector('.price-chart-dot').getAttribute('cx'));
@@ -138,7 +138,7 @@ test('biểu đồ động: chọn một chấm hiện ngày, giá, thay đổi;
 
         points[2].querySelector('.price-chart-dot').dispatchEvent(new page.window.MouseEvent('click', {bubbles: true}));
         assert.ok(tip.classList.contains('is-pinned'));
-        assert.equal(tip.querySelector('.price-chart-tip-meta').textContent, '▲ 300.000 ₫ · Hết hàng');
+        assert.equal(tip.querySelector('.price-chart-tip-meta').textContent, '▲ 300.000 ₫');
         host.querySelector('svg.price-chart').dispatchEvent(new page.window.Event('pointerleave'));
         assert.equal(tip.hidden, false, 'đã ghim thì rời chuột vẫn giữ khung');
         assert.deepEqual(activeRows(), ['27.970.000 ₫']);
@@ -148,7 +148,7 @@ test('biểu đồ động: chọn một chấm hiện ngày, giá, thay đổi;
         assert.deepEqual(activeRows(), []);
         points[0].dispatchEvent(new page.window.KeyboardEvent('keydown', {key: 'Enter'}));
         assert.ok(tip.classList.contains('is-pinned'));
-        assert.equal(tip.querySelector('.price-chart-tip-meta').textContent, 'Lần đầu ghi nhận · Còn hàng');
+        assert.equal(tip.querySelector('.price-chart-tip-meta').textContent, 'Lần đầu ghi nhận');
     } finally {
         page.close();
     }

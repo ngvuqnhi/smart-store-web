@@ -6,7 +6,7 @@ Tài liệu ghi lại cách web đang hiểu dữ liệu catalog do pipeline ghi
 
 | Chủ đề | Cách web xử lý | Cần xác nhận |
 | --- | --- | --- |
-| Tình trạng hàng | `stock_status` chỉ có `REPORTED`/`UNKNOWN`. `REPORTED` + `stock_quantity > 0` là còn hàng, `= 0` là hết hàng, còn lại là chưa rõ; `is_pre_order` là đặt trước. Giá trị `IN_STOCK`/`LOW_STOCK`/`OUT_OF_STOCK` nếu pipeline ghi sẵn thì giữ nguyên | Phong Vũ báo số lượng 0 cho khoảng 9.500 tin đăng: 0 nghĩa là hết hàng hay không công bố số lượng |
+| Tình trạng hàng | `stock_status` chỉ có `REPORTED`/`UNKNOWN`. `REPORTED` + `stock_quantity > 0` là còn hàng, `= 0` là hết hàng, còn lại là chưa rõ; `is_pre_order` là đặt trước. Giá trị `IN_STOCK`/`LOW_STOCK`/`OUT_OF_STOCK` nếu pipeline ghi sẵn thì giữ nguyên | Phong Vũ báo số lượng 0 cho khoảng 9.500 tin đăng: 0 nghĩa là hết hàng hay không công bố số lượng. Từ 18/12/2026 web bỏ hẳn tồn kho vì không đồng đều giữa các nhà bán |
 | Giá | `price = 0` hoặc `price_status = ZERO` (khoảng 4.400 tin) là chưa có giá. `product_catalog_current.min_price` tính cả giá 0 nên web tự tổng hợp từ bảng gốc | Quy ước giá 0 |
 | Cờ `is_active`/`is_current` | Là cờ chất lượng của bản Gold (quan sát hợp lệ, đã xác minh, không xung đột, phân loại được), không phải trạng thái bán; web không lọc theo cờ này | Đã xác nhận |
 | Danh mục | Hai bộ danh mục cùng tồn tại: cấu hình (`CONFIGURED_UNVERIFIED`) và gốc của nhà bán (`UNKNOWN`). Web gộp mục trùng tên tiếng Việt, chỉ bỏ danh mục ngừng dùng | Ánh xạ danh mục gốc sang danh mục cấu hình; có sản phẩm xếp nhầm danh mục |
@@ -23,7 +23,24 @@ Tài liệu ghi lại cách web đang hiểu dữ liệu catalog do pipeline ghi
 5. **Cập nhật catalog trên Neon.** Pipeline Gold hiện ghi vào `serving-db` của nhóm AI, chưa ghi vào `web_app`; catalog của web dừng ở bản chép 24/11 (giá mới nhất ghi nhận 01/11, FPT Shop 20/10). Cần chốt một trong hai hướng: pipeline ghi thêm vào các bảng `public` của `web_app`, hoặc web đọc `serving-db`. Hướng sau cần `serving-db` có nhóm model, giá của mọi tin đăng, lịch sử giá, nhà bán, cây danh mục và thông số đầy đủ.
 6. **Lịch crawl và dữ liệu cũ.** Chốt tần suất cập nhật, cách đánh dấu tin ngừng bán và phân biệt mất dữ liệu do lỗi crawl với ngừng bán thật.
 
-## 3. Dữ liệu web gửi lại
+## 3. Kiểm tra bản nạp 16–17/12/2026
+
+Đối chiếu chỉ đọc trên `web_app` ngày 17/12/2026: 34.327 sản phẩm, 27.907 tin đăng, 105.849 lần ghi nhận giá, giá mới nhất 16/12. Web đọc bản nạp mới không lỗi (534 request tới trang và API trên Render, không có lỗi 500). Các quy đổi ở mục 1 vẫn cần giữ.
+
+| Điểm | Kết quả | Ảnh hưởng tới web |
+| --- | --- | --- |
+| Khóa | 26.299 sản phẩm của bản 20/11 giữ nguyên `product_key` | Tốt: giỏ, yêu thích, hội thoại cũ vẫn trỏ đúng |
+| Sản phẩm không còn tin đăng | 6.420 sản phẩm không có dòng nào trong `product_listings` (5.165 của bản 20/11, 1.255 của bản 16–17/12); 6.349 trong số đó trùng `product_url` với một sản phẩm khác đang có tin đăng, tức pipeline tạo sản phẩm mới cho cùng trang nhà bán và để lại dòng cũ | 626/27.160 thẻ trên trang Sản phẩm hiện "0 nơi bán", có thẻ trùng tên với thẻ thật (ví dụ "Laptop HP 14 hc0028TU" có một thẻ 3 nơi bán và một thẻ 0 nơi bán); 3/6 mục yêu thích và 36/96 thẻ sản phẩm trong hội thoại đang trỏ vào các dòng này. Đề nghị cập nhật vào sản phẩm cũ theo `gold_key`/URL thay vì tạo dòng mới, hoặc xóa dòng không còn tin đăng |
+| Độ phủ lần crawl mới | Khoảng 6.800/27.907 tin có giá từ 15/12; 176 tin FPT Shop không thấy lại từ 20/10 | Tin cũ được gắn nhãn "Dữ liệu cũ" |
+| Ảnh FPT Shop | 469/471 sản phẩm FPT của bản 17/12 có ảnh đúng; còn 226 tin FPT đang hiện (176 tin cũ, 48 tin bản 16/12, 2 tin bản 17/12) mang ảnh logo/banner chung | Web vẫn bỏ ảnh dùng chung cho từ 20 tên trở lên (`CatalogIndex.siteImages`) và lấy ảnh cùng model; đối chiếu 25 sản phẩm FPT trên Render đều đúng |
+| Tồn kho | `stock_status` vẫn chỉ `REPORTED`/`UNKNOWN`; trong lần crawl mới số lượng 0 ở 471/519 tin FPT Shop, 771/1.048 CellphoneS, 2.149/2.895 Phong Vũ | Web hiện "Hết hàng" cho các tin này; cần xác nhận 0 là hết hàng hay nhà bán không công bố |
+| Giá 0 | 932/6.773 tin của lần crawl mới có `price_status = ZERO` | Hiện "Liên hệ nhà bán" |
+| Tình trạng máy | Cột mới `condition` luôn là `New`, kể cả 571 tin Phong Vũ ghi "Demo" | Web vẫn nhận diện máy trưng bày theo tên và URL |
+| Thông số | Sản phẩm CellphoneS mới vẫn kèm khoảng 20 trường kỹ thuật (`url_path`, `meta_title`, `small_image`…) | Web vẫn lọc |
+| Mô tả | Mô tả có câu khuyến mãi: 772/778 CellphoneS, 922/2.895 Phong Vũ, 97/519 FPT Shop (bản 16–17/12) | Web vẫn bỏ câu quảng cáo |
+| Danh mục, thương hiệu | Vẫn hai bộ danh mục (52 + 21); thương hiệu vẫn `E-DRA`/`E-Dra`/`EDRA` | Web vẫn gộp |
+
+## 4. Dữ liệu web gửi lại
 
 `app.events` lưu sự kiện hành vi (xem [tracking-events.md](tracking-events.md)); chưa có worker gửi cho nhóm dữ liệu. Trước khi tích hợp cần thống nhất: dùng UUID của web làm `source_event_id` để chống trùng, ánh xạ mã sản phẩm/tin đăng, xác nhận tiếp nhận để cập nhật `synced_at`, chính sách lưu trữ và lọc thông tin cá nhân trong từ khóa tìm kiếm.
 

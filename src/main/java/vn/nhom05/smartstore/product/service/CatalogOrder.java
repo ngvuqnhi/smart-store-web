@@ -12,10 +12,10 @@ final class CatalogOrder {
     static final String PRICE_DESC = "price-desc";
     private static final Set<String> SORTS = Set.of(FEATURED_SORT, PRICE_ASC, PRICE_DESC);
 
-    /** Nổi bật: nhiều nhà bán, còn hàng, có ảnh, mới cập nhật lên trước. */
+    /** Nổi bật: nhiều nhà bán, có giá, có ảnh, mới cập nhật lên trước. */
     static final Comparator<Entry> FEATURED = Comparator.comparingInt(Entry::retailerCount)
             .reversed()
-            .thenComparing(Entry::inStock, Comparator.reverseOrder())
+            .thenComparing(Entry::priced, Comparator.reverseOrder())
             .thenComparing(e -> e.imageUrl() != null, Comparator.reverseOrder())
             .thenComparing(Entry::observedAt, Comparator.nullsLast(Comparator.reverseOrder()))
             .thenComparingLong(Entry::key);

@@ -157,19 +157,19 @@ test('khách chưa đăng nhập bấm thêm vào giỏ thì không gửi gì l�
 });
 
 test('món không mua được nằm riêng ở cuối giỏ, làm mờ, không sửa được số lượng nhưng xóa được', async () => {
-    const outOfStock = {
+    const noPrice = {
         id: 'o2',
         productId: 'p2',
         supplierName: 'Phong Vũ',
-        price: '500000.00',
-        availability: 'OUT_OF_STOCK',
+        price: null,
+        availability: 'IN_STOCK',
         active: true,
     };
     const cart = {
         ...cartWith(1),
         items: [
             ...cartWith(1).items,
-            {offerId: 'o2', productId: 'p2', productName: 'Chuột', offer: outOfStock, quantity: 2, available: false},
+            {offerId: 'o2', productId: 'p2', productName: 'Chuột', offer: noPrice, quantity: 2, available: false},
             {offerId: '999', productId: null, productName: null, offer: null, quantity: 1, available: false},
         ],
         quantity: 4,
@@ -191,7 +191,9 @@ test('món không mua được nằm riêng ở cuối giỏ, làm mờ, không 
             rows.map(row => row.classList.contains('is-unavailable')),
             [false, true, true],
         );
-        assert.match(rows[1].textContent, /Hết hàng/);
+        assert.match(rows[1].textContent, /Phong Vũ · Liên hệ nhà bán/);
+        assert.match(rows[1].textContent, /Chưa có giá, liên hệ nhà bán/);
+        assert.doesNotMatch(rows[0].textContent, /Còn hàng|Hết hàng/);
         assert.match(rows[2].textContent, /Tin đăng không còn trên catalog/);
         assert.equal(rows[1].querySelector('input').disabled, true);
         assert.ok(rows[2].querySelector('button'));

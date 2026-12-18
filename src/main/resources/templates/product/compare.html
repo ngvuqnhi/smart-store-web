@@ -119,17 +119,6 @@
                                 <td class="compare-empty" th:if="${slot}"></td>
                             </tr>
                             <tr>
-                                <th scope="row">Tình trạng</th>
-                                <td th:each="c : ${cols}">
-                                    <span
-                                        class="stock"
-                                        th:classappend="${c.bestOffer.stockClass()}"
-                                        th:text="${c.bestOffer.stockLabel()}"
-                                    ></span>
-                                </td>
-                                <td class="compare-empty" th:if="${slot}"></td>
-                            </tr>
-                            <tr>
                                 <th scope="row">Số nơi bán</th>
                                 <td th:each="c : ${cols}" th:text="${c.retailerCount}"></td>
                                 <td class="compare-empty" th:if="${slot}"></td>

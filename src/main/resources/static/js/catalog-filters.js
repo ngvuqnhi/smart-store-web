@@ -71,7 +71,7 @@
     });
 
     form.addEventListener('change', event => {
-        // Mỗi danh mục có bộ lọc riêng: đổi danh mục thì bỏ lựa chọn cũ, chỉ giữ từ khóa, giá, còn hàng.
+        // Mỗi danh mục có bộ lọc riêng: đổi danh mục thì bỏ lựa chọn cũ, chỉ giữ từ khóa và giá.
         if (event.target.name === 'category') {
             for (const input of form.querySelectorAll('[data-facet] input')) input.disabled = true;
         }

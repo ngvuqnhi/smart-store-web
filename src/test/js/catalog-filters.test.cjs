@@ -11,7 +11,6 @@ const html = `
                 <div class="filter-pop"><input type="search" name="q" value="">
                 <select name="category"><option value="">Tất cả</option><option value="2">Laptop</option></select></div>
             </details>
-            <label class="chip chip-check"><input type="checkbox" name="inStock" value="true" data-auto-submit>Còn hàng</label>
             <details class="filter-chip" data-filter-pop>
                 <summary class="chip">Sắp xếp<span class="chip-value">Nổi bật</span></summary>
                 <div class="filter-pop"><fieldset>
@@ -83,10 +82,6 @@ test('chọn một mục là lọc ngay, đường dẫn bỏ các ô để tr�
         asc.checked = true;
         asc.dispatchEvent(new p.window.Event('change', {bubbles: true}));
         assert.deepEqual(p.submitted, ['sort=price-asc&ram=16&maxPrice=20000000']);
-        const inStock = p.document.querySelector('[name=inStock]');
-        inStock.checked = true;
-        inStock.dispatchEvent(new p.window.Event('change', {bubbles: true}));
-        assert.equal(p.submitted[1], 'inStock=true&sort=price-asc&ram=16&maxPrice=20000000');
     } finally {
         p.close();
     }

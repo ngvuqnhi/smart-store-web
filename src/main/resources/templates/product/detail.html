@@ -73,11 +73,7 @@
                                     ><span th:text="${v.retailerCount + ' nơi bán'}"></span
                                     ><span th:if="${v.selected}"> · Đang chọn ✓</span></small
                                 >
-                                <small
-                                    th:if="${!v.bestOffer.available()}"
-                                    th:text="${v.bestOffer.stockLabel()}"
-                                ></small>
-                                <small th:if="${v.bestOffer.displayUnit}">Chỉ còn hàng trưng bày</small>
+                                <small th:if="${v.bestOffer.displayUnit}">Chỉ có máy trưng bày</small>
                             </a>
                         </div>
                     </section>
@@ -135,24 +131,20 @@
                             <span th:replace="~{fragments/catalog :: freshness(${own})}"></span
                             ><span class="freshness-explanation" th:text="${own.freshness().detail}"></span>
                         </p>
-                        <p>
-                            <span
-                                class="stock"
-                                th:classappend="${own.stockClass()}"
-                                th:text="${own.stockLabel()}"
-                            ></span
-                            ><th:block th:if="${own.crawledLabel() != null}">
-                                · ghi nhận <span th:text="${own.crawledLabel()}"></span
+                        <p th:if="${own.crawledLabel() != null or product.offers.size() > 1}">
+                            <th:block th:if="${own.crawledLabel() != null}"
+                                >Ghi nhận <span th:text="${own.crawledLabel()}"></span
                             ></th:block>
-                            <th:block th:if="${product.offers.size() > 1}">
-                                · có <span th:text="${product.offers.size()}"></span> nơi bán bên dưới</th:block
+                            <th:block th:if="${product.offers.size() > 1}"
+                                ><th:block th:if="${own.crawledLabel() != null}"> · </th:block>Có
+                                <span th:text="${product.offers.size()}"></span> nơi bán bên dưới</th:block
                             >
                         </p>
                         <p
                             class="notice better-offer"
                             th:if="${best.id != null and best.id != own.id and best.available() and (!own.available() or best.price < own.price)}"
                         >
-                            <span th:text="${own.available() ? 'Rẻ hơn tại ' : 'Còn hàng tại '}"></span
+                            <span th:text="${own.available() ? 'Rẻ hơn tại ' : 'Có giá tại '}"></span
                             ><a th:href="@{/products/{id}(id=${best.productId})}"
                                 ><strong th:text="${best.supplierName}"></strong>:
                                 <strong th:text="${best.formattedPrice()}"></strong></a
@@ -218,7 +210,8 @@
             <section class="subsection">
                 <h2>So sánh giá giữa các nhà bán</h2>
                 <p class="muted">
-                    Giá và tình trạng hàng theo từng lần ghi nhận. Xác nhận thông tin trên trang nhà bán trước khi mua.
+                    Giá theo lần ghi nhận gần nhất. Chưa có giá thì liên hệ nhà bán. Xác nhận giá và hàng trên trang nhà bán
+                    trước khi mua.
                 </p>
                 <div class="panel table-scroll" th:if="${!product.offers.isEmpty()}">
                     <table>
@@ -226,7 +219,6 @@
                             <tr>
                                 <th>Nhà bán</th>
                                 <th>Giá</th>
-                                <th>Tình trạng</th>
                                 <th>Ghi nhận lúc</th>
                                 <th>Thao tác</th>
                             </tr>
@@ -264,13 +256,6 @@
                                         th:if="${offer.originalPrice != null and offer.price != null and offer.originalPrice > offer.price}"
                                         th:text="${#numbers.formatInteger(offer.originalPrice, 1, 'POINT') + ' ₫'}"
                                     ></small>
-                                </td>
-                                <td>
-                                    <span
-                                        class="stock"
-                                        th:classappend="${offer.stockClass()}"
-                                        th:text="${offer.stockLabel()}"
-                                    ></span>
                                 </td>
                                 <td class="muted">
                                     <span th:text="${offer.crawledLabel() ?: 'Chưa rõ'}"></span><br /><span

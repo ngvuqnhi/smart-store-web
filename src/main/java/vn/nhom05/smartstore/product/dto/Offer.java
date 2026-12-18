@@ -10,7 +10,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.regex.Pattern;
 import vn.nhom05.smartstore.common.Formats;
 
@@ -26,8 +25,6 @@ public record Offer(
         String crawledAt,
         boolean active,
         boolean displayUnit) {
-    public static final Set<String> BUYABLE = Set.of("IN_STOCK", "LOW_STOCK");
-
     public static final Comparator<Offer> CHEAPEST = Comparator.comparing(
                     Offer::price, Comparator.nullsLast(Comparator.<BigDecimal>naturalOrder()))
             .thenComparingLong(Offer::listingOrder);
@@ -43,7 +40,7 @@ public record Offer(
                 && DISPLAY_UNIT_NAME.matcher(Formats.normalize(productName)).find();
     }
 
-    /** Còn hàng trước; trong số đó máy mới luôn đứng trước máy trưng bày, dù máy trưng bày rẻ hơn. */
+    /** Có giá trước; trong số đó máy mới luôn đứng trước máy trưng bày, dù máy trưng bày rẻ hơn. */
     public static final Comparator<Offer> BEST = Comparator.comparing(Offer::available)
             .reversed()
             .thenComparing(Offer::displayUnit)
@@ -71,8 +68,12 @@ public record Offer(
         return offer.id() != null && offer.id().matches("\\d{1,18}") ? Long.parseLong(offer.id()) : Long.MAX_VALUE;
     }
 
+    /**
+     * Mua được: nhà bán đang hiển thị và tin có giá. Không xét tồn kho vì dữ liệu tồn kho của các nhà bán không đồng đều
+     * (có nhà bán không ghi, có nhà bán luôn ghi 0).
+     */
     public boolean available() {
-        return active && price != null && BUYABLE.contains(availability);
+        return active && price != null;
     }
 
     public String formattedPrice() {
@@ -94,22 +95,6 @@ public record Offer(
     @JsonProperty
     public DataFreshness freshness() {
         return DataFreshness.at(crawledAt, Instant.now());
-    }
-
-    public String stockLabel() {
-        return !active
-                ? "Ngừng hiển thị"
-                : switch (availability) {
-                    case "IN_STOCK" -> "Còn hàng";
-                    case "LOW_STOCK" -> "Sắp hết hàng";
-                    case "OUT_OF_STOCK" -> "Hết hàng";
-                    case "PRE_ORDER" -> "Đặt trước";
-                    default -> "Chưa rõ tình trạng";
-                };
-    }
-
-    public String stockClass() {
-        return available() ? "available" : "out";
     }
 
     public static Offer none(String productId) {

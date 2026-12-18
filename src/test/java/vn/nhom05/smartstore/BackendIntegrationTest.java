@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -86,7 +87,7 @@ class BackendIntegrationTest {
     }
 
     String productId(String query) {
-        return catalog.page(query, "", "featured", false, 0, 1)
+        return catalog.page(query, "", "featured", 0, 1)
                 .items()
                 .getFirst()
                 .id();
@@ -572,19 +573,37 @@ class BackendIntegrationTest {
         assertThat(db.queryForObject(
                         "SELECT count(*) FROM app.cart_items WHERE listing_key='999999999'", Integer.class))
                 .isOne();
-        String hetHang =
-                "UPDATE public.product_listing_snapshots SET stock_quantity=? WHERE listing_key=? AND is_current";
-        Integer stock = db.queryForObject(
-                "SELECT stock_quantity FROM public.product_listing_snapshots WHERE listing_key=? AND is_current",
-                Integer.class,
+        // Tồn kho không quyết định mua được (dữ liệu tồn kho các nhà bán không đồng đều); chỉ mất giá mới loại khỏi tổng.
+        Long latest = db.queryForObject(
+                "SELECT listing_observation_key FROM public.product_listing_snapshots WHERE listing_key=?"
+                        + " ORDER BY is_current DESC, observed_at DESC, listing_observation_key DESC LIMIT 1",
+                Long.class,
                 Long.valueOf(offer));
-        db.update(hetHang, 0, Long.valueOf(offer));
+        Integer stock = db.queryForObject(
+                "SELECT stock_quantity FROM public.product_listing_snapshots WHERE listing_observation_key=?",
+                Integer.class,
+                latest);
+        String hetHang = "UPDATE public.product_listing_snapshots SET stock_quantity=? WHERE listing_observation_key=?";
+        db.update(hetHang, 0, latest);
+        try {
+            mvc.perform(get("/api/v1/cart").session(a.session()))
+                    .andExpect(jsonPath("$.unavailableItems").value(1))
+                    .andExpect(jsonPath("$.total").value(total));
+        } finally {
+            db.update(hetHang, stock, latest);
+        }
+        BigDecimal price = db.queryForObject(
+                "SELECT price FROM public.product_listing_snapshots WHERE listing_observation_key=?",
+                BigDecimal.class,
+                latest);
+        String giaBan = "UPDATE public.product_listing_snapshots SET price=? WHERE listing_observation_key=?";
+        db.update(giaBan, BigDecimal.ZERO, latest);
         try {
             mvc.perform(get("/api/v1/cart").session(a.session()))
                     .andExpect(jsonPath("$.unavailableItems").value(2))
                     .andExpect(jsonPath("$.total").value("0.00"));
         } finally {
-            db.update(hetHang, stock, Long.valueOf(offer));
+            db.update(giaBan, price, latest);
         }
         mvc.perform(delete("/api/v1/cart/items/999999999").session(a.session()).with(csrf()))
                 .andExpect(status().isOk())
@@ -764,7 +783,7 @@ class BackendIntegrationTest {
         mvc.perform(get("/api/v1/products").param("page", "99999").param("size", "100"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items", hasSize(0)))
-                .andExpect(jsonPath("$.total").value(23));
+                .andExpect(jsonPath("$.total").value(24));
         mvc.perform(get("/api/v1/products").param("page", "2147483647")).andExpect(status().isBadRequest());
     }
 

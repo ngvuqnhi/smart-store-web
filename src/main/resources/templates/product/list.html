@@ -64,15 +64,6 @@
                             </div>
                         </div>
                     </details>
-                    <label class="chip chip-check" th:classappend="${inStock} ? 'is-active'"
-                        ><input
-                            type="checkbox"
-                            name="inStock"
-                            value="true"
-                            th:checked="${inStock}"
-                            data-auto-submit
-                        />Còn hàng</label
-                    >
                     <details class="filter-chip" data-filter-pop th:classappend="${sort != 'featured'} ? 'is-active'">
                         <summary class="chip">
                             Sắp xếp<span
@@ -220,8 +211,8 @@
                 >”.
             </p>
             <p class="catalog-data-notice" th:if="${hasOldPrices}">
-                Một số giá và tình trạng hàng đã lâu chưa cập nhật hoặc chưa rõ thời điểm ghi nhận. Xem nhãn trên từng
-                sản phẩm và kiểm tra lại tại nhà bán trước khi mua.
+                Một số giá đã lâu chưa cập nhật hoặc chưa rõ thời điểm ghi nhận. Xem nhãn trên từng sản phẩm và kiểm tra
+                lại tại nhà bán trước khi mua.
             </p>
             <div class="product-grid">
                 <th:block th:each="p : ${result.items}"

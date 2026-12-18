@@ -30,6 +30,7 @@ import vn.nhom05.smartstore.product.dto.PricePoint;
 
 @Repository
 public class CatalogRepository {
+    /** Một sản phẩm trong chỉ mục; {@code priced}: có ít nhất một chào bán có giá. */
     public record IndexRow(
             long productKey,
             String name,
@@ -38,9 +39,8 @@ public class CatalogRepository {
             String imageUrl,
             BigDecimal minPrice,
             BigDecimal maxPrice,
-            BigDecimal buyablePrice,
             int retailerCount,
-            boolean inStock,
+            boolean priced,
             Instant observedAt,
             long[] retailerKeys,
             Long groupKey,
@@ -53,9 +53,8 @@ public class CatalogRepository {
                 String imageUrl,
                 BigDecimal minPrice,
                 BigDecimal maxPrice,
-                BigDecimal buyablePrice,
                 int retailerCount,
-                boolean inStock,
+                boolean priced,
                 Instant observedAt,
                 long[] retailerKeys,
                 Long groupKey) {
@@ -67,9 +66,8 @@ public class CatalogRepository {
                     imageUrl,
                     minPrice,
                     maxPrice,
-                    buyablePrice,
                     retailerCount,
-                    inStock,
+                    priced,
                     observedAt,
                     retailerKeys,
                     groupKey,
@@ -88,11 +86,44 @@ public class CatalogRepository {
 
     public record SpecValue(long productKey, String name, String value) {}
 
+    /** Tin cũ cùng nhà bán, cùng link với một tin mới hơn: chỉ còn dùng cho lịch sử giá. */
+    public record Replaced(long listingKey, long productKey, long newestListingKey, long newestProductKey) {}
+
+    /**
+     * Link tin đăng để nhận ra cùng một trang của nhà bán: bỏ khoảng trắng, phần "#…", dấu "/" cuối và viết thường. Giữ
+     * phần "?…" vì có nhà bán dùng nó để chỉ biến thể.
+     */
+    static String linkKey(String column) {
+        return "nullif(lower(regexp_replace(split_part(btrim(" + column + "), '#', 1), '/+$', '')), '')";
+    }
+
+    /**
+     * Mỗi tin đăng kèm tin mới nhất cùng nhà bán và cùng link (pipeline nạp lại một link thì tạo tin mới, tin cũ vẫn
+     * còn). Mới nhất theo lần chụp giá gần nhất, rồi lần thấy cuối, rồi mã tin. Tin không có link chỉ so với chính nó.
+     */
+    private static final String SAME_LINK =
+            """
+            SELECT l.listing_key, l.product_key, %1$s AS link,
+                   first_value(l.listing_key) OVER same_link AS newest_listing,
+                   first_value(l.product_key) OVER same_link AS newest_product
+            FROM public.product_listings l
+            LEFT JOIN (SELECT listing_key, max(observed_at) AS observed_at
+                       FROM public.product_listing_snapshots GROUP BY listing_key) o ON o.listing_key = l.listing_key
+            WINDOW same_link AS (
+                PARTITION BY l.retailer_key, coalesce(%1$s, 'listing:' || l.listing_key)
+                ORDER BY o.observed_at DESC NULLS LAST, l.last_seen_at DESC NULLS LAST, l.listing_key DESC)
+            """
+                    .formatted(linkKey("l.product_url"));
+
     static final String PRICE = "CASE WHEN s.price > 0 AND coalesce(s.price_status, 'OK') <> 'ZERO' THEN s.price END";
 
     /** Tin máy trưng bày nhận ra qua URL; nhận diện theo tên nằm ở Offer.isDisplayUnitName. */
     static final String DISPLAY_URL = "(l.product_url ~* '[-/](demo|trung-bay)(-|$)')";
 
+    /**
+     * Tình trạng hàng theo dữ liệu gốc. Chỉ trả trong API cho đủ dữ liệu; web không hiển thị và không dùng để chọn giá vì
+     * dữ liệu tồn kho của các nhà bán không đồng đều.
+     */
     static final String AVAILABILITY =
             """
             CASE WHEN s.is_pre_order THEN 'PRE_ORDER'
@@ -123,11 +154,8 @@ public class CatalogRepository {
             %s"""
                     .formatted(PRICE, AVAILABILITY, DISPLAY_URL, LATEST_SNAPSHOT);
 
-    static final String BUYABLE =
-            Offer.BUYABLE.stream().sorted().map(s -> "'" + s + "'").collect(Collectors.joining(", ", "(", ")"));
-
-    private static final String BEST_FIRST = "(o.availability IN " + BUYABLE
-            + " AND o.price IS NOT NULL) DESC, o.display_url, o.price NULLS LAST, o.listing_key";
+    /** Có giá trước, máy mới trước máy trưng bày, rồi rẻ trước (cùng thứ tự với Offer.BEST). */
+    private static final String BEST_FIRST = "(o.price IS NOT NULL) DESC, o.display_url, o.price NULLS LAST, o.listing_key";
 
     private static final RowMapper<Offer> OFFER = (r, n) -> new Offer(
             r.getString("listing_key"),
@@ -163,27 +191,26 @@ public class CatalogRepository {
                 """
                 SELECT p.product_key, p.product_name, p.brand, p.category_key, p.product_group_key,
                        coalesce(p.image_url, a.image_url) AS image_url,
-                       a.min_price, a.max_price, a.buyable_price, coalesce(a.retailers, 0) AS retailer_count,
-                       coalesce(a.in_stock, false) AS in_stock, a.observed_at, a.retailer_keys,
+                       a.min_price, a.max_price, coalesce(a.retailers, 0) AS retailer_count,
+                       coalesce(a.priced, false) AS priced, a.observed_at, a.retailer_keys,
                        coalesce(a.display_only, false) AS display_only
                 FROM public.products p
                 LEFT JOIN (
                     SELECT l.product_key,
-                           coalesce(min(%1$s) FILTER (WHERE NOT %5$s), min(%1$s)) AS min_price,
+                           coalesce(min(%1$s) FILTER (WHERE NOT %4$s), min(%1$s)) AS min_price,
                            max(%1$s) AS max_price,
                            count(DISTINCT l.retailer_key) AS retailers,
-                           coalesce(min(%1$s) FILTER (WHERE (%2$s) IN %4$s AND NOT %5$s),
-                                    min(%1$s) FILTER (WHERE (%2$s) IN %4$s)) AS buyable_price,
-                           bool_and(%5$s) AS display_only,
-                           bool_or((%2$s) IN %4$s AND (%1$s) IS NOT NULL) AS in_stock,
+                           bool_and(%4$s) AS display_only,
+                           bool_or((%1$s) IS NOT NULL) AS priced,
                            min(l.image_url) AS image_url, max(s.observed_at) AS observed_at,
                            array_agg(DISTINCT l.retailer_key) AS retailer_keys
                     FROM public.product_listings l
                     JOIN public.retailers r ON r.retailer_key = l.retailer_key AND r.is_active
-                    %3$s
+                    JOIN (%3$s) k ON k.listing_key = l.listing_key AND k.newest_listing = l.listing_key
+                    %2$s
                     GROUP BY l.product_key) a ON a.product_key = p.product_key
                 """
-                        .formatted(PRICE, AVAILABILITY, LATEST_SNAPSHOT, BUYABLE, DISPLAY_URL),
+                        .formatted(PRICE, LATEST_SNAPSHOT, SAME_LINK, DISPLAY_URL),
                 (r, n) -> new IndexRow(
                         r.getLong("product_key"),
                         r.getString("product_name"),
@@ -192,13 +219,42 @@ public class CatalogRepository {
                         r.getString("image_url"),
                         r.getBigDecimal("min_price"),
                         r.getBigDecimal("max_price"),
-                        r.getBigDecimal("buyable_price"),
                         r.getInt("retailer_count"),
-                        r.getBoolean("in_stock"),
+                        r.getBoolean("priced"),
                         Rows.instant(r, "observed_at"),
                         retailerKeys(r.getArray("retailer_keys")),
                         r.getObject("product_group_key", Long.class),
                         r.getBoolean("display_only")));
+    }
+
+    /** Tin cũ đã có tin mới hơn cùng nhà bán, cùng link. */
+    public List<Replaced> replacedListings() {
+        return db.query(
+                "SELECT listing_key, product_key, newest_listing, newest_product FROM (" + SAME_LINK + ") k"
+                        + " WHERE listing_key <> newest_listing",
+                (r, n) -> new Replaced(
+                        r.getLong("listing_key"),
+                        r.getLong("product_key"),
+                        r.getLong("newest_listing"),
+                        r.getLong("newest_product")));
+    }
+
+    /**
+     * Sản phẩm không còn tin đăng nào (pipeline đã chuyển tin sang sản phẩm mới) và sản phẩm đang giữ tin mới nhất có
+     * cùng link với nó.
+     */
+    public Map<Long, Long> productsMovedByLink() {
+        Map<Long, Long> moved = new HashMap<>();
+        db.query(
+                """
+                SELECT p.product_key, k.newest_product
+                FROM public.products p
+                JOIN (%s) k ON k.link = %s AND k.listing_key = k.newest_listing
+                WHERE NOT EXISTS (SELECT 1 FROM public.product_listings x WHERE x.product_key = p.product_key)
+                """
+                        .formatted(SAME_LINK, linkKey("p.product_url")),
+                (RowCallbackHandler) r -> moved.putIfAbsent(r.getLong("product_key"), r.getLong("newest_product")));
+        return moved;
     }
 
     private static long[] retailerKeys(Array array) throws SQLException {
@@ -302,16 +358,6 @@ public class CatalogRepository {
                 productKeys.toArray());
     }
 
-    public List<Offer> bestOffers(Collection<Long> productKeys) {
-        if (productKeys.isEmpty()) return List.of();
-        return db.query(
-                "SELECT DISTINCT ON (o.product_key) * FROM (" + OFFERS + " WHERE l.product_key IN ("
-                        + placeholders(productKeys.size()) + ")) o WHERE o.visible ORDER BY o.product_key, "
-                        + BEST_FIRST,
-                OFFER,
-                productKeys.toArray());
-    }
-
     public Optional<Offer> offer(long listingKey) {
         return db.query("SELECT * FROM (" + OFFERS + " WHERE l.listing_key = ?) o", OFFER, listingKey).stream()
                 .findFirst();
@@ -325,14 +371,17 @@ public class CatalogRepository {
                 listingKeys.toArray());
     }
 
-    public List<PricePoint> priceHistory(long listingKey) {
+    /** Lịch sử giá gộp từ các tin đăng cho (tin hiện tại và các tin cũ cùng link). */
+    public List<PricePoint> priceHistory(Collection<Long> listingKeys) {
+        if (listingKeys.isEmpty()) return List.of();
         return db.query(
                 ("SELECT s.observed_at, %s AS price, %s AS availability FROM public.product_listing_snapshots s"
-                                + " WHERE s.listing_key = ? ORDER BY s.observed_at")
+                                + " WHERE s.listing_key IN (" + placeholders(listingKeys.size()) + ")"
+                                + " ORDER BY s.observed_at, s.listing_observation_key")
                         .formatted(PRICE, AVAILABILITY),
                 (r, n) -> new PricePoint(
                         Rows.instant(r, "observed_at"), r.getBigDecimal("price"), r.getString("availability")),
-                listingKey);
+                listingKeys.toArray());
     }
 
     public List<String> listingImages(long productKey) {

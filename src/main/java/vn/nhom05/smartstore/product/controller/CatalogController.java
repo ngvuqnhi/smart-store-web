@@ -48,12 +48,11 @@ public class CatalogController {
             @RequestParam(defaultValue = "") String q,
             @RequestParam(defaultValue = "") String category,
             @RequestParam(defaultValue = "featured") String sort,
-            @RequestParam(defaultValue = "false") boolean inStock,
             CatalogFilter filters,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam Map<String, String> params) {
-        return catalog.page(q, category, sort, inStock, page, size, filters.withTraits(params));
+        return catalog.page(q, category, sort, page, size, filters.withTraits(params));
     }
 
     @GetMapping("/products/filters")

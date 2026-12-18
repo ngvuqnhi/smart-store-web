@@ -19,7 +19,7 @@ Web đọc catalog từ các bảng `public` do pipeline của nhóm dữ liệu
 
 Lưu ý với database chung:
 
-- Pipeline Gold hiện đồng bộ vào `serving-db`, chưa ghi vào `web_app.public`; catalog của web là bản chép ngày 24/11/2026 cho tới khi nhóm chốt cách cập nhật ([gold-data-requirements.md](gold-data-requirements.md)).
+- Pipeline ghi thẳng vào các bảng `public` của `web_app` (lần nạp gần nhất 16–17/12/2026). Web nạp lại chỉ mục catalog mỗi 10 phút nên dữ liệu mới tự hiện, không cần deploy lại. Các điểm dữ liệu còn cần nhóm dữ liệu xử lý: [gold-data-requirements.md](gold-data-requirements.md).
 - Tách quyền là quy ước trong code: các role tạo trên console Neon đều thuộc `neon_superuser`. `webui_app` được tạo bảng trong `public` nhờ quyền `CREATE` do chủ database cấp.
 - Các bảng `public` chép từ Supabase còn bật Row Level Security nhưng không có policy; `webui_app` là chủ bảng nên không bị chặn. Role khác muốn đọc phải có policy.
 
@@ -36,11 +36,13 @@ Lưu ý với database chung:
 
 Quy ước đọc (gom ở `CatalogRepository`):
 
-- **Giá:** 0 hoặc NULL là chưa có giá. Tiền là `NUMERIC`, phía Java `BigDecimal`, đơn vị VND.
-- **Tình trạng:** `is_pre_order` → đặt trước; `stock_status = REPORTED` kèm số lượng > 0 → còn hàng, = 0 → hết hàng; giá trị `IN_STOCK`/`LOW_STOCK`/`OUT_OF_STOCK` do pipeline ghi sẵn được giữ nguyên; còn lại là chưa rõ. **Mua được** là còn hàng hoặc sắp hết hàng và có giá, dùng chung cho lọc, giá tốt nhất và giỏ.
+- **Giá:** 0 hoặc NULL là chưa có giá, web hiện "Liên hệ nhà bán". Tiền là `NUMERIC`, phía Java `BigDecimal`, đơn vị VND.
+- **Tồn kho:** web không dùng (từ 18/12/2026) vì dữ liệu tồn kho các nhà bán không đồng đều: FPT Shop luôn ghi 0 hoặc trống, Thuận Computer và Hoàng Hà không ghi. API vẫn trả `availability` theo dữ liệu gốc nhưng giao diện không hiện và không lọc theo nó. **Mua được** là có giá và nhà bán đang hiển thị, dùng chung cho giá tốt nhất và giỏ.
 - **Cấu hình:** tin cùng `product_group_key` nhưng khác RAM, ổ cứng hoặc CPU không so giá và không mượn thông số của nhau.
 - **Cờ chất lượng:** `is_active`/`is_current` của sản phẩm và snapshot là cờ chất lượng của bản Gold, không phải trạng thái bán.
 - **Khóa:** `product_key`, `listing_key`… do pipeline cấp và đổi sau mỗi lần nạp lại; web không viết cứng khóa nào.
+- **Cùng link:** pipeline nạp lại một link thì tạo sản phẩm và tin mới, dòng cũ vẫn còn. Các tin cùng `retailer_key` và cùng link (bỏ khoảng trắng, `#…`, `/` cuối, viết thường; giữ `?…`) là một chào bán: tin có lần chụp giá mới nhất làm giá hiện tại, tin cũ chỉ còn trong lịch sử giá (gộp chung). Chỉ đọc, không sửa dữ liệu.
+- **Không còn nơi bán:** sản phẩm không còn tin nào (kể cả khi tin đã bị tin mới cùng link thay) không có trong danh sách, tìm kiếm và số đếm. Mở mã của nó (yêu thích, chat cũ, link đã lưu) thì chuyển sang sản phẩm đang giữ tin mới nhất cùng link; không tìm được thì vẫn mở trang cũ.
 
 ## Bảng của web (`app`)
 

@@ -29,10 +29,20 @@ class OfferTest {
     }
 
     @Test
-    void aBuyableDisplayUnitStillBeatsANewUnitThatCannotBeBought() {
-        Offer soldOut = offer("1", "20000000", "OUT_OF_STOCK", false);
-        Offer display = offer("2", "15000000", "IN_STOCK", true);
-        assertThat(Stream.of(soldOut, display).min(Offer.BEST)).contains(display);
+    void stockDoesNotDecideTheBestOffer() {
+        Offer soldOut = offer("1", "18000000", "OUT_OF_STOCK", false);
+        Offer inStock = offer("2", "20000000", "IN_STOCK", false);
+        assertThat(soldOut.available()).isTrue();
+        assertThat(Stream.of(inStock, soldOut).min(Offer.BEST)).contains(soldOut);
+    }
+
+    @Test
+    void aPricedDisplayUnitBeatsANewUnitWithoutPrice() {
+        Offer noPrice = offer("1", null, "IN_STOCK", false);
+        Offer display = offer("2", "15000000", "UNKNOWN", true);
+        assertThat(noPrice.available()).isFalse();
+        assertThat(noPrice.formattedPrice()).isEqualTo("Liên hệ nhà bán");
+        assertThat(Stream.of(noPrice, display).min(Offer.BEST)).contains(display);
     }
 
     private static Offer offer(String id, String price, String availability, boolean displayUnit) {
@@ -41,7 +51,7 @@ class OfferTest {
                 id,
                 "16",
                 "Phong Vũ",
-                new BigDecimal(price),
+                price == null ? null : new BigDecimal(price),
                 null,
                 availability,
                 "https://example.com/" + id,

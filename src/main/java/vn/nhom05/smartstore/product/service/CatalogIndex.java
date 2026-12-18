@@ -2,6 +2,7 @@ package vn.nhom05.smartstore.product.service;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -43,7 +44,7 @@ public class CatalogIndex {
             BigDecimal minPrice,
             BigDecimal maxPrice,
             int retailerCount,
-            boolean inStock,
+            boolean priced,
             Instant observedAt,
             String searchText,
             long[] retailerKeys,
@@ -51,15 +52,15 @@ public class CatalogIndex {
             Map<String, String> filterSpecs,
             Long groupKey,
             ProductConfig config,
-            BigDecimal buyablePrice,
             boolean displayUnit,
             Map<String, String> traits) {
         public String id() {
             return Long.toString(key);
         }
 
+        /** Giá hiện trên thẻ: giá thấp nhất, máy mới trước máy trưng bày. */
         public BigDecimal shownPrice() {
-            return buyablePrice != null ? buyablePrice : minPrice;
+            return minPrice;
         }
 
         public boolean soldBy(long retailerKey) {
@@ -83,7 +84,7 @@ public class CatalogIndex {
                     minPrice,
                     maxPrice,
                     retailerCount,
-                    inStock,
+                    priced,
                     observedAt,
                     searchText,
                     retailerKeys,
@@ -91,12 +92,11 @@ public class CatalogIndex {
                     filterSpecs,
                     null,
                     config,
-                    buyablePrice,
                     displayUnit,
                     traits);
         }
 
-        /** Tin trong một model: giá, số nhà bán, tình trạng và thời điểm cập nhật tính chung cho cả model. */
+        /** Tin trong một model: giá, số nhà bán và thời điểm cập nhật tính chung cho cả model. */
         Entry inGroup(long group, List<Entry> members) {
             return new Entry(
                     key,
@@ -114,7 +114,7 @@ public class CatalogIndex {
                             .flatMapToLong(m -> Arrays.stream(m.retailerKeys()))
                             .distinct()
                             .count(),
-                    members.stream().anyMatch(Entry::inStock),
+                    members.stream().anyMatch(Entry::priced),
                     members.stream()
                             .map(Entry::observedAt)
                             .filter(Objects::nonNull)
@@ -126,7 +126,6 @@ public class CatalogIndex {
                     filterSpecs,
                     group,
                     config,
-                    lowest(members, Entry::buyablePrice),
                     displayUnit,
                     traits);
         }
@@ -154,6 +153,12 @@ public class CatalogIndex {
                 .toList();
     }
 
+    /**
+     * {@code entries}: sản phẩm còn nơi bán, dùng cho danh sách, tìm kiếm và số đếm. {@code byKey}: mọi sản phẩm, để
+     * mở theo mã. {@code newestListing}: tin cũ → tin mới nhất cùng nhà bán, cùng link. {@code listingsOfLink}: tin mới
+     * nhất → mọi tin cùng link (cho lịch sử giá). {@code movedTo}: sản phẩm không còn nơi bán → sản phẩm đang giữ tin
+     * mới nhất cùng link.
+     */
     public record Snapshot(
             List<Entry> entries,
             Map<Long, Entry> byKey,
@@ -165,7 +170,27 @@ public class CatalogIndex {
             Map<Long, List<ProductFamilies.Version>> skuFamilies,
             Set<String> siteImages,
             Map<String, Category> categoryByCode,
+            Map<Long, Long> newestListing,
+            Map<Long, List<Long>> listingsOfLink,
+            Map<Long, Long> movedTo,
             Instant loadedAt) {
+        /** Chào bán từ tin mới nhất của link (tin cũ cùng link chỉ còn trong lịch sử giá). */
+        public boolean current(Offer offer) {
+            Long key = CatalogRepository.key(offer.id());
+            return key == null || !newestListing.containsKey(key);
+        }
+
+        /** Mọi tin cùng nhà bán, cùng link với tin này: lịch sử giá gộp lại thành một. */
+        public List<Long> sameLink(long listingKey) {
+            long newest = newestListing.getOrDefault(listingKey, listingKey);
+            return listingsOfLink.getOrDefault(newest, List.of(listingKey));
+        }
+
+        /** Sản phẩm để mở: sản phẩm không còn nơi bán thì chuyển sang sản phẩm giữ tin mới nhất cùng link. */
+        public long resolve(long productKey) {
+            return movedTo.getOrDefault(productKey, productKey);
+        }
+
         /** Danh mục của sản phẩm; chưa phân loại thì trả danh mục "Chưa phân loại". */
         Category category(Long categoryKey) {
             Category found = categoryKey == null ? null : categoryByKey.get(categoryKey);
@@ -277,13 +302,32 @@ public class CatalogIndex {
         Map<Long, Map<String, String>> specs = filterSpecs();
         List<IndexRow> rows = catalog.indexRows();
         Set<String> siteImages = siteImages(rows);
-        List<Entry> products = rows.stream()
+        List<Entry> all = rows.stream()
                 .map(row -> entry(
                         row,
                         rowByKey.get(row.categoryKey()),
                         specs.getOrDefault(row.productKey(), Map.of()),
                         siteImages))
                 .toList();
+        // Sản phẩm không còn nơi bán (kể cả khi tin của nó đã bị tin mới cùng link thay) không lên danh sách, chỉ mở
+        // được theo mã.
+        List<Entry> products = all.stream().filter(e -> e.retailerCount() > 0).toList();
+        Set<Long> listed = products.stream().map(Entry::key).collect(Collectors.toSet());
+
+        Map<Long, Long> newestListing = new HashMap<>();
+        Map<Long, List<Long>> listingsOfLink = new HashMap<>();
+        Map<Long, Long> movedTo = new HashMap<>();
+        for (CatalogRepository.Replaced r : catalog.replacedListings()) {
+            newestListing.put(r.listingKey(), r.newestListingKey());
+            listingsOfLink
+                    .computeIfAbsent(r.newestListingKey(), k -> new ArrayList<>(List.of(k)))
+                    .add(r.listingKey());
+            if (!listed.contains(r.productKey()) && listed.contains(r.newestProductKey()))
+                movedTo.putIfAbsent(r.productKey(), r.newestProductKey());
+        }
+        catalog.productsMovedByLink().forEach((from, to) -> {
+            if (!listed.contains(from) && listed.contains(to)) movedTo.putIfAbsent(from, to);
+        });
 
         List<List<Entry>> families = ProductFamilies.groups(products);
         Map<Long, List<Long>> familyMembers = new HashMap<>();
@@ -303,7 +347,10 @@ public class CatalogIndex {
         Map<Long, List<Long>> groupMembers = new HashMap<>();
         groups.forEach((group, members) ->
                 groupMembers.put(group, members.stream().map(Entry::key).toList()));
-        Map<Long, Entry> byKey = entries.stream().collect(Collectors.toMap(Entry::key, Function.identity()));
+        Map<Long, Entry> byKey = Stream.concat(
+                        entries.stream(),
+                        all.stream().filter(e -> !listed.contains(e.key())).map(Entry::withoutGroup))
+                .collect(Collectors.toMap(Entry::key, Function.identity()));
         Map<Long, List<ProductFamilies.Version>> skuFamilies = ProductFamilies.skuFamilies(
                 entries,
                 byKey,
@@ -332,10 +379,17 @@ public class CatalogIndex {
                 Map.copyOf(skuFamilies),
                 siteImages,
                 categories.byCode(),
+                Map.copyOf(newestListing),
+                Map.copyOf(listingsOfLink),
+                Map.copyOf(movedTo),
                 Instant.now());
         log.info(
-                "Đã nạp chỉ mục catalog: {} sản phẩm, {} danh mục, {} nhà bán trong {} ms",
+                "Đã nạp chỉ mục catalog: {} sản phẩm còn nơi bán ({} ẩn, {} chuyển được sang sản phẩm mới), {} tin cũ"
+                        + " cùng link, {} danh mục, {} nhà bán trong {} ms",
                 entries.size(),
+                all.size() - entries.size(),
+                movedTo.size(),
+                newestListing.size(),
                 categories.byKey().size(),
                 suppliers.size(),
                 (System.nanoTime() - started) / 1_000_000);
@@ -382,7 +436,7 @@ public class CatalogIndex {
                 row.minPrice(),
                 row.maxPrice(),
                 row.retailerCount(),
-                row.inStock(),
+                row.priced(),
                 row.observedAt(),
                 text,
                 row.retailerKeys(),
@@ -390,7 +444,6 @@ public class CatalogIndex {
                 Map.copyOf(specs),
                 row.groupKey(),
                 config,
-                row.buyablePrice(),
                 row.displayOnly() || Offer.isDisplayUnitName(row.name()),
                 ProductTraits.of(
                         row.name(),

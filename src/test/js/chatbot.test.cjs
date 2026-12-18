@@ -369,7 +369,7 @@ test('câu trả lời AI: in đậm, các bước đã làm và bảng sản ph
             null,
             'chưa khớp catalog thì không có nút',
         );
-        assert.match(row.querySelector('.chatbot-cell-price').textContent, /18\.299\.000 ₫Còn hàng/);
+        assert.match(row.querySelector('.chatbot-cell-price').textContent, /^18\.299\.000 ₫$/);
         assert.deepEqual(
             [...row.querySelectorAll('.chatbot-cell-specs span')].map(span => span.textContent),
             ['RAM 16 GB', '14 inch'],

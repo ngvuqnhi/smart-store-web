@@ -27,7 +27,7 @@ test('formats high precision money without converting integer part to Number', a
     await api.ready;
     assert.equal(api.money('99999999999999999.99'), '99.999.999.999.999.999,99 ₫');
     assert.equal(api.money('25990000.00'), '25.990.000 ₫');
-    assert.equal(api.money(null), 'Chưa có giá');
+    assert.equal(api.money(null), 'Liên hệ nhà bán');
 });
 test('money accepts any number of decimals from the data source', async () => {
     const {api} = setup();

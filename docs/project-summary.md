@@ -11,7 +11,7 @@ Tài liệu kỹ thuật chi tiết: [kiến trúc](architecture.md), [database]
 - Catalog do pipeline ghi, web chỉ đọc. Mỗi trang nhà bán là một sản phẩm; web so sánh giá các sản phẩm cùng model (`product_group_key`) và **cùng cấu hình** (RAM, ổ cứng, CPU).
 - Tài khoản có hai vai trò CUSTOMER và ADMIN. Khách chưa đăng nhập dùng được mọi chức năng công khai; dữ liệu cá nhân cần phiên đăng nhập.
 - Giỏ nhu cầu, sản phẩm yêu thích, hồ sơ sở thích, lịch sử và hội thoại lưu trong database theo tài khoản; đăng xuất không xóa các dữ liệu này.
-- Tiền dùng `NUMERIC`/`BigDecimal`, đơn vị VND; giá 0 hoặc NULL là chưa có giá. Tình trạng hàng suy ra từ dữ liệu crawl; sắp hết hàng vẫn tính là còn hàng. Số lượng trong giỏ là nhu cầu, không giữ hàng.
+- Tiền dùng `NUMERIC`/`BigDecimal`, đơn vị VND; giá 0 hoặc NULL là chưa có giá, hiện "Liên hệ nhà bán". Không dùng tồn kho vì dữ liệu các nhà bán không đồng đều. Số lượng trong giỏ là nhu cầu, không giữ hàng.
 
 ## 2. Đối tượng sử dụng
 
@@ -24,19 +24,19 @@ Tài liệu kỹ thuật chi tiết: [kiến trúc](architecture.md), [database]
 
 ## 3. Chức năng
 
-Danh sách theo 29 use case trên [sơ đồ use case](diagrams/use-case-final.drawio). Ánh xạ từng chức năng sang dữ liệu ở [diagrams.md](diagrams.md#5-đối-chiếu-use-case--dữ-liệu).
+Gồm 28 use case trên [sơ đồ use case](diagrams/use-case-final.drawio) và trang Trợ lý AI (mục 12, giao diện của use case Chat tư vấn sản phẩm). Ánh xạ từng chức năng sang dữ liệu ở [diagrams.md](diagrams.md#5-đối-chiếu-use-case--dữ-liệu).
 
 | # | Chức năng | Hành vi |
 | --- | --- | --- |
 | 1 | Xem danh sách sản phẩm | Mỗi model cùng cấu hình một thẻ, ghi số nơi bán và giá tốt nhất; 24 thẻ mỗi trang |
 | 2 | Tìm kiếm sản phẩm | Tìm không dấu theo tên, hãng, danh mục; mọi từ phải khớp |
-| 3 | Lọc sản phẩm | Theo danh mục (gồm danh mục con), "Chỉ còn hàng", hãng, RAM, bộ nhớ, CPU, GPU, nhà bán và khoảng giá |
+| 3 | Lọc sản phẩm | Theo danh mục (gồm danh mục con), hãng, RAM, bộ nhớ, CPU, GPU, nhà bán và khoảng giá |
 | 4 | Sắp xếp sản phẩm | Nổi bật, giá tăng, giá giảm, theo đúng giá trên thẻ |
 | 5 | Xem chi tiết sản phẩm | Giá tại nhà bán đang xem kèm nhãn độ mới ("Dữ liệu cũ" khi ghi nhận từ 3 ngày trở lên), gợi ý "Rẻ hơn tại…", chọn phiên bản dung lượng, kích thước màn hình (tivi, màn hình), Wi-Fi/5G (máy tính bảng), SKU cấu hình (laptop, PC cùng mã gốc) của cùng dòng máy, bảng giá mỗi nhà bán một dòng, thông số, mô tả sản phẩm, sản phẩm liên quan. Thanh thông tin nhanh: Mô tả, Thông số (đầy đủ, chia nhóm), So sánh, Bảo hành, Yêu thích |
 | 6 | Xem thông tin bảo hành theo nhà bán | Bảo hành do từng nhà bán công bố cho cùng model; nhà bán đang xem đứng đầu, nhà bán chưa ghi thì báo rõ |
 | 7 | So sánh giá cùng cấu hình | Trên trang chi tiết và trang so sánh nhà cung cấp; tách nhóm khi RAM, ổ cứng hoặc CPU khác nhau |
 | 8 | So sánh thông số nhiều sản phẩm | Tối đa 3 sản phẩm cùng danh mục lớn; thanh so sánh có ô thêm sản phẩm; bảng thông số theo nhóm, tô dòng khác nhau, lọc "Chỉ xem điểm khác biệt" |
-| 9 | Xem lịch sử giá | Biểu đồ giá theo thời gian và bảng mốc giá, tình trạng |
+| 9 | Xem lịch sử giá | Biểu đồ giá theo thời gian và bảng mốc giá |
 | 10 | Xem thông tin nhà cung cấp | Số tin đăng và danh sách chào bán có phân trang |
 | 11 | Mở trang sản phẩm tại nhà cung cấp | Chuyển hướng tới URL sản phẩm của nhà bán |
 | 12 | Trang Trợ lý AI | Menu "Trợ lý AI" (`/assistant`), thay trang Đề xuất AI từ 13/12/2026: giao diện chat toàn trang, cột trái là lịch sử hội thoại, cuộc trò chuyện mới, câu hỏi gợi ý; trả lời kèm các bước và bảng sản phẩm có nút Lưu/Thêm vào giỏ |
@@ -64,9 +64,9 @@ Danh sách theo 29 use case trên [sơ đồ use case](diagrams/use-case-final.d
 
 **Tài khoản.** Đăng ký bằng email và số điện thoại → chọn nhận mã qua email hoặc SMS → nhập mã, tự đăng nhập → làm khảo sát sở thích → quay lại trang đang xem trước khi đăng ký. Đăng nhập từ bất kỳ trang nào cũng quay lại đúng trang đó; vào thẳng trang đăng nhập thì về trang chủ.
 
-**Lưu nhu cầu.** Thêm chào bán còn hàng vào giỏ hoặc lưu sản phẩm vào Yêu thích → đăng nhập lại trên thiết bị khác vẫn còn. Món hết hàng hoặc tin đã rời catalog được giữ ở mục riêng để khách tự xử lý.
+**Lưu nhu cầu.** Thêm chào bán có giá vào giỏ hoặc lưu sản phẩm vào Yêu thích → đăng nhập lại trên thiết bị khác vẫn còn. Món chưa có giá hoặc tin đã rời catalog được giữ ở mục riêng để khách tự xử lý.
 
-**Hỏi trợ lý AI.** Mở menu "Trợ lý AI" hoặc khung chat ở góc màn hình → kể nhu cầu, ngân sách → nhận câu trả lời kèm bảng sản phẩm còn hàng, lưu yêu thích hoặc thêm vào giỏ ngay trong câu trả lời. Hội thoại được lưu để xem lại.
+**Hỏi trợ lý AI.** Mở menu "Trợ lý AI" hoặc khung chat ở góc màn hình → kể nhu cầu, ngân sách → nhận câu trả lời kèm bảng sản phẩm, lưu yêu thích hoặc thêm vào giỏ ngay trong câu trả lời. Hội thoại được lưu để xem lại.
 
 **Quản trị.** Admin xem thống kê, kiểm tra độ mới dữ liệu theo nhà bán và quản lý tài khoản. Dữ liệu nguồn sai được chuyển cho nhóm dữ liệu xử lý.
 

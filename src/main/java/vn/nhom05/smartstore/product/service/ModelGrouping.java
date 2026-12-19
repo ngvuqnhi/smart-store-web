@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -26,7 +27,78 @@ final class ModelGrouping {
         long[] nextKey = {DUPLICATE_GROUPS};
         addDuplicates(products, groups, nextKey);
         if (!families.isEmpty()) separateVariants(groups, families, nextKey);
+        addSameName(products, groups, nextKey);
         return groups;
+    }
+
+    /**
+     * Gom thêm theo tên dòng máy ({@link NameMatching}) các tin pipeline chưa gom được, kể cả nối vào nhóm đã có. Chỉ
+     * gom khi có từ hai nhà bán, cùng hãng, không khác mã máy, không lệch cấu hình, màn hình, kết nối; mỗi nhà bán chỉ
+     * khác nhau ở màu hoặc máy trưng bày.
+     */
+    private static void addSameName(List<Entry> products, Map<Long, List<Entry>> groups, long[] nextKey) {
+        // Tin có chung tên dòng máy hoặc chung mã máy nối thành một cụm; sau đó mới chia theo hãng, mã, cấu hình.
+        NameMatching matching = NameMatching.of(products);
+        Map<Long, Long> parent = new HashMap<>();
+        Map<String, Long> owner = new HashMap<>();
+        for (Entry e : products) {
+            Set<String> keys = matching.keys(e);
+            if (keys.isEmpty()) continue;
+            parent.putIfAbsent(e.key(), e.key());
+            for (String key : keys) {
+                Long other = owner.putIfAbsent(key, e.key());
+                if (other != null) parent.put(root(parent, e.key()), root(parent, other));
+            }
+        }
+        Map<Long, List<Entry>> clusters = new LinkedHashMap<>();
+        for (Entry e : products)
+            if (parent.containsKey(e.key()))
+                clusters.computeIfAbsent(root(parent, e.key()), r -> new ArrayList<>()).add(e);
+        Map<Long, Long> memberGroup = new HashMap<>();
+        groups.forEach((key, group) -> group.forEach(m -> memberGroup.put(m.key(), key)));
+        for (List<Entry> same : clusters.values()) {
+            if (retailers(same) < 2) continue;
+            for (List<Entry> compatible : matching.compatible(same))
+                for (List<Entry> part : ProductConfig.partition(compatible, Entry::config)) {
+                    Set<Long> involved = new LinkedHashSet<>();
+                    List<Entry> merged = new ArrayList<>();
+                    Set<Long> seen = new HashSet<>();
+                    for (Entry e : part) {
+                        Long group = memberGroup.get(e.key());
+                        if (group == null) {
+                            if (seen.add(e.key())) merged.add(e);
+                        } else if (involved.add(group))
+                            for (Entry m : groups.get(group)) if (seen.add(m.key())) merged.add(m);
+                    }
+                    int units = involved.size() + (int) part.stream()
+                            .filter(e -> !memberGroup.containsKey(e.key()))
+                            .count();
+                    if (units < 2 || retailers(merged) < 2) continue;
+                    if (!matching.oneProductPerRetailer(merged) || mixesScreenOrNetwork(merged)) continue;
+                    if (conflicting(merged)) continue;
+                    involved.forEach(groups::remove);
+                    long key = involved.isEmpty() ? --nextKey[0] : involved.iterator().next();
+                    groups.put(key, merged);
+                    merged.forEach(m -> memberGroup.put(m.key(), key));
+                }
+        }
+    }
+
+    private static long root(Map<Long, Long> parent, long key) {
+        long r = key;
+        while (parent.get(r) != r) r = parent.get(r);
+        return r;
+    }
+
+    private static boolean conflicting(List<Entry> members) {
+        return members.stream().anyMatch(a -> members.stream().anyMatch(b -> a.config().conflictsWith(b.config())));
+    }
+
+    private static long retailers(List<Entry> members) {
+        return members.stream()
+                .flatMapToLong(m -> Arrays.stream(m.retailerKeys()))
+                .distinct()
+                .count();
     }
 
     /** Nhóm của pipeline, tách khi cấu hình mâu thuẫn; nhóm lẫn nhiều máy thì chỉ giữ các tin trùng mã máy. */

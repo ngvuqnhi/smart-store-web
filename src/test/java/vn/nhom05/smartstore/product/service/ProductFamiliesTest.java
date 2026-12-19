@@ -252,14 +252,18 @@ class ProductFamiliesTest {
         var index = new CatalogIndex(repository);
         var s = index.get();
         assertThat(s.sameFamily(61)).containsExactlyInAnyOrder(61L, 62L, 63L);
-        assertThat(s.sameModel(63)).containsExactlyInAnyOrder(63L, 64L);
+        // Cùng một chuột: nhà bán 2 không ghi màu so giá chung với mọi màu của nhà bán 1 (trang chi tiết hiện mỗi nhà
+        // bán một dòng), còn chọn màu vẫn là các lựa chọn riêng.
+        assertThat(s.sameModel(63)).containsExactlyInAnyOrder(61L, 62L, 63L, 64L);
 
         when(repository.offersOfProducts(any()))
                 .thenReturn(List.of(offer(61, 1, "390000"), offer(63, 1, "390000"), offer(64, 2, "350000")));
         var variants = new ProductVariants(repository, index).of(61);
         assertThat(variants).extracting(ProductVariant::label).containsExactly("Đen", "Hồng", "Trắng");
         assertThat(variants.getFirst().retailerCount()).isEqualTo(2);
+        assertThat(variants.getFirst().productId()).isEqualTo("63");
         assertThat(variants.get(1).selected()).isTrue();
+        assertThat(variants.get(2).retailerCount()).isEqualTo(1);
     }
 
     @Test

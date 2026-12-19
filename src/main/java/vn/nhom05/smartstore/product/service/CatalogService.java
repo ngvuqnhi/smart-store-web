@@ -312,10 +312,11 @@ public class CatalogService {
                 .filter(Offer::active)
                 .filter(s::current)
                 .collect(Collectors.groupingBy(o -> rowOf.get(Long.valueOf(o.productId()))));
-        List<ComparisonRow> rows = cards(shown).stream()
-                .map(card -> new ComparisonRow(
-                        card, Offer.onePerRetailer(offers.getOrDefault(Long.valueOf(card.id()), List.of()), null)))
-                .toList();
+        List<ProductCard> cards = cards(shown);
+        List<ComparisonRow> rows = new ArrayList<>();
+        for (int i = 0; i < shown.size(); i++)
+            rows.add(new ComparisonRow(
+                    cards.get(i), Offer.onePerRetailer(offers.getOrDefault(shown.get(i).key(), List.of()), null)));
         return new PageResult<>(rows, page, size, matches.size());
     }
 
@@ -332,7 +333,7 @@ public class CatalogService {
             if (entry != null) entryOf.putIfAbsent(id, entry);
         }
         List<String> keys = List.copyOf(entryOf.keySet());
-        List<ProductCard> cards = cards(List.copyOf(entryOf.values()));
+        List<ProductCard> cards = cards(List.copyOf(entryOf.values()), pageBestOffers(s, entryOf.values()));
         Map<String, ProductCard> result = new LinkedHashMap<>();
         for (int i = 0; i < keys.size(); i++) result.put(keys.get(i), cards.get(i));
         return result;
@@ -348,20 +349,24 @@ public class CatalogService {
         Snapshot s = index.get();
         Map<String, Offer> bestOfProduct = selectedOffers != null ? Map.of() : bestOffers(s, entries);
         return entries.stream()
-                .map(e -> {
-                    Category category = s.category(e.categoryKey());
-                    Category top = s.topCategory(e.categoryKey());
+                .map(model -> {
                     Offer best = selectedOffers != null
-                            ? selectedOffers.get(e.id())
-                            : s.sameModel(e.key()).stream()
+                            ? selectedOffers.get(model.id())
+                            : s.sameModel(model.key()).stream()
                                     .map(member -> bestOfProduct.get(Long.toString(member)))
                                     .filter(Objects::nonNull)
                                     .min(Offer.BEST)
-                                    .orElse(Offer.none(e.id()));
+                                    .orElse(Offer.none(model.id()));
+                    // Thẻ mở đúng sản phẩm giữ giá tốt nhất của model (như đúng màu rẻ nhất), để giá trên thẻ là giá
+                    // tốt nhất ở trang chi tiết: trang chi tiết ưu tiên dòng của chính sản phẩm đang xem.
+                    Entry e = selectedOffers != null ? model : holder(s, model, best);
+                    // Hãng và danh mục theo sản phẩm đã khớp bộ lọc (nhà bán giữ giá rẻ nhất có thể không ghi hãng).
+                    Category category = s.category(model.categoryKey());
+                    Category top = s.topCategory(model.categoryKey());
                     return new ProductCard(
                             e.id(),
                             e.name(),
-                            e.brand(),
+                            e.brand() == null || e.brand().isBlank() ? model.brand() : e.brand(),
                             category.id(),
                             category.name(),
                             category.icon(),
@@ -374,6 +379,41 @@ public class CatalogService {
                             top.name());
                 })
                 .toList();
+    }
+
+    /**
+     * Giá tốt nhất ở trang chi tiết của đúng sản phẩm (mỗi nhà bán một dòng, ưu tiên dòng của sản phẩm), cho thẻ phải
+     * giữ đúng sản phẩm đã lưu thay vì sản phẩm rẻ nhất cùng model.
+     */
+    private Map<String, Offer> pageBestOffers(Snapshot s, Collection<Entry> entries) {
+        Set<Long> keys = new HashSet<>();
+        for (Entry e : entries) keys.addAll(s.sameModel(e.key()));
+        Map<String, Offer> byListing = new HashMap<>();
+        Map<Long, List<Offer>> byProduct = new HashMap<>();
+        for (Offer o : catalog.offersOfProducts(keys)) {
+            if (!o.active() || !s.current(o) || byListing.putIfAbsent(o.id(), o) != null) continue;
+            byProduct.computeIfAbsent(Long.valueOf(o.productId()), k -> new ArrayList<>()).add(o);
+        }
+        Map<String, Offer> best = new HashMap<>();
+        for (Entry e : entries) {
+            List<Offer> offers = s.sameModel(e.key()).stream()
+                    .flatMap(k -> byProduct.getOrDefault(k, List.of()).stream())
+                    .toList();
+            best.put(
+                    e.id(),
+                    Offer.onePerRetailer(offers, e.id()).stream()
+                            .min(Offer.BEST)
+                            .orElse(Offer.none(e.id())));
+        }
+        return best;
+    }
+
+    /** Sản phẩm cùng model đang giữ chào bán {@code best}; không thuộc model thì giữ sản phẩm của thẻ. */
+    private static Entry holder(Snapshot s, Entry model, Offer best) {
+        Long key = CatalogRepository.key(best.productId());
+        if (key == null || key == model.key() || !s.sameModel(model.key()).contains(key)) return model;
+        Entry member = s.byKey().get(key);
+        return member == null || member.retailerCount() == 0 ? model : member;
     }
 
     /** Chào bán tốt nhất của mỗi sản phẩm (danh sách đã xếp tốt nhất trước), bỏ tin cũ cùng link. */
@@ -469,12 +509,25 @@ public class CatalogService {
         return catalog.offer(key).filter(o -> includeInactive || o.active()).orElseThrow(ApiException::missing);
     }
 
+    /**
+     * Chào bán theo mã đã lưu (giỏ hàng). Tin đã có tin mới hơn cùng nhà bán, cùng link thì lấy giá của tin mới; khóa
+     * kết quả vẫn là mã đã lưu.
+     */
     public Map<String, Offer> offers(Collection<String> ids) {
-        List<Long> keys = ids.stream()
-                .map(CatalogRepository::key)
-                .filter(Objects::nonNull)
-                .toList();
-        return catalog.offers(keys).stream().collect(Collectors.toMap(Offer::id, Function.identity(), (a, b) -> a));
+        Snapshot s = index.get();
+        Map<String, Long> current = new LinkedHashMap<>();
+        for (String id : ids) {
+            Long key = CatalogRepository.key(id);
+            if (key != null) current.putIfAbsent(id, s.newestListing().getOrDefault(key, key));
+        }
+        Map<Long, Offer> found = catalog.offers(List.copyOf(new LinkedHashSet<>(current.values()))).stream()
+                .collect(Collectors.toMap(o -> Long.valueOf(o.id()), Function.identity(), (a, b) -> a));
+        Map<String, Offer> result = new LinkedHashMap<>();
+        current.forEach((id, key) -> {
+            Offer offer = found.get(key);
+            if (offer != null) result.put(id, offer);
+        });
+        return result;
     }
 
     /** Lịch sử giá của chào bán, gộp cả các tin cũ cùng nhà bán, cùng link. */

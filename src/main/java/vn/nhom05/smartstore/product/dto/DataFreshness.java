@@ -16,12 +16,12 @@ public record DataFreshness(String state, String label, String detail) {
                         return new DataFreshness(
                                 "stale",
                                 "Dữ liệu cũ · " + days + " ngày",
-                                "Giá và tình trạng hàng đã được ghi nhận từ " + days
+                                "Giá đã được ghi nhận từ " + days
                                         + " ngày trước. Kiểm tra lại tại nhà bán trước khi mua.");
                     return new DataFreshness(
                             "recent",
                             "Mới ghi nhận",
-                            "Giá và tình trạng hàng theo lần ghi nhận gần nhất, có thể thay đổi tại nhà bán.");
+                            "Giá theo lần ghi nhận gần nhất, có thể thay đổi tại nhà bán.");
                 }
             } catch (DateTimeParseException ignored) {
                 // Thiếu, sai định dạng hoặc ở tương lai thì không xác định được độ mới.
@@ -30,6 +30,6 @@ public record DataFreshness(String state, String label, String detail) {
         return new DataFreshness(
                 "unknown",
                 "Chưa rõ thời điểm cập nhật",
-                "Chưa xác định được độ mới của giá và tình trạng hàng. Kiểm tra lại tại nhà bán trước khi mua.");
+                "Chưa xác định được độ mới của giá. Kiểm tra lại tại nhà bán trước khi mua.");
     }
 }

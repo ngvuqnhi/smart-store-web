@@ -48,27 +48,46 @@ class ProductVariants {
         Snapshot s = index.get();
         List<Long> family = s.sameFamily(productKey);
         if (family.size() < 2) return skuVariants(productKey, s.skuFamilies().getOrDefault(productKey, List.of()));
-        Set<Long> current = new HashSet<>(s.sameModel(productKey));
         var variantKey = ProductFamilies.variantKey(
                 family.stream().map(k -> s.byKey().get(k).config()).toList());
-        Map<ProductConfig, Set<Long>> variants = new LinkedHashMap<>();
+        Map<ProductConfig, Set<Long>> own = new LinkedHashMap<>();
         Map<String, String> colors = new HashMap<>();
         for (Long key : family) {
             Entry entry = s.byKey().get(key);
-            variants.computeIfAbsent(variantKey.apply(entry.config()), c -> new LinkedHashSet<>())
-                    .addAll(s.sameModel(key));
+            own.computeIfAbsent(variantKey.apply(entry.config()), c -> new LinkedHashSet<>())
+                    .add(key);
             String color = entry.config().color();
             if (color != null) colors.putIfAbsent(color, ProductConfig.colorLabel(entry.name(), color));
         }
+        // Mỗi lựa chọn gồm các sản phẩm của nó và các tin cùng model ở nhà bán khác. Các màu của một nhà bán có thể đã
+        // gom chung một model (để so giá với nhà bán không ghi màu): mỗi màu vẫn là một lựa chọn, không tính màu khác.
+        Set<Long> members = new HashSet<>(family);
+        Set<Long> current = new HashSet<>(s.sameModel(productKey));
+        Map<ProductConfig, Set<Long>> variants = new LinkedHashMap<>();
+        own.forEach((config, keys) -> {
+            Set<Long> all = new LinkedHashSet<>(keys);
+            for (Long key : keys)
+                for (Long other : s.sameModel(key)) if (!members.contains(other)) all.add(other);
+            variants.put(config, all);
+        });
         Map<String, List<Offer>> offers = activeOffers(
                 variants.values().stream().flatMap(Set::stream).distinct().toList());
+        // Sản phẩm ở nhà bán khác (không thuộc họ) chọn lựa chọn cùng model với nó; tin không ghi màu khớp mọi màu thì
+        // không đánh dấu lựa chọn nào thay vì đánh dấu tất cả.
+        Set<ProductConfig> matching = own.entrySet().stream()
+                .filter(v -> members.contains(productKey)
+                        ? v.getValue().contains(productKey)
+                        : v.getValue().stream().anyMatch(current::contains))
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toSet());
         return variants.entrySet().stream()
                 .sorted(Map.Entry.comparingByKey(ORDER))
                 .map(v -> variant(
                         v.getValue(),
+                        own.get(v.getKey()),
                         offers,
                         productKey,
-                        v.getValue().stream().anyMatch(current::contains),
+                        matching.size() == 1 && matching.contains(v.getKey()),
                         label(v.getKey(), colors)))
                 .toList();
     }
@@ -82,22 +101,43 @@ class ProductVariants {
         for (int i = 0; i < versions.size(); i++) {
             var version = versions.get(i);
             variants.add(
-                    variant(version.keys(), offers, productKey, version.keys().contains(productKey), labels.get(i)));
+                    variant(
+                            version.keys(),
+                            version.keys(),
+                            offers,
+                            productKey,
+                            version.keys().contains(productKey),
+                            labels.get(i)));
         }
         return variants;
     }
 
-    /** Một lựa chọn: giá tốt nhất trong các sản phẩm của nó; lựa chọn đang xem dẫn về đúng sản phẩm đang xem. */
+    /**
+     * Một lựa chọn: giá tốt nhất trong các sản phẩm của nó; lựa chọn đang xem dẫn về đúng sản phẩm đang xem, lựa chọn
+     * khác dẫn về sản phẩm của chính lựa chọn đó ({@code targets}, như đúng màu) nếu có chào bán.
+     */
     private static ProductVariant variant(
-            Collection<Long> keys, Map<String, List<Offer>> offers, long productKey, boolean selected, String label) {
+            Collection<Long> keys,
+            Collection<Long> targets,
+            Map<String, List<Offer>> offers,
+            long productKey,
+            boolean selected,
+            String label) {
         List<Offer> all = keys.stream()
                 .flatMap(k -> offers.getOrDefault(k.toString(), List.of()).stream())
                 .toList();
         Offer best = all.stream()
                 .min(Offer.BEST)
                 .orElse(Offer.none(keys.iterator().next().toString()));
+        String link = selected
+                ? Long.toString(productKey)
+                : targets.stream()
+                        .flatMap(k -> offers.getOrDefault(k.toString(), List.of()).stream())
+                        .min(Offer.BEST)
+                        .map(Offer::productId)
+                        .orElse(best.productId());
         return new ProductVariant(
-                selected ? Long.toString(productKey) : best.productId(),
+                link,
                 label,
                 (int) all.stream().map(Offer::supplierId).distinct().count(),
                 best,

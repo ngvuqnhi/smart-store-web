@@ -45,6 +45,19 @@ class OfferTest {
         assertThat(Stream.of(noPrice, display).min(Offer.BEST)).contains(display);
     }
 
+    @Test
+    void theRetailerRowShowsTheViewedProductUnlessItHasNoPrice() {
+        Offer viewedColor = offer("1", "8190000", "UNKNOWN", false);
+        Offer otherColor = offer("2", "7890000", "UNKNOWN", false);
+        assertThat(Offer.onePerRetailer(java.util.List.of(otherColor, viewedColor), "1"))
+                .containsExactly(viewedColor);
+        // Xiaomi 14T ở CellphoneS: hai tin, tin đang xem chưa có giá thì hiện tin có giá thay vì "Liên hệ nhà bán".
+        Offer viewedNoPrice = offer("3", null, "UNKNOWN", false);
+        Offer priced = offer("4", "11290000", "UNKNOWN", false);
+        assertThat(Offer.onePerRetailer(java.util.List.of(viewedNoPrice, priced), "3"))
+                .containsExactly(priced);
+    }
+
     private static Offer offer(String id, String price, String availability, boolean displayUnit) {
         return new Offer(
                 id,

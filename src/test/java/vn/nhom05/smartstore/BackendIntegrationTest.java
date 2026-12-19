@@ -614,11 +614,8 @@ class BackendIntegrationTest {
 
     @Test
     void adminCatalogStatusCountsEveryListingOfASupplier() throws Exception {
-        long fptShop = catalog.suppliers().stream()
-                .filter(s -> s.id().equals("5"))
-                .findFirst()
-                .orElseThrow()
-                .listingCount();
+        long fptShop = db.queryForObject(
+                "SELECT count(*) FROM public.product_listings WHERE retailer_key=5", Long.class);
         db.update("UPDATE public.product_listings SET is_active=false WHERE retailer_key=5");
         try {
             mvc.perform(get("/api/v1/admin/catalog-status").session(login("admin@example.test", "DemoAdmin123!")))

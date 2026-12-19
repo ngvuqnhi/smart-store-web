@@ -33,14 +33,59 @@ Tài liệu ghi lại cách web đang hiểu dữ liệu catalog do pipeline ghi
 | Sản phẩm không còn tin đăng | 6.420 sản phẩm không có dòng nào trong `product_listings` (5.165 của bản 20/11, 1.255 của bản 16–17/12); 6.349 trong số đó trùng `product_url` với một sản phẩm khác đang có tin đăng, tức pipeline tạo sản phẩm mới cho cùng trang nhà bán và để lại dòng cũ | 626/27.160 thẻ trên trang Sản phẩm hiện "0 nơi bán", có thẻ trùng tên với thẻ thật (ví dụ "Laptop HP 14 hc0028TU" có một thẻ 3 nơi bán và một thẻ 0 nơi bán); 3/6 mục yêu thích và 36/96 thẻ sản phẩm trong hội thoại đang trỏ vào các dòng này. Đề nghị cập nhật vào sản phẩm cũ theo `gold_key`/URL thay vì tạo dòng mới, hoặc xóa dòng không còn tin đăng |
 | Độ phủ lần crawl mới | Khoảng 6.800/27.907 tin có giá từ 15/12; 176 tin FPT Shop không thấy lại từ 20/10 | Tin cũ được gắn nhãn "Dữ liệu cũ" |
 | Ảnh FPT Shop | 469/471 sản phẩm FPT của bản 17/12 có ảnh đúng; còn 226 tin FPT đang hiện (176 tin cũ, 48 tin bản 16/12, 2 tin bản 17/12) mang ảnh logo/banner chung | Web vẫn bỏ ảnh dùng chung cho từ 20 tên trở lên (`CatalogIndex.siteImages`) và lấy ảnh cùng model; đối chiếu 25 sản phẩm FPT trên Render đều đúng |
-| Tồn kho | `stock_status` vẫn chỉ `REPORTED`/`UNKNOWN`; trong lần crawl mới số lượng 0 ở 471/519 tin FPT Shop, 771/1.048 CellphoneS, 2.149/2.895 Phong Vũ | Web hiện "Hết hàng" cho các tin này; cần xác nhận 0 là hết hàng hay nhà bán không công bố |
+| Tồn kho | `stock_status` vẫn chỉ `REPORTED`/`UNKNOWN`; trong lần crawl mới số lượng 0 ở 471/519 tin FPT Shop, 771/1.048 CellphoneS, 2.149/2.895 Phong Vũ | Từ 18/12 web không hiện và không dùng tồn kho; chỉ cần pipeline giữ nguyên các cột để API trả tham khảo |
 | Giá 0 | 932/6.773 tin của lần crawl mới có `price_status = ZERO` | Hiện "Liên hệ nhà bán" |
 | Tình trạng máy | Cột mới `condition` luôn là `New`, kể cả 571 tin Phong Vũ ghi "Demo" | Web vẫn nhận diện máy trưng bày theo tên và URL |
 | Thông số | Sản phẩm CellphoneS mới vẫn kèm khoảng 20 trường kỹ thuật (`url_path`, `meta_title`, `small_image`…) | Web vẫn lọc |
 | Mô tả | Mô tả có câu khuyến mãi: 772/778 CellphoneS, 922/2.895 Phong Vũ, 97/519 FPT Shop (bản 16–17/12) | Web vẫn bỏ câu quảng cáo |
 | Danh mục, thương hiệu | Vẫn hai bộ danh mục (52 + 21); thương hiệu vẫn `E-DRA`/`E-Dra`/`EDRA` | Web vẫn gộp |
 
-## 4. Dữ liệu web gửi lại
+## 4. Kiểm tra web với DB ngày 18/12/2026
+
+Web trên Render (bản ngày 18/12) đối chiếu chỉ đọc với `web_app`: 26.444 thẻ sản phẩm, cả 26.444 thẻ có nhà bán, tin đăng, giá khớp DB; không thẻ nào dùng tin cũ cùng link; khoảng 1.000 request tới trang và API không có lỗi 500. Web ẩn 6.488 sản phẩm không còn nơi bán (6.420 không có tin đăng, 68 có tin đã bị tin mới cùng nhà bán cùng link thay); mở mã cũ của 6.417 sản phẩm trong số đó thì chuyển sang sản phẩm mới.
+
+### 4.1. Sản phẩm cùng model bị tách nhóm (FPT Shop nặng nhất)
+
+Chỉ 402/26.444 thẻ có từ 2 nhà bán trở lên, nên phần so giá rất mỏng. FPT Shop có 303 nhóm có thương hiệu và mã máy nhưng chỉ 8 nhóm chung với nhà bán khác.
+
+| Điểm | Số liệu |
+| --- | --- |
+| Nguyên nhân | Khóa nhóm (`product_groups.gold_key`) phụ thuộc danh mục của từng nhà bán, ngoài thương hiệu và mã máy. Mỗi nhà bán xếp danh mục một kiểu nên cùng một máy rơi vào nhiều nhóm |
+| Mức độ | 636 model (cùng thương hiệu, mã máy) bị tách thành 1.321 nhóm; 235 model trong đó là FPT Shop tách khỏi nhà bán khác. 320 bộ (thương hiệu, mã máy, `configuration_signature`) giống hệt nhau nhưng vẫn có 669 dòng nhóm |
+| Laptop | FPT Shop xếp laptop vào danh mục `laptops` (173), các nhà bán khác vào `laptop` (208); riêng cặp này tách 179 model |
+| Ví dụ | HP 14-hc0028TU: nhóm 65728 (`laptop`: CellphoneS, Phúc Anh, Phong Vũ) và nhóm 74548 (`laptops`: FPT Shop). MSI MP242L có 3 nhóm theo 3 danh mục `computer_monitors`, `clearance_items`, `monitor`. Logitech C920E: `pc_components` (Phong Vũ) và `accessories` (Phúc Anh) |
+| Đề nghị | Gom nhóm theo thương hiệu + mã máy đã chuẩn hóa (không phân biệt hoa thường), không đưa danh mục của nhà bán vào khóa nhóm; danh mục để phân loại, ánh xạ về một cây chung. Gom lại thì giữ `product_key` cũ để giỏ, yêu thích, hội thoại không mất liên kết |
+
+Ngoài lệch danh mục, 20.370/27.907 tin đang bán (73%) có nhóm thiếu cả hãng lẫn mã máy (`SINGLE_LISTING`), nên không bao giờ gom với nhà bán khác: điện thoại không có mã máy kiểu laptop, CellphoneS 8.400/9.193 tin, Thuận Computer 1.351/1.427 tin. Ví dụ iPhone 17 Pro Max 256GB ở CellphoneS (70060), Hoàng Hà (70379), Phúc Anh (51910, 71133, 72353) là 5 nhóm riêng. Đề nghị gom điện thoại theo hãng + tên dòng máy + dung lượng (bỏ màu, bỏ chữ "Chính hãng…").
+
+Từ 19/12/2026 web tạm gom thêm theo tên dòng máy và mã SKU trong tên (`NameMatching`, xem [architecture.md](architecture.md)), có các chốt chặn gom nhầm (khác hãng, khác mã máy kể cả mã một chữ cái như tivi TCL 75C655/75C69B, khác cấu hình, máy cũ/"Đã sử dụng", hàng combo, mã sau "dùng cho"). Số thẻ có từ 2 nhà bán tăng từ 402 lên khoảng 1.390 trên dữ liệu ngày 18/12. Pipeline gom đúng thì web bỏ bước này.
+
+### 4.2. Các điểm dữ liệu khác
+
+| Điểm | Số liệu | Web đang xử lý |
+| --- | --- | --- |
+| Dữ liệu cũ | 20.112/26.444 thẻ có giá ghi nhận quá 3 ngày; lần crawl mới chỉ phủ khoảng 6.800/27.907 tin | Gắn nhãn "Dữ liệu cũ" |
+| Chưa có giá | 3.948 thẻ: Phong Vũ 2.106 (`ZERO`), CellphoneS 1.444, Thuận Computer 668 (giá NULL), Phúc Anh 91 | Hiện "Liên hệ nhà bán" |
+| Nhiều quan sát hiện hành | 2.070 tin có hơn một snapshot `is_current = true` | Lấy quan sát mới nhất |
+| Thiếu thương hiệu | 7.355 sản phẩm đang bán có `brand` rỗng (CellphoneS 6.393, Thuận Computer 941); không có thương hiệu thì không gom nhóm được | Không xuất hiện khi lọc theo thương hiệu |
+| Giá đáng ngờ | Ốp lưng CellphoneS giá 9.000đ (giá gốc tới 220.000đ); 342 tin Phúc Anh có giá gốc thấp hơn giá bán; PC Thuận Computer 1,9 tỷ | Hiện theo dữ liệu |
+| Sản phẩm không có tin đăng | 6.420 dòng `products` không có tin đăng nào, phần lớn trùng `product_url` với sản phẩm khác | Ẩn, chuyển mã cũ sang sản phẩm mới |
+| Ảnh | 177 thẻ không có ảnh | Hiện biểu tượng danh mục |
+
+### 4.3. Rà soát toàn bộ chức năng ngày 19/12/2026
+
+Đối chiếu từng chào bán trên 24.829 trang sản phẩm với `product_listings` và snapshot mới nhất: giá, giá gốc, link, nhà bán đều khớp DB; số đếm bộ lọc, lọc giá, lọc nhà bán, sắp xếp theo giá và lịch sử giá (4.000 tin lấy mẫu) đều đúng. Các điểm còn lại nằm ở dữ liệu:
+
+| Điểm | Số liệu | Web đang xử lý |
+| --- | --- | --- |
+| Giá lệch xa giữa nhà bán | 14 tivi ở Phong Vũ đắt gấp 1,5–3,4 lần nhà bán khác cùng model: Samsung 98DU9000 132.690.000đ (CellphoneS 39.390.000đ), LG 86QNED80TSA 66.490.000đ (CellphoneS 38.590.000đ). Phúc Anh: MSI Prestige N16 Flip C1XMT-017VN 222.290.000đ (CellphoneS, Phong Vũ, FPT Shop đều 139.990.000đ), LG Gram Book 15U50U-G.AV55A5 37.990.000đ (Phong Vũ 23.490.000đ) | Hiện theo dữ liệu; giá tốt nhất là giá thấp nhất nên không bị kéo lên |
+| Giá gốc sai | Thuận Computer: tản nhiệt Thermalright Levita Vision 360 giá 4.690.000đ, giá gốc 53.900.000đ (giảm 91%). 367 tin có giá gốc gấp hơn 2 lần giá bán (Phong Vũ 219, CellphoneS 119, Phúc Anh 26) | Hiện giá gốc gạch ngang khi lớn hơn giá bán |
+| Thương hiệu "Hãng khác", "Khác" | Tivi TCL đời 2026 ở CellphoneS ghi "Hãng khác" (25 thẻ trong danh mục Tivi); PC CellphoneS, Alldocube cũng vậy | Hiện thành một mục "Hãng khác" trong bộ lọc; lọc TCL không ra các tivi này |
+| Xếp nhầm danh mục | 46 giá treo màn hình nằm trong "Màn hình", 16 giá treo tivi trong "Tivi" | Hiện theo danh mục của dữ liệu |
+| Một nhóm, cùng nhà bán, khác hàng | CellphoneS ghi cáp Orico H8CY-15-BK (1,5 m) và H8CY-30-BK (3 m) đều là "H8CY-10-BK"; nhóm của Phúc Anh gộp Apple Studio Display với bản Nano, Apple Watch Series 11 GPS với bản GPS 5G, Dell 15 DC15250 nhiều SKU khác giá | Trang so giá hiện mỗi nhà bán một dòng nên tin còn lại chỉ thấy ở trang nhà bán |
+| Cùng nhà bán đăng một hàng ở hai link | 729 tin trùng tên trong cùng nhóm, cùng nhà bán (ví dụ Phong Vũ iPhone 16 128GB: 21.990.000đ và 23.990.000đ; Thuận Computer PC ASUS Ryzen 7 5700X: 29.530.000đ và 29.720.000đ) | Lấy tin có giá, rẻ hơn |
+
+## 5. Dữ liệu web gửi lại
 
 `app.events` lưu sự kiện hành vi (xem [tracking-events.md](tracking-events.md)); chưa có worker gửi cho nhóm dữ liệu. Trước khi tích hợp cần thống nhất: dùng UUID của web làm `source_event_id` để chống trùng, ánh xạ mã sản phẩm/tin đăng, xác nhận tiếp nhận để cập nhật `synced_at`, chính sách lưu trữ và lọc thông tin cá nhân trong từ khóa tìm kiếm.
 

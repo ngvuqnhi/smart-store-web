@@ -47,8 +47,9 @@ public record Offer(
             .thenComparing(CHEAPEST);
 
     /**
-     * Mỗi nhà bán một dòng (chào bán tốt nhất, ưu tiên đúng sản phẩm đang xem), xếp từ rẻ đến đắt. Máy mới và máy trưng
-     * bày của cùng nhà bán là hai dòng riêng để người mua thấy cả hai giá.
+     * Mỗi nhà bán một dòng, xếp từ rẻ đến đắt: tin có giá trước tin chưa có giá, rồi đúng sản phẩm đang xem (như đúng
+     * màu), rồi chào bán tốt nhất. Máy mới và máy trưng bày của cùng nhà bán là hai dòng riêng để người mua thấy cả hai
+     * giá.
      */
     public static List<Offer> onePerRetailer(List<Offer> offers, String ownProductId) {
         Map<String, Offer> chosen = new LinkedHashMap<>();
@@ -57,8 +58,9 @@ public record Offer(
                     Objects.toString(offer.supplierId(), offer.supplierName()) + (offer.displayUnit() ? "|demo" : ""),
                     offer,
                     (a, b) -> {
-                        if (a.productId().equals(ownProductId)) return a;
-                        if (b.productId().equals(ownProductId)) return b;
+                        if (a.available() != b.available()) return a.available() ? a : b;
+                        boolean ownA = a.productId().equals(ownProductId);
+                        if (ownA != b.productId().equals(ownProductId)) return ownA ? a : b;
                         return BEST.compare(a, b) <= 0 ? a : b;
                     });
         return chosen.values().stream().sorted(CHEAPEST).toList();

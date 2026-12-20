@@ -82,8 +82,11 @@ Từ 19/12/2026 web tạm gom thêm theo tên dòng máy và mã SKU trong tên 
 | Giá gốc sai | Thuận Computer: tản nhiệt Thermalright Levita Vision 360 giá 4.690.000đ, giá gốc 53.900.000đ (giảm 91%). 367 tin có giá gốc gấp hơn 2 lần giá bán (Phong Vũ 219, CellphoneS 119, Phúc Anh 26) | Hiện giá gốc gạch ngang khi lớn hơn giá bán |
 | Thương hiệu "Hãng khác", "Khác" | Tivi TCL đời 2026 ở CellphoneS ghi "Hãng khác" (25 thẻ trong danh mục Tivi); PC CellphoneS, Alldocube cũng vậy | Hiện thành một mục "Hãng khác" trong bộ lọc; lọc TCL không ra các tivi này |
 | Xếp nhầm danh mục | 46 giá treo màn hình nằm trong "Màn hình", 16 giá treo tivi trong "Tivi" | Hiện theo danh mục của dữ liệu |
-| Một nhóm, cùng nhà bán, khác hàng | CellphoneS ghi cáp Orico H8CY-15-BK (1,5 m) và H8CY-30-BK (3 m) đều là "H8CY-10-BK"; nhóm của Phúc Anh gộp Apple Studio Display với bản Nano, Apple Watch Series 11 GPS với bản GPS 5G, Dell 15 DC15250 nhiều SKU khác giá | Trang so giá hiện mỗi nhà bán một dòng nên tin còn lại chỉ thấy ở trang nhà bán |
+| Một nhóm, cùng nhà bán, khác hàng | CellphoneS ghi cáp Orico H8CY-15-BK (1,5 m) và H8CY-30-BK (3 m) đều là "H8CY-10-BK"; nhóm của Phúc Anh gộp Apple Studio Display với bản Nano, Apple Watch Series 11 GPS với bản GPS 5G, Dell 15 DC15250 nhiều SKU khác giá | Trang so giá và trang nhà bán hiện mỗi nhà bán một dòng trong model nên tin còn lại chỉ mở được theo link trực tiếp |
 | Cùng nhà bán đăng một hàng ở hai link | 729 tin trùng tên trong cùng nhóm, cùng nhà bán (ví dụ Phong Vũ iPhone 16 128GB: 21.990.000đ và 23.990.000đ; Thuận Computer PC ASUS Ryzen 7 5700X: 29.530.000đ và 29.720.000đ) | Lấy tin có giá, rẻ hơn |
+| Mỗi nhà bán xếp cùng sản phẩm vào danh mục khác nhau | 244 model có tin ở nhiều danh mục: Phúc Anh xếp tivi vào "Cameras", Phong Vũ xếp tivi vào "Home Appliances", CellphoneS xếp router, card mạng vào "accessories", Phong Vũ xếp chuột vào "pc_components" | Model hiện trong mọi danh mục có tin của nó; thẻ ưu tiên mở sản phẩm cùng danh mục đang lọc |
+| Thông số khác tên | Phong Vũ Galaxy S26 Ultra "(16GB/1TB)" nhưng thông số RAM ghi 12 GB; Phúc Anh ghi màn hình Xiaomi G34WQi là "32Inch" (đúng là 34 inch) | Cấu hình đọc thông số trước tên nên thẻ ghi RAM 12 GB |
+| Giá nhảy bất thường | Phúc Anh máy chủ Dell R760xs 4510: 119.000.000đ → 399.000.000đ, R760 4510: 199.000.000đ → 399.000.000đ (16/12) | Hiện theo dữ liệu, lịch sử giá ghi đúng các mốc |
 
 ## 5. Dữ liệu web gửi lại
 

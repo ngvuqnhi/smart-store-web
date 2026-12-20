@@ -140,7 +140,9 @@ record ProductConfig(
             "(?<![\\d.x])(\\d{2,4}gb|\\d(?:\\.\\d)?tb)\\s*(?:ssd|hdd|emmc|nvme|pcie|ufs|m\\.2)|(?<![\\d.x])(\\d(?:\\.\\d)?tb)");
     private static final Pattern GPU_MEMORY = Pattern.compile(
             "(?:rtx|gtx|quadro|radeon|\\barc|\\bmx|\\brx)\\s*[a-z]*\\s*\\d{3,4}[a-z]*(?:\\s*(?:ti|super|xt))?\\s*\\d{1,2}gb|\\d{1,2}gb\\s*(?:gddr|vram)");
-    private static final Pattern BARE_ITEM = Pattern.compile("^(\\d{1,4})(gb|gd\\d|g)$");
+    private static final Pattern BARE_ITEM = Pattern.compile("^(\\d{1,4})(gb|gd\\d|g|tb)$");
+    private static final Pattern COMPUTER = Pattern.compile(
+            "\\b(?:may tinh(?! bang)|pc|laptop|macbook|imac|mac mini|mac studio|workstation|server|may chu)\\b");
 
     private static final List<Pattern> CPU = List.of(
             Pattern.compile("(?<![\\w-])(?:core\\s*)?i([3579])[\\s-]?(\\d{4,5}[a-z]{0,2})\\b"),
@@ -170,8 +172,12 @@ record ProductConfig(
         if (storage == null) storage = single(marked(STORAGE_MARKED, name));
         if (ram == null || storage == null) {
             List<Integer> bare = configurationList(name);
-            if (ram == null && !bare.isEmpty() && bare.getFirst() <= 128) ram = bare.getFirst();
+            // Một dung lượng lẻ từ 64 GB ("USB DTXS/128GB", "iPad Mini (128Gb/ Midnight)") là bộ nhớ lưu trữ; ở máy
+            // tính ("PC (Core Ultra 9 285K/Z890/64GB/RTX 5090)") vẫn là RAM.
+            boolean lone = bare.size() == 1 && bare.getFirst() >= 64 && !COMPUTER.matcher(name).find();
+            if (ram == null && !bare.isEmpty() && bare.getFirst() <= 128 && !lone) ram = bare.getFirst();
             if (storage == null && bare.size() > 1 && bare.get(1) >= 64) storage = bare.get(1);
+            if (storage == null && lone) storage = bare.getFirst();
             if (bare.isEmpty()) {
                 List<Integer> values = new ArrayList<>(new LinkedHashSet<>(numbers(name)));
                 values.sort(Comparator.naturalOrder());
@@ -313,16 +319,35 @@ record ProductConfig(
         return values;
     }
 
+    /**
+     * Dãy dung lượng ngăn bằng "/": "(i5/ 16GB/ 512GB)". Dung lượng dính chữ ở hai đầu dãy cũng tính khi ngay cạnh
+     * một dung lượng khác: "Galaxy A07 4GB/128GB", "/ 16GB / 256GB Chính hãng"; "iPhone 16 128GB/ Xanh" thì không.
+     */
     private static List<Integer> configurationList(String name) {
         List<Integer> values = new ArrayList<>();
         if (!name.contains("/")) return values;
-        for (String item : name.split("[/()]")) {
-            Matcher m = BARE_ITEM.matcher(item.trim());
-            // "16GD5" là RAM 16 GB DDR5, "512G" là 512 GB; "4G", "5G" là mạng di động.
-            if (m.matches() && (!m.group(2).equals("g") || Integer.parseInt(m.group(1)) >= 8))
-                values.add(Integer.parseInt(m.group(1)));
+        String[] items = name.split("[/()]");
+        Integer[] whole = new Integer[items.length];
+        for (int i = 0; i < items.length; i++) whole[i] = bareItem(items[i].trim());
+        boolean previous = false;
+        for (int i = 0; i < items.length; i++) {
+            Integer value = whole[i];
+            String[] words = items[i].trim().split("\\s+");
+            if (value == null && i + 1 < items.length && whole[i + 1] != null)
+                value = bareItem(words[words.length - 1]);
+            if (value == null && previous) value = bareItem(words[0]);
+            previous = value != null;
+            if (value != null) values.add(value);
         }
         return values;
+    }
+
+    /** "16GB", "16GD5" (RAM DDR5), "512G", "1TB"; "4G", "5G" là mạng di động. */
+    private static Integer bareItem(String item) {
+        Matcher m = BARE_ITEM.matcher(item);
+        if (!m.matches() || (m.group(2).equals("g") && Integer.parseInt(m.group(1)) < 8)) return null;
+        int value = Integer.parseInt(m.group(1));
+        return m.group(2).equals("tb") ? value * 1024 : value;
     }
 
     private static List<Integer> numbers(String name) {

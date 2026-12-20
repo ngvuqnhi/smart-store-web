@@ -71,6 +71,11 @@
                                         th:href="@{/products/{id}(id=${offer.productId})}"
                                         th:title="${'Xem sản phẩm này tại ' + offer.supplierName}"
                                         ><strong class="price" th:text="${offer.formattedPrice()}"></strong></a
+                                    ><span
+                                        class="tag display-unit"
+                                        th:if="${offer.displayUnit}"
+                                        title="Máy trưng bày tại cửa hàng, có thể đã qua sử dụng. Không tính vào giá tốt nhất."
+                                        >Trưng bày</span
                                     ><small
                                         class="muted"
                                         th:if="${offer.crawledLabel() != null}"

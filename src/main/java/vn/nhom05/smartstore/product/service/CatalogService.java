@@ -159,25 +159,20 @@ public class CatalogService {
         return suppliers().stream().filter(s -> s.id().equals(id)).findFirst().orElseThrow(ApiException::missing);
     }
 
+    /** Sản phẩm của một nhà bán: như danh sách lọc theo nhà bán đó (mỗi model một dòng, giá của nhà bán đó). */
     public PageResult<SupplierOffer> supplierOffers(String id, int page, int size) {
-        checkPage(page, size);
-        long key = CatalogRepository.key(supplier(id).id());
-        List<Entry> matches = index.get().entries().stream()
-                .filter(e -> e.soldBy(key))
-                .sorted(FEATURED)
+        String supplierId = supplier(id).id();
+        PageResult<ProductCard> cards = page(
+                "",
+                null,
+                CatalogOrder.FEATURED_SORT,
+                page,
+                size,
+                new CatalogFilter(null, null, null, null, null, supplierId, null, null, null));
+        List<SupplierOffer> rows = cards.items().stream()
+                .map(card -> new SupplierOffer(card.bestOffer(), card.name(), card.imageUrl()))
                 .toList();
-        List<Entry> shown = slice(matches, page, size);
-        Snapshot s = index.get();
-        Map<String, Offer> offers = catalog
-                .retailerOffers(key, shown.stream().map(Entry::key).toList())
-                .stream()
-                .filter(s::current)
-                .collect(Collectors.toMap(Offer::productId, Function.identity(), (best, other) -> best));
-        List<SupplierOffer> rows = shown.stream()
-                .filter(e -> offers.containsKey(e.id()))
-                .map(e -> new SupplierOffer(offers.get(e.id()), e.name(), firstImage(e)))
-                .toList();
-        return new PageResult<>(rows, page, size, matches.size());
+        return new PageResult<>(rows, page, size, cards.total());
     }
 
     // ---- Danh sách sản phẩm, tìm kiếm, bộ lọc ----
@@ -227,7 +222,8 @@ public class CatalogService {
             for (Offer offer :
                     catalog.retailerOffers(retailer, keys.subList(start, Math.min(start + SQL_BATCH, keys.size()))))
                 if (s.current(offer) && filters.acceptsPrice(offer.price()))
-                    offers.putIfAbsent(offer.productId(), offer);
+                    // Như trang chi tiết: sản phẩm có hai tin ở nhà bán này thì lấy tin tốt nhất (có giá, máy mới).
+                    offers.merge(offer.productId(), offer, (a, b) -> Offer.BEST.compare(a, b) <= 0 ? a : b);
         Comparator<Entry> order = relevance != null ? relevance : FEATURED;
         if (!sort.equals(CatalogOrder.FEATURED_SORT)) {
             Comparator<BigDecimal> prices =
@@ -235,10 +231,18 @@ public class CatalogService {
             order = Comparator.comparing((Entry e) -> offers.get(e.id()).price(), Comparator.nullsLast(prices))
                     .thenComparing(FEATURED);
         }
-        List<Entry> matches = onePerModel(candidates.stream()
+        // Mỗi model một thẻ: sản phẩm có chào bán tốt nhất của nhà bán trong model (có giá, máy mới), không lấy tin chưa
+        // có giá hay máy trưng bày khi cùng model có tin tốt hơn; rồi mới xếp theo thứ tự đã chọn.
+        Map<Object, Entry> perModel = new HashMap<>();
+        for (Entry e : candidates.stream()
                 .filter(e -> offers.containsKey(e.id()))
                 .sorted(order)
-                .toList());
+                .toList())
+            perModel.merge(
+                    e.groupKey() == null ? e.key() : "g" + e.groupKey(),
+                    e,
+                    (a, b) -> Offer.BEST.compare(offers.get(b.id()), offers.get(a.id())) < 0 ? b : a);
+        List<Entry> matches = perModel.values().stream().sorted(order).toList();
         return new PageResult<>(cards(slice(matches, page, size), offers), page, size, matches.size());
     }
 
@@ -315,8 +319,12 @@ public class CatalogService {
         List<ProductCard> cards = cards(shown);
         List<ComparisonRow> rows = new ArrayList<>();
         for (int i = 0; i < shown.size(); i++)
+            // Mỗi nhà bán một ô, chọn như trang chi tiết của sản phẩm mà thẻ mở.
             rows.add(new ComparisonRow(
-                    cards.get(i), Offer.onePerRetailer(offers.getOrDefault(shown.get(i).key(), List.of()), null)));
+                    cards.get(i),
+                    Offer.onePerRetailer(
+                            offers.getOrDefault(shown.get(i).key(), List.of()),
+                            cards.get(i).id())));
         return new PageResult<>(rows, page, size, matches.size());
     }
 
@@ -347,19 +355,18 @@ public class CatalogService {
     private List<ProductCard> cards(List<Entry> entries, Map<String, Offer> selectedOffers) {
         if (entries.isEmpty()) return List.of();
         Snapshot s = index.get();
-        Map<String, Offer> bestOfProduct = selectedOffers != null ? Map.of() : bestOffers(s, entries);
+        Map<Long, List<Offer>> offersOfProduct = selectedOffers != null ? Map.of() : offersOfModels(s, entries);
         return entries.stream()
                 .map(model -> {
+                    List<Offer> offers = s.sameModel(model.key()).stream()
+                            .flatMap(member -> offersOfProduct.getOrDefault(member, List.of()).stream())
+                            .toList();
                     Offer best = selectedOffers != null
                             ? selectedOffers.get(model.id())
-                            : s.sameModel(model.key()).stream()
-                                    .map(member -> bestOfProduct.get(Long.toString(member)))
-                                    .filter(Objects::nonNull)
-                                    .min(Offer.BEST)
-                                    .orElse(Offer.none(model.id()));
-                    // Thẻ mở đúng sản phẩm giữ giá tốt nhất của model (như đúng màu rẻ nhất), để giá trên thẻ là giá
-                    // tốt nhất ở trang chi tiết: trang chi tiết ưu tiên dòng của chính sản phẩm đang xem.
-                    Entry e = selectedOffers != null ? model : holder(s, model, best);
+                            : offers.stream().min(Offer.BEST).orElse(Offer.none(model.id()));
+                    // Thẻ mở sản phẩm có trang chi tiết hiện đúng giá tốt nhất này: trang chi tiết ưu tiên dòng của
+                    // chính sản phẩm đang xem ở nhà bán của nó, nên có khi phải mở màu/sản phẩm khác cùng model.
+                    Entry e = selectedOffers != null ? model : holder(s, model, best, offers);
                     // Hãng và danh mục theo sản phẩm đã khớp bộ lọc (nhà bán giữ giá rẻ nhất có thể không ghi hãng).
                     Category category = s.category(model.categoryKey());
                     Category top = s.topCategory(model.categoryKey());
@@ -408,22 +415,41 @@ public class CatalogService {
         return best;
     }
 
-    /** Sản phẩm cùng model đang giữ chào bán {@code best}; không thuộc model thì giữ sản phẩm của thẻ. */
-    private static Entry holder(Snapshot s, Entry model, Offer best) {
-        Long key = CatalogRepository.key(best.productId());
-        if (key == null || key == model.key() || !s.sameModel(model.key()).contains(key)) return model;
-        Entry member = s.byKey().get(key);
-        return member == null || member.retailerCount() == 0 ? model : member;
+    /**
+     * Sản phẩm mở từ thẻ: trang chi tiết của nó phải hiện đúng chào bán {@code best}. Giữ sản phẩm của thẻ nếu được;
+     * không thì lấy sản phẩm cùng model, cùng danh mục trước (các nhà bán xếp cùng sản phẩm vào danh mục khác nhau).
+     */
+    private static Entry holder(Snapshot s, Entry model, Offer best, List<Offer> offers) {
+        if (best.id() == null || pageShows(offers, model, best)) return model;
+        Entry other = model;
+        for (long key : s.sameModel(model.key())) {
+            Entry member = s.byKey().get(key);
+            if (member == null || member.retailerCount() == 0 || !pageShows(offers, member, best)) continue;
+            if (Objects.equals(member.categoryKey(), model.categoryKey())) return member;
+            if (other == model) other = member;
+        }
+        return other;
     }
 
-    /** Chào bán tốt nhất của mỗi sản phẩm (danh sách đã xếp tốt nhất trước), bỏ tin cũ cùng link. */
-    private Map<String, Offer> bestOffers(Snapshot s, List<Entry> entries) {
+    /** Trang chi tiết của {@code e} (mỗi nhà bán một dòng, ưu tiên dòng của chính nó) có giá tốt nhất là {@code best}. */
+    private static boolean pageShows(List<Offer> offers, Entry e, Offer best) {
+        return Offer.onePerRetailer(offers, e.id()).stream()
+                .min(Offer.BEST)
+                .map(o -> o.id().equals(best.id()))
+                .orElse(false);
+    }
+
+    /** Chào bán đang hiển thị của mọi sản phẩm cùng model với các thẻ, theo sản phẩm; bỏ tin cũ cùng link. */
+    private Map<Long, List<Offer>> offersOfModels(Snapshot s, List<Entry> entries) {
         Set<Long> keys = new HashSet<>();
         for (Entry e : entries) keys.addAll(s.sameModel(e.key()));
-        return catalog.offersOfProducts(keys).stream()
-                .filter(Offer::active)
-                .filter(s::current)
-                .collect(Collectors.toMap(Offer::productId, Function.identity(), (a, b) -> a));
+        Map<Long, List<Offer>> byProduct = new HashMap<>();
+        Set<String> seen = new HashSet<>();
+        for (Offer o : catalog.offersOfProducts(keys)) {
+            if (!o.active() || !s.current(o) || !seen.add(o.id())) continue;
+            byProduct.computeIfAbsent(Long.valueOf(o.productId()), k -> new ArrayList<>()).add(o);
+        }
+        return byProduct;
     }
 
     private String firstImage(Entry e) {

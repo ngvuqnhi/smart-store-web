@@ -44,6 +44,11 @@ final class NameMatching {
                     + "|\\s-\\s*cu\\b");
     /** Bộ bán kèm (máy + thẻ nhớ, bàn phím + chuột) là hàng khác với máy bán lẻ. */
     private static final Pattern COMBO = Pattern.compile("\\bcombo\\b");
+    /**
+     * SKU Samsung (SM-A276BZBDXXV): phần đầu là mã máy (SM-A276B), phần sau là màu và vùng bán. Phong Vũ ghi mỗi màu một
+     * SKU nên chỉ so mã máy; dung lượng vẫn phân biệt qua tên và cấu hình.
+     */
+    private static final Pattern SAMSUNG_SKU = Pattern.compile("(SM-[A-Z]\\d{3,4}[A-Z]?)[A-Z0-9]*");
     /** Mã có cỡ đứng đầu (tivi TCL 75C655, 65P79B; LG 27MR400): một chữ cái cũng đủ là mã, dùng để phân biệt máy. */
     private static final Pattern SIZE_CODE = Pattern.compile("\\d{2,3}[a-z]{1,4}\\d{2,4}[a-z0-9]*");
     private static final Pattern NOT_WORD = Pattern.compile("[^a-z0-9]+");
@@ -136,6 +141,11 @@ final class NameMatching {
         Matcher other = FOR_OTHER.matcher(text);
         if (other.find()) text = text.substring(0, other.start());
         for (String code : ModelCodes.of(text)) {
+            Matcher samsung = SAMSUNG_SKU.matcher(code);
+            if (samsung.matches()) {
+                codes.add(samsung.group(1));
+                continue;
+            }
             if (code.length() >= 6) codes.add(code);
             int dash = code.indexOf('-');
             if (dash < 1 || dash > 4) continue;

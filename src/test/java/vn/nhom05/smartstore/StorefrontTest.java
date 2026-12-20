@@ -25,6 +25,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import vn.nhom05.smartstore.chatbot.provider.SampleChatProvider;
+import vn.nhom05.smartstore.product.dto.CatalogFilter;
 import vn.nhom05.smartstore.product.dto.Category;
 import vn.nhom05.smartstore.product.dto.Offer;
 import vn.nhom05.smartstore.product.dto.ProductCard;
@@ -241,6 +242,26 @@ class StorefrontTest {
                 .extracting(row -> row.productName())
                 .contains("Cáp sạc USB-C 1m");
         assertThat(catalog.supplierOffers("5", 1, 10).items()).hasSize(10);
+    }
+
+    @Test
+    void supplierPageMatchesTheSupplierFilterAndTheSupplierList() {
+        for (var supplier : catalog.suppliers()) {
+            var page = catalog.supplierOffers(supplier.id(), 0, 100);
+            var filtered = catalog.page(
+                    "",
+                    null,
+                    "featured",
+                    0,
+                    100,
+                    new CatalogFilter(null, null, null, null, null, supplier.id(), null, null, null));
+            assertThat(page.total()).isEqualTo(filtered.total()).isEqualTo(supplier.listingCount());
+            assertThat(page.items())
+                    .extracting(row -> row.offer().id())
+                    .containsExactlyElementsOf(filtered.items().stream()
+                            .map(card -> card.bestOffer().id())
+                            .toList());
+        }
     }
 
     @Test

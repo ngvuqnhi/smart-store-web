@@ -102,6 +102,30 @@ class NameMatchingTest {
     }
 
     @Test
+    void samsungSkusOfEachColorAreOnePhoneButStorageStaysApart() {
+        var s = index(
+                row(1, "Điện thoại Samsung Galaxy A27 5G (6GB/128GB) (Dark Blue) (SM-A276BZBDXXV)", "Samsung", PHONG_VU, null),
+                row(2, "Điện thoại Samsung Galaxy A27 5G (6GB/128GB) (Black) (SM-A276BZKDXXV)", "Samsung", PHONG_VU, null),
+                row(3, "Điện thoại Samsung Galaxy A27 5G (6GB/ 128Gb/ Xanh Dương)", "Samsung", PHUC_ANH, null),
+                row(4, "Samsung Galaxy A27 5G 6GB 128GB", "", CELLPHONES, null),
+                row(5, "Điện thoại Samsung Galaxy A57 5G (8GB/128GB) (Awesome Navy) (SM-A576BDBQXXV)", "Samsung", PHONG_VU, null),
+                row(6, "Samsung Galaxy A57 8GB 256GB", "", CELLPHONES, null));
+        assertThat(s.sameModel(1)).containsExactlyInAnyOrder(1L, 2L, 3L, 4L);
+        assertThat(s.sameModel(5)).containsExactly(5L);
+    }
+
+    @Test
+    void phonesWrittenWithAJoinedRamAndStorageListMatchOtherRetailers() {
+        var s = index(
+                row(1, "Samsung Galaxy A07 4GB 128GB", "Samsung", CELLPHONES, null),
+                row(2, "Điện thoại Samsung Galaxy A07 4GB/128GB", "Samsung", PHONG_VU, null),
+                row(3, "HONOR 600S 5G 6GB 128GB", "HONOR", CELLPHONES, null),
+                row(4, "Điện thoại Honor 600s 5G 6GB/128GB", "HONOR", HOANG_HA, null));
+        assertThat(s.sameModel(1)).containsExactlyInAnyOrder(1L, 2L);
+        assertThat(s.sameModel(3)).containsExactlyInAnyOrder(3L, 4L);
+    }
+
+    @Test
     void sizePrefixedModelCodesWithOneLetterTellModelsApart() {
         var s = index(
                 row(1, "Google Tivi TCL QLED 4K 75 inch 2024 (75C655)", "TCL", CELLPHONES, null),

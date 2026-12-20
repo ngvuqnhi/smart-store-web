@@ -359,14 +359,18 @@ public class CatalogIndex {
                         : groupMembers.getOrDefault(byKey.get(key).groupKey(), List.of(key)));
 
         CategoryTree categories = CategoryTree.of(categoryRows, entries);
-        // Số chào bán đang hiển thị: sản phẩm còn nơi bán có tin của nhà bán (bỏ tin cũ cùng link), khớp trang nhà bán.
+        // Số sản phẩm đang hiển thị của nhà bán, đếm theo model như danh sách lọc theo nhà bán và trang nhà bán.
         List<Supplier> suppliers = catalog.retailers().stream()
                 .map(r -> new Supplier(
                         Long.toString(r.key()),
                         r.code(),
                         CatalogLabels.retailerName(r.code()),
                         r.website(),
-                        entries.stream().filter(e -> e.soldBy(r.key())).count()))
+                        entries.stream()
+                                .filter(e -> e.soldBy(r.key()))
+                                .map(Entry::modelId)
+                                .distinct()
+                                .count()))
                 .sorted(Comparator.comparing(Supplier::listingCount).reversed())
                 .toList();
         Snapshot loaded = new Snapshot(

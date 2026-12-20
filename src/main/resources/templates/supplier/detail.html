@@ -41,6 +41,12 @@
                                     th:href="@{/products/{id}(id=${row.offer.productId})}"
                                     th:text="${row.productName}"
                                 ></a>
+                                <span
+                                    class="tag display-unit"
+                                    th:if="${row.offer.displayUnit}"
+                                    title="Máy trưng bày tại cửa hàng, có thể đã qua sử dụng."
+                                    >Trưng bày</span
+                                >
                             </td>
                             <td class="price" th:text="${row.offer.formattedPrice()}"></td>
                             <td>

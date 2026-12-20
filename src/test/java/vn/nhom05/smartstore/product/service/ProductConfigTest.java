@@ -44,6 +44,32 @@ class ProductConfigTest {
     }
 
     @Test
+    void readsSlashListsWhoseEndsTouchOtherWords() {
+        assertThat(config("Điện thoại Samsung Galaxy A07 4GB/128GB"))
+                .extracting(ProductConfig::ramGb, ProductConfig::storageGb)
+                .containsExactly(4, 128);
+        assertThat(config("Máy tính bảng Lenovo Tab Wifi 10.1 inch 4GB/ 64GB (Xám) - ZAEH0147VN"))
+                .extracting(ProductConfig::ramGb, ProductConfig::storageGb)
+                .containsExactly(4, 64);
+        assertThat(config("Surface Pro 7 Core i5 / 16GB / 256GB Chính Hãng"))
+                .extracting(ProductConfig::ramGb, ProductConfig::storageGb)
+                .containsExactly(16, 256);
+        assertThat(config("MacBook Pro 16 PROLED XDR M5 Max 18CPU/40GPU/128GB/16TB/Nano 140W"))
+                .extracting(ProductConfig::ramGb, ProductConfig::storageGb)
+                .containsExactly(128, 16384);
+        assertThat(config("USB 3.2 Kingston DataTraveler Exodia S DTXS/128GB"))
+                .extracting(ProductConfig::ramGb, ProductConfig::storageGb)
+                .containsExactly(null, 128);
+        assertThat(config("Điện thoại iPhone 16 128GB/ Xanh"))
+                .extracting(ProductConfig::ramGb, ProductConfig::storageGb)
+                .containsExactly(null, 128);
+        assertThat(config("Máy tính bảng Apple IPad Mini 8 5G (128Gb/ Midnight)"))
+                .extracting(ProductConfig::ramGb, ProductConfig::storageGb)
+                .containsExactly(null, 128);
+        assertThat(config("Máy tính PAWS AI 07 (Ryzen 9/X870/64GB/RTX 5090)").ramGb()).isEqualTo(64);
+    }
+
+    @Test
     void readsRamBesideAMarkedDriveWithoutSlashes() {
         assertThat(config("Laptop Dell Inspiron 15 16GB 512GB SSD"))
                 .extracting(ProductConfig::ramGb, ProductConfig::storageGb)

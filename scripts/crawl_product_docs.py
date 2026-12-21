@@ -1,4 +1,4 @@
-"""Fetch product listing pages from Neon product_url values and export RAG
+="""Fetch product listing pages from Neon product_url values and export RAG
 sidecar documents (explicit exports; run locally, never inside the agent).
 
 Reads the serving store with SELECT-only SQL (safe for the ai_readonly

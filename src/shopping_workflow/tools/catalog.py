@@ -82,6 +82,61 @@ def _compare_value(product, field):
     return (product.get("attributes") or {}).get(field)
 
 
+def _compact_candidate(product):
+    attrs = product.get('attributes') or {}
+    offer = product.get('offer') or {}
+    return {
+        'product_id': product['product_id'],
+        'name': product.get('name'),
+        'brand': product.get('brand'),
+        'price_vnd': offer.get('price_vnd'),
+        'ram_gb': attrs.get('ram_gb'),
+        'storage_gb': attrs.get('storage_gb'),
+        'weight_kg': attrs.get('weight_kg'),
+        'cpu_model': attrs.get('cpu_model') or attrs.get('cpu_details'),
+        'retrieval_relevance': product.get('retrieval_relevance', 0.0),
+    }
+
+
+def _pool_summary(products, category):
+    prices = [p['offer']['price_vnd'] for p in products if isinstance(p.get('offer', {}).get('price_vnd'), int)]
+    attrs = ['ram_gb', 'storage_gb', 'weight_kg', 'cpu_model', 'display_size_inch', 'refresh_hz', 'connection_type']
+    coverage = {field: round(sum((p.get('attributes') or {}).get(field) is not None for p in products) / len(products), 3)
+                for field in attrs} if products else {}
+    return {
+        'category': category,
+        'eligible_count': len(products),
+        'price_range_vnd': {'min': min(prices), 'max': max(prices)} if prices else {'min': None, 'max': None},
+        'attribute_coverage': coverage,
+        'note': 'Summary of hard-eligible pool; missing fields are unknown, not negative evidence.',
+    }
+
+
+def _representatives(products, limit):
+    if not products:
+        return []
+    candidates = []
+    seen = set()
+    views = [
+        ('intent_rank', lambda p: (-p.get('retrieval_relevance', 0.0), p['offer']['price_vnd'], p['product_id'])),
+        ('cheapest', lambda p: (p['offer']['price_vnd'], p['product_id'])),
+        ('lightest', lambda p: ((p.get('attributes') or {}).get('weight_kg', float('inf')), p['product_id'])),
+        ('highest_ram', lambda p: (-((p.get('attributes') or {}).get('ram_gb') or -1), p['product_id'])),
+        ('largest_storage', lambda p: (-((p.get('attributes') or {}).get('storage_gb') or -1), p['product_id'])),
+    ]
+    for label, key in views:
+        for product in sorted(products, key=key):
+            if product['product_id'] not in seen:
+                item = _compact_candidate(product)
+                item['representative_reason'] = label
+                candidates.append(item)
+                seen.add(product['product_id'])
+                break
+        if len(candidates) >= max(limit, 5):
+            break
+    return candidates[:max(limit, 5)]
+
+
 class ProductTools:
 
     """Inject catalog and evidence search; local mode uses text and attributes.
@@ -226,9 +281,16 @@ class ProductTools:
                     warnings.append('Semantic retrieval unavailable; using local text/attribute ranking.')
             rank_candidates(eligible, documents, intents, semantic_hits)
 
+            representatives = _representatives(eligible, limit)
             result = self._result('ok' if eligible else 'empty', products=eligible[:limit],
                 eligible_count=len(eligible), truncated=len(eligible) > limit,
                 retrieval_method='hybrid_lexical_vector_attribute_rrf' if semantic_hits else 'local_lexical_attribute_rrf',
+                )
+            result['eligible_count'] = len(eligible)
+            result['truncated'] = len(eligible) > limit
+            result['pool_summary'] = _pool_summary(eligible, category)
+            result['representatives'] = representatives
+            result['metadata'].update(
                 policy_version=POLICY_VERSION, semantic_status=semantic_status,
                 evidence_status=evidence_status, soft_intents=intents,
                 score_meaning='Fused retrieval ranks only; not personal suitability or evidence support.')

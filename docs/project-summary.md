@@ -85,5 +85,5 @@ Gồm 28 use case trên [sơ đồ use case](diagrams/use-case-final.drawio) và
 | Tích hợp AI | Trợ lý đã gọi Shopping Advisor API và đọc hồ sơ sở thích; còn cá nhân hóa theo hành vi, tốc độ trả lời (30–70 giây mỗi câu) |
 | Gửi sự kiện | Giao thức gửi `app.events` cho nhóm dữ liệu, xác nhận tiếp nhận, chính sách lưu trữ |
 | Gửi email/SMS | Nối dịch vụ gửi thật thay `SimulatedCodeSender`, tắt `VERIFICATION_REVEAL_CODE` |
-| Database | Xóa schema `serving` không còn dùng bằng migration mới; tách quyền role cho migration, pipeline và web |
+| Database | Tách quyền role cho migration, pipeline và web; xóa các bảng `public` trống không dùng sau khi nhóm dữ liệu xác nhận |
 | Triển khai | Tài khoản admin production, giới hạn tốc độ đăng nhập, lưu phiên khi chạy nhiều instance |

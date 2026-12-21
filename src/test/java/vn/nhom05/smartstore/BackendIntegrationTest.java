@@ -790,6 +790,9 @@ class BackendIntegrationTest {
                         "SELECT count(*) FROM information_schema.tables WHERE table_schema='app' AND table_type='BASE TABLE'",
                         Long.class))
                 .isEqualTo(10);
+        assertThat(db.queryForObject(
+                        "SELECT count(*) FROM information_schema.schemata WHERE schema_name='serving'", Long.class))
+                .isZero();
         assertThat(db.queryForList(
                         "SELECT column_name FROM information_schema.columns WHERE table_schema='app' AND table_name='users'",
                         String.class))

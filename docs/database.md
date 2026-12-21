@@ -8,7 +8,6 @@ Web đọc catalog từ các bảng `public` do pipeline của nhóm dữ liệu
 | --- | --- | --- |
 | `public` | Pipeline | Catalog: danh mục, nhóm model, sản phẩm, thông số, tin đăng, quan sát giá, nhà bán. **Web chỉ đọc.** |
 | `app` | Web (Flyway, `db/migration`) | Tài khoản, mã xác thực, giỏ nhu cầu, sự kiện, hội thoại, hồ sơ sở thích, sản phẩm yêu thích |
-| `serving` | Không dùng | Thiết kế cũ do `V1` tạo; các bảng trống. Ở dev/test, `db/dev` vẫn nạp dữ liệu mẫu vào đây rồi chép sang bản sao `public` |
 
 ## Môi trường
 
@@ -79,13 +78,14 @@ Chỉ mục: unique `lower(users.email)`, unique `users(phone) WHERE phone IS NO
 
 | Migration | Nội dung |
 | --- | --- |
-| `V1__init_schema.sql` | Schema `app` ban đầu (và schema `serving` không còn dùng) |
+| `V1__init_schema.sql` | Schema `app` ban đầu và schema `serving` của thiết kế cũ (đã xóa ở V11) |
 | `V6__account_verification.sql` | Số điện thoại, thời điểm xác thực, bảng `verification_codes`; tài khoản có sẵn được coi là đã xác thực email |
 | `V7__explicit_profiles.sql` | Bảng `explicit_profiles` |
 | `V8__favorites.sql` | Bảng `favorites` |
 | `V9__chat_message_details.sql` | Cột `chat_messages.details` (jsonb, NULL được): các bước và bảng sản phẩm AI gợi ý kèm mã sản phẩm/tin đăng của web |
 | `V10__drop_recommendations.sql` | Xóa `recommendation_results`, `recommendation_requests` và sự kiện `recommendation_view`; ràng buộc `event_type` không còn nhận loại này |
+| `V11__drop_serving_schema.sql` | Xóa schema `serving` (6 bảng trống của thiết kế catalog cũ, web đọc `public` từ 13/11) |
 
-- Không sửa migration đã áp dụng; thay đổi tiếp theo dùng **V11**. Các số V2–V5_4 đã dùng cho dữ liệu mẫu trong `db/dev`.
-- `db/dev` chỉ chạy ở dev/test: V2 nạp catalog mẫu, V3 đổi tên nguồn `nvt` thành Thuận Computer, V4 thêm cột tương thích, V5 dựng bản sao các bảng `public`, V5_1–V5_4 mô phỏng đặc điểm dữ liệu thật (trạng thái danh mục, nhóm cùng model, thông số dạng mã, tin trùng tên).
+- Không sửa migration đã áp dụng; thay đổi tiếp theo dùng **V12**. Các số V2–V5_4 đã dùng cho dữ liệu mẫu trong `db/dev`.
+- `db/dev` chỉ chạy ở dev/test: V2 nạp catalog mẫu vào schema `serving` tạm (V11 xóa sau khi đã chép), V3 đổi tên nguồn `nvt` thành Thuận Computer, V4 thêm cột tương thích, V5 dựng bản sao các bảng `public`, V5_1–V5_4 mô phỏng đặc điểm dữ liệu thật (trạng thái danh mục, nhóm cùng model, thông số dạng mã, tin trùng tên).
 - Hai tài khoản thử (`DemoAccounts`) bật sẵn ở dev/test; ở `prod` chỉ tạo khi `DEMO_ACCOUNTS=true` với mật khẩu riêng.

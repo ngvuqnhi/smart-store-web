@@ -52,7 +52,7 @@ Project Neon "IT Advisor", nhánh `develop`. Web dùng database `web_app` với 
 
 2. **Tài khoản thử trên database chung.** Thêm `DEMO_ACCOUNTS=true`, `DEMO_ADMIN_PASSWORD`, `DEMO_CUSTOMER_PASSWORD` với mật khẩu riêng (8–72 ký tự); web từ chối khởi động nếu dùng mật khẩu mặc định ở trên. Bỏ biến này trước khi mở web công khai.
 3. **Chạy** `./run.sh`. Flyway chỉ tạo/sửa schema `app`, không đụng catalog `public`. Không tự chạy file migration trong SQL Editor.
-4. **Chép dữ liệu sang database mới** (khi cần): `scripts/copy-database.sh` chép `public`, `app`, `serving` từ nguồn (chỉ đọc) sang đích còn trống rồi đối chiếu số dòng, index, ràng buộc và sequence. Cần `pg_dump` cùng phiên bản với đích; nhập mật khẩu bằng `read -rs`:
+4. **Chép dữ liệu sang database mới** (khi cần): `scripts/copy-database.sh` chép `public`, `app` từ nguồn (chỉ đọc) sang đích còn trống rồi đối chiếu số dòng, index, ràng buộc và sequence. Cần `pg_dump` cùng phiên bản với đích; nhập mật khẩu bằng `read -rs`:
 
    ```sh
    read -rs SOURCE_PASSWORD; read -rs TARGET_PASSWORD; export SOURCE_PASSWORD TARGET_PASSWORD
@@ -85,7 +85,7 @@ Nếu máy có bộ công cụ PostgreSQL (`initdb`, `pg_ctl`), `./scripts/test-
 
 ## Migration
 
-- `src/main/resources/db/migration` chạy ở mọi môi trường: `V1` (schema `app`), `V6` (xác thực tài khoản), `V7` (hồ sơ sở thích), `V8` (sản phẩm yêu thích), `V9` (chi tiết câu trả lời AI), `V10` (xóa bảng đề xuất). Thay đổi tiếp theo dùng **V11**.
+- `src/main/resources/db/migration` chạy ở mọi môi trường: `V1` (schema `app`), `V6` (xác thực tài khoản), `V7` (hồ sơ sở thích), `V8` (sản phẩm yêu thích), `V9` (chi tiết câu trả lời AI), `V10` (xóa bảng đề xuất), `V11` (xóa schema `serving` cũ). Thay đổi tiếp theo dùng **V12**.
 - Không sửa migration đã áp dụng.
 - `src/main/resources/db/dev` (V2–V5_4) chỉ chạy ở dev/test để nạp catalog mẫu; không chuyển database đã nạp dữ liệu mẫu sang production.
 

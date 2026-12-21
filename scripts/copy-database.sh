@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Sao chép schema public, app, serving từ database nguồn sang database đích còn trống; phía nguồn chỉ đọc.
+# Sao chép schema public, app từ database nguồn sang database đích còn trống; phía nguồn chỉ đọc.
 # Cách dùng: SOURCE_URL=... SOURCE_PASSWORD=... TARGET_URL=... TARGET_PASSWORD=... scripts/copy-database.sh [file-dump]
 # TARGET_URL phải là kết nối trực tiếp (không qua pooler).
 
 set -euo pipefail
 
 : "${SOURCE_URL:?Thiếu SOURCE_URL}" "${TARGET_URL:?Thiếu TARGET_URL}"
-SCHEMAS=(public app serving)
+SCHEMAS=(public app)
 in_list=$(printf "'%s'," "${SCHEMAS[@]}"); in_list="(${in_list%,})"
 dump="${1:-$(mktemp -d)/database.dump}"
 

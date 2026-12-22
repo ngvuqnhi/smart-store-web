@@ -231,7 +231,8 @@ public class CatalogService {
             order = Comparator.comparing((Entry e) -> offers.get(e.id()).price(), Comparator.nullsLast(prices))
                     .thenComparing(FEATURED);
         }
-        // Mỗi model một thẻ: sản phẩm có chào bán tốt nhất của nhà bán trong model (có giá, máy mới), không lấy tin chưa
+        // Mỗi model một thẻ: sản phẩm có chào bán tốt nhất của nhà bán trong model (có giá, máy mới), không lấy tin
+        // chưa
         // có giá hay máy trưng bày khi cùng model có tin tốt hơn; rồi mới xếp theo thứ tự đã chọn.
         Map<Object, Entry> perModel = new HashMap<>();
         for (Entry e : candidates.stream()
@@ -264,12 +265,76 @@ public class CatalogService {
      */
     public CatalogFacets facets(String query, String category, CatalogFilter filters) {
         List<Entry> entries = search.find(search.query(query), category, e -> true);
+        // Số của mỗi lựa chọn tính trên kết quả của các bộ lọc đang chọn khác (kể cả nhà bán, khoảng giá), như danh
+        // sách
+        // sẽ ra khi chọn thêm lựa chọn đó.
+        Map<CatalogFilter, List<Entry>> narrowed = new HashMap<>();
+        Function<String, List<Entry>> byFilter =
+                key -> narrowed.computeIfAbsent(filters.without(key), f -> narrowed(entries, f));
+        Function<String, List<Entry>> entriesFor = byFilter;
+        Function<Entry, List<String>> suppliersOf = CatalogFiltering::suppliers;
+        if (filters.minPrice() != null || filters.maxPrice() != null) {
+            // Đang lọc giá: chọn một nhà bán thì giá xét là giá chào bán của nhà bán đó, nên đếm theo từng nhà bán.
+            CatalogFilter anyPrice = new CatalogFilter(
+                            filters.brand(),
+                            filters.ram(),
+                            filters.storage(),
+                            filters.cpu(),
+                            filters.gpu(),
+                            null,
+                            null,
+                            null)
+                    .withTraits(filters.traits());
+            List<Entry> unpriced = narrowed(entries, anyPrice);
+            Map<String, Set<String>> pricedAt = new HashMap<>();
+            for (Supplier supplier : suppliers()) {
+                CatalogFilter atSupplier = new CatalogFilter(
+                                filters.brand(),
+                                filters.ram(),
+                                filters.storage(),
+                                filters.cpu(),
+                                filters.gpu(),
+                                supplier.id(),
+                                filters.minPrice(),
+                                filters.maxPrice())
+                        .withTraits(filters.traits());
+                for (Entry e : narrowed(unpriced, atSupplier))
+                    pricedAt.computeIfAbsent(e.id(), k -> new HashSet<>()).add(supplier.id());
+            }
+            entriesFor = key -> key.equals(FilterProfiles.SUPPLIER) ? unpriced : byFilter.apply(key);
+            suppliersOf = e -> List.copyOf(pricedAt.getOrDefault(e.id(), Set.of()));
+        }
         return CatalogFiltering.facets(
-                entries,
+                entriesFor,
+                suppliersOf,
                 CatalogFiltering.profileFor(index.get(), category, entries),
                 filters,
                 brands().stream().collect(Collectors.toMap(Brand::code, Brand::name, (a, b) -> a)),
                 suppliers().stream().collect(Collectors.toMap(Supplier::id, Supplier::name, (a, b) -> a)));
+    }
+
+    /** Sản phẩm thỏa bộ lọc như trang danh sách: lọc theo nhà bán thì xét giá chào bán hiện tại của nhà bán đó. */
+    private List<Entry> narrowed(List<Entry> entries, CatalogFilter filters) {
+        List<Entry> matching = entries.stream()
+                .filter(e -> CatalogFiltering.matches(e, filters))
+                .toList();
+        if (filters.supplier().isEmpty())
+            return matching.stream()
+                    .filter(e -> filters.acceptsPrice(e.shownPrice()))
+                    .toList();
+        Long retailer = CatalogRepository.key(filters.supplier());
+        if (retailer == null) return List.of();
+        List<Long> keys = matching.stream()
+                .filter(e -> e.soldBy(retailer))
+                .map(Entry::key)
+                .toList();
+        Snapshot s = index.get();
+        Set<String> offered = new HashSet<>();
+        for (int start = 0; start < keys.size(); start += SQL_BATCH)
+            for (Offer offer :
+                    catalog.retailerOffers(retailer, keys.subList(start, Math.min(start + SQL_BATCH, keys.size()))))
+                if (s.current(offer) && filters.acceptsPrice(offer.price())) offered.add(offer.productId());
+        return matching.stream().filter(e -> offered.contains(e.id())).toList();
     }
 
     public List<ProductCard> featured(int limit) {
@@ -399,7 +464,9 @@ public class CatalogService {
         Map<Long, List<Offer>> byProduct = new HashMap<>();
         for (Offer o : catalog.offersOfProducts(keys)) {
             if (!o.active() || !s.current(o) || byListing.putIfAbsent(o.id(), o) != null) continue;
-            byProduct.computeIfAbsent(Long.valueOf(o.productId()), k -> new ArrayList<>()).add(o);
+            byProduct
+                    .computeIfAbsent(Long.valueOf(o.productId()), k -> new ArrayList<>())
+                    .add(o);
         }
         Map<String, Offer> best = new HashMap<>();
         for (Entry e : entries) {
@@ -447,7 +514,9 @@ public class CatalogService {
         Set<String> seen = new HashSet<>();
         for (Offer o : catalog.offersOfProducts(keys)) {
             if (!o.active() || !s.current(o) || !seen.add(o.id())) continue;
-            byProduct.computeIfAbsent(Long.valueOf(o.productId()), k -> new ArrayList<>()).add(o);
+            byProduct
+                    .computeIfAbsent(Long.valueOf(o.productId()), k -> new ArrayList<>())
+                    .add(o);
         }
         return byProduct;
     }
@@ -490,6 +559,21 @@ public class CatalogService {
     public boolean productExists(String id) {
         Long key = CatalogRepository.key(id);
         return key != null && index.get().byKey().containsKey(key);
+    }
+
+    /**
+     * Các mã cùng model đã gộp so giá với sản phẩm (gồm chính nó): mở từ nhà bán nào cũng là một sản phẩm khi lưu yêu
+     * thích hay so sánh. Mã lạ trả về chính nó.
+     */
+    public List<String> sameModelIds(String id) {
+        Long key = CatalogRepository.key(id);
+        if (key == null) return List.of(id);
+        Snapshot s = index.get();
+        long resolved = s.resolve(key);
+        if (!s.byKey().containsKey(resolved)) return List.of(id);
+        List<String> ids = new ArrayList<>(List.of(Long.toString(resolved)));
+        for (Long member : s.sameModel(resolved)) if (member != resolved) ids.add(Long.toString(member));
+        return ids;
     }
 
     /** Mã chuẩn để lưu: sản phẩm không còn nơi bán mà có sản phẩm mới cùng link thì lưu mã sản phẩm mới. */

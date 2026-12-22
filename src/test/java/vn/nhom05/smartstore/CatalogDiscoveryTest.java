@@ -31,8 +31,7 @@ class CatalogDiscoveryTest {
 
     @Test
     void variantsHaveSeparateCardsLinksPricesAndOffers() throws Exception {
-        var cards = catalog.page("Dell Latitude 7420", "", "price-asc", 0, 24)
-                .items();
+        var cards = catalog.page("Dell Latitude 7420", "", "price-asc", 0, 24).items();
         assertThat(cards).hasSize(2);
         assertThat(cards).allSatisfy(c -> assertThat(c.variantCount()).isEqualTo(2));
         var first = catalog.product(cards.getFirst().id());
@@ -92,6 +91,35 @@ class CatalogDiscoveryTest {
     }
 
     @Test
+    void optionCountsMatchTheResultsAfterPickingThemWithOtherFiltersOn() {
+        for (var supplier : catalog.suppliers()) {
+            CatalogFilter bySupplier = new CatalogFilter(null, null, null, null, null, supplier.id(), null, null);
+            for (var facet : catalog.facets("", "2", bySupplier).facets()) {
+                if (!facet.key().equals("ram") && !facet.key().equals("brand")) continue;
+                for (var option : facet.options()) {
+                    CatalogFilter picked = facet.key().equals("ram")
+                            ? new CatalogFilter(
+                                    null, Integer.valueOf(option.value()), null, null, null, supplier.id(), null, null)
+                            : new CatalogFilter(option.value(), null, null, null, null, supplier.id(), null, null);
+                    assertThat(catalog.page("", "2", "featured", 0, 100, picked).total())
+                            .as("%s=%s ở %s", facet.key(), option.value(), supplier.name())
+                            .isEqualTo(option.count());
+                }
+            }
+        }
+        // Giá chọn cùng nhà bán: đếm theo giá chào bán của nhà bán đó như danh sách.
+        var supplier = catalog.suppliers().getFirst();
+        CatalogFilter cheap =
+                new CatalogFilter(null, null, null, null, null, supplier.id(), null, new BigDecimal("30000000"));
+        long total = catalog.page("", "2", "featured", 0, 100, cheap).total();
+        assertThat(catalog.facets("", "2", cheap).facets())
+                .filteredOn(f -> f.key().equals("ram"))
+                .allSatisfy(f -> assertThat(
+                                f.options().stream().mapToLong(o -> o.count()).sum())
+                        .isGreaterThanOrEqualTo(total > 0 ? 1 : 0));
+    }
+
+    @Test
     void eachCategoryGetsItsOwnFilters() throws Exception {
         mvc.perform(get("/api/v1/products/filters").param("category", "18"))
                 .andExpect(status().isOk())
@@ -118,8 +146,7 @@ class CatalogDiscoveryTest {
     void searchToleratesTyposAndUnitSpacing() throws Exception {
         long exact = catalog.page("Dell Latitude", "", "featured", 0, 24).total();
         assertThat(exact).isPositive();
-        assertThat(catalog.page("Dell Latitdue", "", "featured", 0, 24).total())
-                .isEqualTo(exact);
+        assertThat(catalog.page("Dell Latitdue", "", "featured", 0, 24).total()).isEqualTo(exact);
         assertThat(catalog.correctedQuery("Dell Latitdue")).isEqualTo("Dell latitude");
         assertThat(catalog.correctedQuery("Dell Latitude")).isNull();
         assertThat(catalog.page("Kingston 32 GB", "", "featured", 0, 24).items())

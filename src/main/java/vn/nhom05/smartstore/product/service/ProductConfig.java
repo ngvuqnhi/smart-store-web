@@ -140,6 +140,14 @@ record ProductConfig(
             "(?<![\\d.x])(\\d{2,4}gb|\\d(?:\\.\\d)?tb)\\s*(?:ssd|hdd|emmc|nvme|pcie|ufs|m\\.2)|(?<![\\d.x])(\\d(?:\\.\\d)?tb)");
     private static final Pattern GPU_MEMORY = Pattern.compile(
             "(?:rtx|gtx|quadro|radeon|\\barc|\\bmx|\\brx)\\s*[a-z]*\\s*\\d{3,4}[a-z]*(?:\\s*(?:ti|super|xt))?\\s*\\d{1,2}gb|\\d{1,2}gb\\s*(?:gddr|vram)");
+    /** Thanh RAM bán lẻ: "RAM PC Corsair 64GB (2 x 32GB) DDR5"; dung lượng là RAM, không có lưu trữ. */
+    private static final Pattern RAM_MODULE = Pattern.compile("^(?:kit\\s+|bo nho\\s+)?ram\\b");
+    /** Bộ nhiều thanh "2 x 32GB", "2x16GB": tổng dung lượng là số thanh nhân dung lượng mỗi thanh. */
+    private static final Pattern KIT = Pattern.compile("(?<![\\d.])(\\d)\\s*x\\s*(\\d{1,3})gb");
+    /** Dung lượng nâng cấp tối đa ("hỗ trợ tối đa 64GB", "Up to 4TB") không phải dung lượng đang có. */
+    private static final Pattern UPGRADE_LIMIT = Pattern.compile(
+            "(?:toi da|max(?:imum)?|up to|len (?:den|toi))\\s*:?\\s*(?:\\d\\s*x\\s*)?\\d{1,4}(?:\\.\\d)?(?:gb|tb)");
+
     private static final Pattern BARE_ITEM = Pattern.compile("^(\\d{1,4})(gb|gd\\d|g|tb)$");
     private static final Pattern COMPUTER = Pattern.compile(
             "\\b(?:may tinh(?! bang)|pc|laptop|macbook|imac|mac mini|mac studio|workstation|server|may chu)\\b");
@@ -149,7 +157,7 @@ record ProductConfig(
             Pattern.compile("\\b(?:core\\s*)?ultra\\s*([579])[\\s-]*(\\d{3}[a-z]{0,2})\\b"),
             Pattern.compile("\\bcore\\s*([357])[\\s-]*(\\d{3}[a-z]{0,2})\\b"),
             Pattern.compile("\\bryzen\\s*ai\\s*([579])\\s*(?:hx\\s*)?(\\d{3}[a-z]{0,2})\\b"),
-            Pattern.compile("\\b(?:ryzen|r)\\s*([3579])\\s*(?:ai\\s*)?(?:pro\\s*)?(\\d{3,4}[a-z]{0,3})\\b"));
+            Pattern.compile("\\b(?:ryzen|r)\\s*([3579])\\s*(?:ai\\s*)?(?:pro\\s*)?(\\d{3,4}(?:x3d|[a-z]{0,3}))\\b"));
     private static final String[] CPU_PREFIX = {"i", "ultra", "core", "rai", "r"};
     private static final Pattern CPU_CODE = Pattern.compile("(i|ultra|core|rai|r)(\\d)-(.+)");
     private static final Pattern MAC = Pattern.compile(
@@ -165,16 +173,29 @@ record ProductConfig(
     }
 
     static ProductConfig of(String compactName, Map<String, String> specs) {
-        Integer ram = fromSpec(specs.get("ram"));
-        Integer storage = fromSpec(specs.get("storage"));
+        Integer ram = fromSpec(specs.get("ram"), true);
+        Integer storage = fromSpec(specs.get("storage"), false);
         String name = GPU_MEMORY.matcher(compactName).replaceAll(" ");
+        if (RAM_MODULE.matcher(name).find()) {
+            // Tên thanh RAM ghi tổng và cách chia thanh: "64GB (2 x 32GB)" là 64 GB RAM, không phải RAM 32 + lưu trữ
+            // 64.
+            if (ram == null) {
+                Matcher kit = KIT.matcher(name);
+                ram = kit.find()
+                        ? Integer.valueOf(Integer.parseInt(kit.group(1)) * Integer.parseInt(kit.group(2)))
+                        : numbers(name).stream().findFirst().orElse(null);
+            }
+            return new ProductConfig(ram, null, null, null, null, null, color(compactName));
+        }
         if (ram == null) ram = single(marked(RAM_MARKED, name));
         if (storage == null) storage = single(marked(STORAGE_MARKED, name));
         if (ram == null || storage == null) {
             List<Integer> bare = configurationList(name);
             // Một dung lượng lẻ từ 64 GB ("USB DTXS/128GB", "iPad Mini (128Gb/ Midnight)") là bộ nhớ lưu trữ; ở máy
             // tính ("PC (Core Ultra 9 285K/Z890/64GB/RTX 5090)") vẫn là RAM.
-            boolean lone = bare.size() == 1 && bare.getFirst() >= 64 && !COMPUTER.matcher(name).find();
+            boolean lone = bare.size() == 1
+                    && bare.getFirst() >= 64
+                    && !COMPUTER.matcher(name).find();
             if (ram == null && !bare.isEmpty() && bare.getFirst() <= 128 && !lone) ram = bare.getFirst();
             if (storage == null && bare.size() > 1 && bare.get(1) >= 64) storage = bare.get(1);
             if (storage == null && lone) storage = bare.getFirst();
@@ -298,12 +319,21 @@ record ProductConfig(
         return a != null && b != null && !a.equals(b);
     }
 
-    private static Integer fromSpec(String joined) {
+    /**
+     * Dung lượng đầu tiên của mỗi dòng thông số, bỏ phần "tối đa"/"up to". RAM ghi dạng bộ ("Corsair 2 x 64GB
+     * DDR5") lấy tổng các thanh.
+     */
+    private static Integer fromSpec(String joined, boolean ram) {
         if (joined == null || joined.isBlank()) return null;
         Set<Integer> values = new LinkedHashSet<>();
         for (String line : joined.split("\\s*\\|\\s*")) {
-            Matcher m = NUMBER.matcher(line);
-            if (m.find()) values.add(gb(m.group(1), m.group(2)));
+            String current = UPGRADE_LIMIT.matcher(line).replaceAll(" ");
+            Matcher m = NUMBER.matcher(current);
+            boolean number = m.find();
+            Matcher kit = KIT.matcher(current);
+            if (ram && kit.find() && (!number || kit.start() < m.start()))
+                values.add(Integer.parseInt(kit.group(1)) * Integer.parseInt(kit.group(2)));
+            else if (number) values.add(gb(m.group(1), m.group(2)));
         }
         return single(values);
     }
@@ -355,6 +385,16 @@ record ProductConfig(
         Matcher m = NUMBER.matcher(name);
         while (m.find()) values.add(gb(m.group(1), m.group(2)));
         return values;
+    }
+
+    /** Khoảng cỡ ("Từ 6.7" đến < 7"") hay hai màn hình ("Trong 7.6 inches - Ngoài 5.4 inches") thì bỏ trống. */
+    private static final Pattern SCREEN_RANGE = Pattern.compile("\\b(?:tu|den|duoi|tren|khoang|trong|ngoai)\\b|[<>]");
+
+    static Double screenOfSpec(String compactSpec) {
+        if (compactSpec == null
+                || compactSpec.isBlank()
+                || SCREEN_RANGE.matcher(compactSpec).find()) return null;
+        return screen(compactSpec);
     }
 
     private static Double screen(String name) {

@@ -13,7 +13,7 @@ function heartPage(user = customer, saved = ['p1']) {
         html: cardsHtml,
         user,
         route: r => {
-            if (r.path === '/api/v1/favorites/ids') return json(200, ids);
+            if (r.path === '/api/v1/favorites/state') return json(200, {count: ids.length, ids});
             const match = r.path.match(/^\/api\/v1\/favorites\/(\w+)$/);
             if (match && r.method === 'PUT') {
                 if (!ids.includes(match[1])) ids.push(match[1]);
@@ -85,7 +85,7 @@ function favoritesPage() {
         user: customer,
         url: 'http://localhost/favorites',
         route: r => {
-            if (r.path === '/api/v1/favorites/ids') return json(200, ids);
+            if (r.path === '/api/v1/favorites/state') return json(200, {count: ids.length, ids});
             if (r.method === 'DELETE') {
                 ids = ids.filter(id => '/api/v1/favorites/' + id !== r.path);
                 return json(200, {favorite: false, count: ids.length});
@@ -129,6 +129,42 @@ test('đổi kiểu sắp xếp thì gửi form để server sắp lại danh s�
         sort.value = 'name';
         sort.dispatchEvent(new page.window.Event('change', {bubbles: true}));
         assert.equal(submitted, 1);
+    } finally {
+        page.close();
+    }
+});
+
+test('cùng model ở nhà bán khác: lưu một mã thì nút của mã cùng model cũng bật, số trên header vẫn là 1', async () => {
+    let saved = [];
+    const page = load({
+        html: cardsHtml,
+        user: customer,
+        route: r => {
+            if (r.path === '/api/v1/favorites/state') return json(200, {count: saved.length, ids: saved});
+            if (r.path === '/api/v1/favorites/p1' && r.method === 'PUT') {
+                saved = ['p1'];
+                return json(200, {productId: 'p1', favorite: true, count: 1, sameModel: ['p1', 'p2']});
+            }
+            if (r.path === '/api/v1/favorites/p2' && r.method === 'DELETE') {
+                saved = [];
+                return json(200, {productId: 'p2', favorite: false, count: 0, sameModel: ['p1', 'p2']});
+            }
+            return undefined;
+        },
+        scripts: ['favorites.js'],
+    });
+    const button = id => page.document.querySelector(`[data-favorite="${id}"]`);
+    const badge = page.document.querySelector('[data-favorites-count]');
+    try {
+        await settle();
+        button('p1').click();
+        await until(() => button('p2').getAttribute('aria-pressed') === 'true');
+        assert.equal(button('p1').getAttribute('aria-pressed'), 'true');
+        assert.equal(badge.textContent, '1');
+        button('p2').click();
+        await until(() => button('p1').getAttribute('aria-pressed') === 'false');
+        assert.equal(button('p2').getAttribute('aria-pressed'), 'false');
+        assert.equal(badge.hidden, true);
     } finally {
         page.close();
     }

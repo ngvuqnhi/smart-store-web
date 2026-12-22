@@ -74,4 +74,33 @@ class ProductTraitsTest {
         assertThat(ProductTraits.cpuLineLabel("apple-m4-pro")).isEqualTo("Apple M4 PRO");
         assertThat(ProductTraits.cpuLineLabel("ultra-7")).isEqualTo("Core Ultra 7");
     }
+
+    @Test
+    void modelCodesAndSpellingVariantsDoNotMisreadTraits() {
+        // "-HD-" là mã máy ViewSonic (màn Full HD), không phải độ phân giải HD.
+        assertThat(traits("Màn hình ViewSonic VX2425-HD-PRO 24 inch IPS 180Hz", "Màn hình"))
+                .doesNotContainEntry("resolution", "hd");
+        assertThat(traits("Màn hình Dell 22 inch HD+ 1366x768", "Màn hình")).containsEntry("resolution", "hd");
+        assertThat(traits("Tivi TCL Mini-LED 4K 65 inch 65C755", "Tivi")).containsEntry("panel", "mini-led");
+        assertThat(traits("Bo mạch chủ ASUS ROG STRIX X870E-E GAMING WIFI", "Bo mạch chủ"))
+                .containsEntry("chipset", "x870e");
+        assertThat(traits("Mainboard MSI B650EM GAMING", "Bo mạch chủ"))
+                .containsEntry("chipset", "b650e")
+                .containsEntry("formFactor", "m-atx");
+        assertThat(traits("Mainboard Gigabyte B760M DS3H DDR4", "Bo mạch chủ"))
+                .containsEntry("chipset", "b760")
+                .containsEntry("formFactor", "m-atx");
+    }
+
+    @Test
+    void screenSizeFallsBackToTheSpecWhenTheNameHasNone() {
+        String name = "Lenovo Idea Tab Wifi 8GB 128GB ZAFR0366VN - Kèm bút, ốp lưng";
+        ProductConfig config = ProductConfig.of(SpecMatch.compact(name), Map.of());
+        assertThat(ProductTraits.of(name, "Máy tính bảng", config, null, "11 inches"))
+                .containsEntry("screen", "11");
+        assertThat(ProductTraits.of(name, "Máy tính bảng", config, null, SpecMatch.compact("Từ 10 đến 11 inch")))
+                .doesNotContainKey("screen");
+        assertThat(ProductTraits.of(name, "Điện thoại", config, null, "trong 7.6 inches - ngoai 5.4 inches"))
+                .doesNotContainKey("screen");
+    }
 }

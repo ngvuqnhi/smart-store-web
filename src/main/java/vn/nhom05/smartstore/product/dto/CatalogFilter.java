@@ -97,6 +97,22 @@ public record CatalogFilter(
         };
     }
 
+    /** Bộ lọc như cũ nhưng bỏ chọn {@code key}: đếm số model của từng lựa chọn trong bộ lọc đó. */
+    public CatalogFilter without(String key) {
+        Map<String, String> otherTraits = new LinkedHashMap<>(traits);
+        otherTraits.remove(key);
+        return new CatalogFilter(
+                key.equals("brand") ? null : brand,
+                key.equals("ram") ? null : ram,
+                key.equals("storage") ? null : storage,
+                key.equals("cpu") ? null : cpu,
+                key.equals("gpu") ? null : gpu,
+                key.equals("supplier") ? null : supplier,
+                minPrice,
+                maxPrice,
+                otherTraits);
+    }
+
     public int activeCount() {
         int count = traits.size();
         for (String value : new String[] {brand, cpu, gpu, supplier}) if (!value.isEmpty()) count++;

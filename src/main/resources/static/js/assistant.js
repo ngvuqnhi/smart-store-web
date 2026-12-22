@@ -240,6 +240,11 @@
             } catch (error) {
                 if (error.status === 404 || error.status === 401) {
                     stopPending();
+                    if (error.status === 401 && current === id) {
+                        note(
+                            'Phiên đăng nhập đã hết nên chưa xem được câu trả lời. Bạn đăng nhập lại để xem tiếp nhé.',
+                        );
+                    }
                     return;
                 }
             }

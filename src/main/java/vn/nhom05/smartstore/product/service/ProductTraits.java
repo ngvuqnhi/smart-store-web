@@ -178,8 +178,9 @@ final class ProductTraits {
             rule("4k", "(?<![\\d.,])4k\\b|\\buhd\\b|3840\\s*x\\s*2160|2160p"),
             rule("wqhd", "\\bu?wqhd\\b|3440\\s*x\\s*1440"),
             rule("2k", "(?<![\\d.,])2k\\b|\\bqhd\\b|2560\\s*x\\s*1440|1440p"),
-            rule("fhd", "\\bfhd\\b|full\\s*hd|1920\\s*x\\s*1080|1080p"),
-            rule("hd", "\\bhd\\b|1366\\s*x\\s*768|1280\\s*x\\s*720|720p"));
+            // "HD" dính gạch nối là một phần mã máy (ViewSonic VX2425-HD-PRO là màn Full HD), không phải độ phân giải.
+            rule("fhd", "(?<![\\w-])fhd\\+?(?![\\w-])|full\\s*hd|1920\\s*x\\s*1080|1080p"),
+            rule("hd", "(?<![\\w-])hd\\+?(?![\\w-])|1366\\s*x\\s*768|1280\\s*x\\s*720|720p"));
     static final Map<String, String> RESOLUTION_LABELS = labels(
             "hd",
             "HD",
@@ -198,7 +199,7 @@ final class ProductTraits {
 
     private static final List<Rule> PANELS = List.of(
             rule("oled", "\\b(?:qd-?)?oled\\b"),
-            rule("mini-led", "\\bmini ?led\\b|\\bneo qled\\b"),
+            rule("mini-led", "\\bmini[ -]?led\\b|\\bneo qled\\b"),
             rule("qled", "\\bqled\\b|\\bqned\\b"),
             rule("nanocell", "\\bnanocell\\b"),
             rule("ips", "\\bips\\b"),
@@ -266,6 +267,15 @@ final class ProductTraits {
 
     /** Thuộc tính của một sản phẩm. {@code categoryName} là tên danh mục đã đổi sang tiếng Việt. */
     static Map<String, String> of(String name, String categoryName, ProductConfig config, String gpu) {
+        return of(name, categoryName, config, gpu, null);
+    }
+
+    /**
+     * {@code screenSpec} là thông số "Kích thước màn hình" (đã thu gọn, nhiều dòng nối " | "), chỉ dùng khi tên không
+     * ghi inch: "Lenovo Idea Tab 8GB 128GB" có thông số "11 inches".
+     */
+    static Map<String, String> of(
+            String name, String categoryName, ProductConfig config, String gpu, String screenSpec) {
         String text = normalize(name);
         Map<String, String> traits = new HashMap<>();
         String kind = kind(text);
@@ -279,7 +289,8 @@ final class ProductTraits {
         put(traits, CPU, config.cpu());
         put(traits, CPU_LINE, cpuLine(config.cpu()));
         put(traits, GPU, gpu);
-        put(traits, SCREEN, config.screenInch() == null ? null : ProductConfig.inches(config.screenInch()));
+        Double screen = config.screenInch() != null ? config.screenInch() : ProductConfig.screenOfSpec(screenSpec);
+        put(traits, SCREEN, screen == null ? null : ProductConfig.inches(screen));
         put(traits, NETWORK, config.network());
         put(traits, WATCH_SIZE, config.caseMm() == null ? null : config.caseMm().toString());
         put(traits, RESOLUTION, first(RESOLUTIONS, text));
@@ -295,10 +306,14 @@ final class ProductTraits {
         if ("mainboard".equals(kind)) {
             Matcher m = CHIPSETS.matcher(text);
             if (m.find()) {
-                put(traits, CHIPSET, m.group(1));
-                // "B760M" là bo Micro-ATX, "B760I" là Mini-ITX khi tên không ghi kích cỡ.
-                if (!traits.containsKey(FORM_FACTOR) && m.group(2).startsWith("m")) put(traits, FORM_FACTOR, "m-atx");
-                if (!traits.containsKey(FORM_FACTOR) && m.group(2).startsWith("i")) put(traits, FORM_FACTOR, "itx");
+                // Hậu tố "E" là chipset khác (X870E, B650E); sau đó mới là kích cỡ bo: "B760M" Micro-ATX, "B760I"
+                // Mini-ITX khi tên không ghi kích cỡ.
+                String suffix = m.group(2);
+                boolean extreme = suffix.startsWith("e");
+                put(traits, CHIPSET, m.group(1) + (extreme ? "e" : ""));
+                String size = extreme ? suffix.substring(1) : suffix;
+                if (!traits.containsKey(FORM_FACTOR) && size.startsWith("m")) put(traits, FORM_FACTOR, "m-atx");
+                if (!traits.containsKey(FORM_FACTOR) && size.startsWith("i")) put(traits, FORM_FACTOR, "itx");
             }
         }
         Matcher ram = RAM_TYPES.matcher(text);

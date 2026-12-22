@@ -251,7 +251,10 @@ public class CatalogIndex {
                     .count();
         }
 
+        /** Ảnh của chính sản phẩm trước; chưa có mới mượn ảnh sản phẩm cùng model. */
         public String imageOfModel(long productKey) {
+            Entry own = byKey.get(productKey);
+            if (own != null && own.imageUrl() != null) return own.imageUrl();
             for (Long member : sameModel(productKey)) {
                 Entry e = byKey.get(member);
                 if (e != null && e.imageUrl() != null) return e.imageUrl();
@@ -402,8 +405,8 @@ public class CatalogIndex {
     }
 
     private Map<Long, Map<String, String>> filterSpecs() {
-        List<String> names = Stream.concat(
-                        SpecMatch.SPEC_NAMES.values().stream(), SpecMatch.LABEL_SPECS.values().stream())
+        List<String> names = Stream.of(SpecMatch.SPEC_NAMES, SpecMatch.LABEL_SPECS, SpecMatch.TRAIT_SPECS)
+                .flatMap(specs -> specs.values().stream())
                 .flatMap(List::stream)
                 .toList();
         Map<Long, Map<String, String>> specs = new HashMap<>();
@@ -454,6 +457,7 @@ public class CatalogIndex {
                         row.name(),
                         category == null ? null : CatalogLabels.categoryName(category.code(), category.name()),
                         config,
-                        ProductFamilies.gpu(row.name())));
+                        ProductFamilies.gpu(row.name()),
+                        specs.get("screen")));
     }
 }

@@ -3,6 +3,8 @@ package vn.nhom05.smartstore.chatbot.service;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -18,6 +20,10 @@ import vn.nhom05.smartstore.product.service.CatalogService;
 
 @Service
 public class ChatService {
+    /** Câu ghi vào hội thoại khi trợ lý lỗi hoặc quá thời gian chờ. */
+    static final String FAILED_REPLY = "Trợ lý chưa trả lời được câu này. Bạn gửi lại câu hỏi nhé.";
+
+    private static final Logger log = LoggerFactory.getLogger(ChatService.class);
 
     private final ChatRepository chats;
     private final ChatProvider provider;
@@ -50,9 +56,7 @@ public class ChatService {
     public List<ChatMessage> send(UUID userId, UUID conversationId, String content) {
         transaction.execute(status -> append(userId, conversationId, "USER", content, null, List.of(), null));
         // Gọi provider ngoài transaction để không giữ kết nối database trong lúc chờ phản hồi.
-        var reply = provider.reply(userId, conversationId, content);
-        if (reply == null || reply.content() == null || reply.content().isBlank())
-            throw new ApiException(HttpStatus.BAD_GATEWAY, "Trợ lý chưa trả lời được. Hãy thử lại.");
+        var reply = replyOrRecordFailure(userId, conversationId, content);
         List<String> productIds =
                 reply.productIds() == null ? List.of() : List.copyOf(new LinkedHashSet<>(reply.productIds()));
         AssistantDetails extra = reply.details() == null ? null : withCatalogIds(reply.details());
@@ -65,6 +69,35 @@ public class ChatService {
                 catalog.knownProducts(productIds),
                 extra));
         return chats.messages(conversationId);
+    }
+
+    /**
+     * Trợ lý lỗi hoặc trả lời rỗng thì vẫn ghi một câu báo lỗi vào hội thoại rồi báo lỗi như cũ: người đã rời trang
+     * quay lại thấy lỗi và gửi lại được, thay vì chỉ thấy câu hỏi đang chờ mãi.
+     */
+    private ChatProvider.Reply replyOrRecordFailure(UUID userId, UUID conversationId, String content) {
+        ChatProvider.Reply reply;
+        try {
+            reply = provider.reply(userId, conversationId, content);
+        } catch (RuntimeException e) {
+            recordFailure(userId, conversationId);
+            throw e;
+        }
+        if (reply == null || reply.content() == null || reply.content().isBlank()) {
+            recordFailure(userId, conversationId);
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "Trợ lý chưa trả lời được. Hãy thử lại.");
+        }
+        return reply;
+    }
+
+    private void recordFailure(UUID userId, UUID conversationId) {
+        try {
+            transaction.execute(
+                    status -> append(userId, conversationId, "ASSISTANT", FAILED_REPLY, null, List.of(), null));
+        } catch (RuntimeException e) {
+            // Hội thoại đã bị xóa trong lúc chờ: không còn chỗ ghi, giữ nguyên lỗi gốc.
+            log.debug("Không ghi được câu báo lỗi của trợ lý: {}", e.getMessage());
+        }
     }
 
     /** Đổi khoá Gold của AI sang mã sản phẩm, mã tin đăng của web để mở trang, lưu yêu thích, thêm vào giỏ. */

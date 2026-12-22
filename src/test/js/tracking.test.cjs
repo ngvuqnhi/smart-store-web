@@ -91,3 +91,18 @@ test('người dùng tạm dừng ghi nhận thì không gửi sự kiện nào'
         page.close();
     }
 });
+
+test('trang so sánh ghi cả danh sách ids để lịch sử mở lại đúng bảng', async () => {
+    const page = load({
+        url: 'http://localhost/compare?ids=49151,59865,69570&utm=x',
+        scripts: ['tracking.js'],
+        route: r => r.path === '/api/v1/events' && json(200, {acceptedIds: r.body.events.map(e => e.id)}),
+    });
+    try {
+        await until(() => eventPosts(page.requests).length === 1);
+        const [event] = eventPosts(page.requests)[0].body.events;
+        assert.equal(event.path, '/compare?ids=49151,59865,69570');
+    } finally {
+        page.close();
+    }
+});

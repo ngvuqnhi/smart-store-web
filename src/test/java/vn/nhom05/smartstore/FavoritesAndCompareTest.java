@@ -76,10 +76,7 @@ class FavoritesAndCompareTest {
     }
 
     String productId(String query) {
-        return catalog.page(query, "", "featured", 0, 1)
-                .items()
-                .getFirst()
-                .id();
+        return catalog.page(query, "", "featured", 0, 1).items().getFirst().id();
     }
 
     @Test
@@ -182,6 +179,32 @@ class FavoritesAndCompareTest {
                 .getContentAsString();
         assertThat(recent.indexOf("data-favorite=\"999999999\""))
                 .isLessThan(recent.indexOf("data-favorite=\"" + laptop + "\""));
+    }
+
+    @Test
+    void sameModelFromAnotherRetailerIsOneFavoriteAndOneCompareColumn() throws Exception {
+        // 201 (CellphoneS) và 202 (Phúc Anh) là cùng một Asus TUF FA607NUQ đã gộp so giá.
+        assertThat(catalog.sameModelIds("201")).containsExactlyInAnyOrder("201", "202");
+        Login a = customer();
+        mvc.perform(put("/api/v1/favorites/201").session(a.session()).with(csrf()))
+                .andExpect(jsonPath("$.count").value(1))
+                .andExpect(jsonPath("$.sameModel.length()").value(2));
+        mvc.perform(get("/api/v1/favorites/state").session(a.session()))
+                .andExpect(jsonPath("$.count").value(1))
+                .andExpect(jsonPath("$.ids.length()").value(2));
+        mvc.perform(put("/api/v1/favorites/202").session(a.session()).with(csrf()))
+                .andExpect(jsonPath("$.favorite").value(true))
+                .andExpect(jsonPath("$.count").value(1));
+        mvc.perform(get("/api/v1/favorites").session(a.session()))
+                .andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(delete("/api/v1/favorites/202").session(a.session()).with(csrf()))
+                .andExpect(jsonPath("$.favorite").value(false))
+                .andExpect(jsonPath("$.count").value(0));
+
+        Comparison comparison = catalog.compare(java.util.List.of("201", "202"));
+        assertThat(comparison.products()).singleElement().satisfies(c -> assertThat(c.id())
+                .isEqualTo("201"));
+        assertThat(comparison.products().getFirst().retailerCount()).isEqualTo(2);
     }
 
     @Test

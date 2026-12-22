@@ -131,13 +131,13 @@
                             <span th:replace="~{fragments/catalog :: freshness(${own})}"></span
                             ><span class="freshness-explanation" th:text="${own.freshness().detail}"></span>
                         </p>
-                        <p th:if="${own.crawledLabel() != null or product.offers.size() > 1}">
+                        <p th:if="${own.crawledLabel() != null or product.retailerCount() > 1}">
                             <th:block th:if="${own.crawledLabel() != null}"
                                 >Ghi nhận <span th:text="${own.crawledLabel()}"></span
                             ></th:block>
-                            <th:block th:if="${product.offers.size() > 1}"
+                            <th:block th:if="${product.retailerCount() > 1}"
                                 ><th:block th:if="${own.crawledLabel() != null}"> · </th:block>Có
-                                <span th:text="${product.offers.size()}"></span> nơi bán bên dưới</th:block
+                                <span th:text="${product.retailerCount()}"></span> nơi bán bên dưới</th:block
                             >
                         </p>
                         <p

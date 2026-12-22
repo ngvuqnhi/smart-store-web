@@ -6,7 +6,10 @@
         await api.ready;
         if (api.isAdmin()) return;
         const customer = api.state.user?.role === 'CUSTOMER';
-        let favorites = new Set(customer ? await api.request('/api/v1/favorites/ids') : []);
+        // ids gồm cả mã cùng model với sản phẩm đã lưu (cùng sản phẩm ở nhà bán khác); count là số sản phẩm đã lưu.
+        const saved = customer ? await api.request('/api/v1/favorites/state') : {count: 0, ids: []};
+        let favorites = new Set(saved.ids);
+        let count = saved.count;
         const pending = new Set();
 
         function paint() {
@@ -16,9 +19,9 @@
                 const label = button.querySelector('[data-favorite-label]');
                 if (label) label.textContent = on ? 'Đã yêu thích' : 'Yêu thích';
             }
-            for (const count of document.querySelectorAll('[data-favorites-count]')) {
-                count.textContent = favorites.size;
-                count.hidden = !favorites.size;
+            for (const badge of document.querySelectorAll('[data-favorites-count]')) {
+                badge.textContent = count;
+                badge.hidden = !count;
             }
         }
 
@@ -27,10 +30,15 @@
             pending.add(id);
             const adding = !favorites.has(id);
             try {
-                await api.request('/api/v1/favorites/' + encodeURIComponent(id), {method: adding ? 'PUT' : 'DELETE'});
+                const state = await api.request('/api/v1/favorites/' + encodeURIComponent(id), {
+                    method: adding ? 'PUT' : 'DELETE',
+                });
                 favorites = new Set(favorites);
-                if (adding) favorites.add(id);
-                else favorites.delete(id);
+                for (const same of [id, ...(state?.sameModel ?? [])]) {
+                    if (adding) favorites.add(same);
+                    else favorites.delete(same);
+                }
+                if (typeof state?.count === 'number') count = state.count;
                 paint();
                 window.storeToast?.(adding ? 'Đã lưu vào Yêu thích.' : 'Đã bỏ khỏi Yêu thích.');
                 return adding;

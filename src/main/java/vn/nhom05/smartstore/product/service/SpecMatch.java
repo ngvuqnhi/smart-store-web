@@ -15,6 +15,8 @@ final class SpecMatch {
     /** Thông số chỉ dùng để đặt nhãn phiên bản khi tên không ghi CPU, GPU; không dùng cho bộ lọc hay gom so giá. */
     static final Map<String, List<String>> LABEL_SPECS =
             Map.of("cpu", withCodes("CPU"), "gpu", withCodes("Card đồ họa", "GPU", "Card màn hình", "Chip đồ họa"));
+    /** Thông số chỉ dùng cho bộ lọc kích thước màn hình khi tên không ghi inch; không dùng để gom so giá. */
+    static final Map<String, List<String>> TRAIT_SPECS = Map.of("screen", withCodes("Kích thước màn hình"));
 
     private static final Pattern VALUE = Pattern.compile("(\\d{1,4})(gb|tb)");
 
@@ -50,7 +52,8 @@ final class SpecMatch {
     }
 
     static String filterOf(String specName) {
-        return Stream.concat(SPEC_NAMES.entrySet().stream(), LABEL_SPECS.entrySet().stream())
+        return Stream.of(SPEC_NAMES, LABEL_SPECS, TRAIT_SPECS)
+                .flatMap(specs -> specs.entrySet().stream())
                 .filter(e -> e.getValue().contains(specName))
                 .map(Map.Entry::getKey)
                 .findFirst()

@@ -66,7 +66,8 @@ class ProductConfigTest {
         assertThat(config("Máy tính bảng Apple IPad Mini 8 5G (128Gb/ Midnight)"))
                 .extracting(ProductConfig::ramGb, ProductConfig::storageGb)
                 .containsExactly(null, 128);
-        assertThat(config("Máy tính PAWS AI 07 (Ryzen 9/X870/64GB/RTX 5090)").ramGb()).isEqualTo(64);
+        assertThat(config("Máy tính PAWS AI 07 (Ryzen 9/X870/64GB/RTX 5090)").ramGb())
+                .isEqualTo(64);
     }
 
     @Test
@@ -272,5 +273,48 @@ class ProductConfigTest {
         String unclear = "Laptop Acer Aspire Lite 14 AL14-47P-R0TR";
         assertThat(ProductConfig.partition(List.of(eight, unclear, sixteen, sixteenToo), ProductConfigTest::config))
                 .containsExactlyInAnyOrder(List.of(eight), List.of(sixteen, sixteenToo));
+    }
+
+    @Test
+    void ramKitsAreTheirTotalCapacityAndHaveNoStorage() {
+        ProductConfig kit = config("RAM PC Corsair DOMINATOR TITANIUM RGB 64GB (2 x 32GB) DDR5 6600 MHz");
+        assertThat(kit.ramGb()).isEqualTo(64);
+        assertThat(kit.storageGb()).isNull();
+        assertThat(config("RAM desktop TEAM TED48G3200C2201 (1 x 8GB) DDR4 3200MHz")
+                        .ramGb())
+                .isEqualTo(8);
+        assertThat(config("RAM Kingston Fury Beast DDR5 5600MHz").ramGb()).isNull();
+        assertThat(ProductConfig.of("ram corsair", Map.of("ram", "corsair 2 x 64gb ddr5"))
+                        .ramGb())
+                .isEqualTo(128);
+        assertThat(ProductConfig.of("laptop", Map.of("ram", "64gb (2x32gb)")).ramGb())
+                .isEqualTo(64);
+        assertThat(ProductConfig.of("laptop", Map.of("ram", "32gb (2x16gb) ddr5 5600"))
+                        .ramGb())
+                .isEqualTo(32);
+    }
+
+    @Test
+    void upgradeLimitsInSpecsAreNotTheInstalledCapacity() {
+        // Mini PC chưa lắp RAM: "hỗ trợ tối đa 64GB" không phải RAM 64 GB.
+        assertThat(ProductConfig.of(
+                                "may tinh mini",
+                                Map.of(
+                                        "ram",
+                                        SpecMatch.compact(
+                                                "Hai khe DDR5 SO-DIMM, hỗ trợ tối đa 64GB; cấu hình tiêu chuẩn chưa lắp RAM")))
+                        .ramGb())
+                .isNull();
+        assertThat(ProductConfig.of("laptop", Map.of("storage", SpecMatch.compact("512GB PCIe NVMe SSD (Up to 4TB)")))
+                        .storageGb())
+                .isEqualTo(512);
+    }
+
+    @Test
+    void ryzenX3dIsReadAsTheCpu() {
+        assertThat(config("PC Gaming (Ryzen 7 9800X3D/ 32GB/ 1TB SSD/ RTX 5070)")
+                        .cpu())
+                .isEqualTo("r7-9800x3d");
+        assertThat(ProductConfig.cpuLabel("r7-9800x3d")).isEqualTo("Ryzen 7 9800X3D");
     }
 }

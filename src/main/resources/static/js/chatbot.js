@@ -75,6 +75,8 @@
         }
         // Không còn yêu cầu nào đang chờ trong trang này (đã chuyển trang, tải lại, hoặc mạng chập chờn): hỏi lại
         // server vài giây một lần tới khi có câu trả lời hoặc quá PENDING_LIMIT.
+        const SESSION_ENDED =
+            'Phiên đăng nhập đã hết nên chưa xem được câu trả lời. Bạn đăng nhập lại để xem tiếp nhé.';
         function watch(conversationId) {
             if (watching === conversationId) return;
             watching = conversationId;
@@ -105,6 +107,9 @@
                 } catch (error) {
                     if (error.status === 404 || error.status === 401) {
                         stopPending();
+                        if (error.status === 401 && conversation === conversationId && !fresh) {
+                            log.append(api.element('p', SESSION_ENDED, 'chatbot-note muted'));
+                        }
                         return;
                     }
                 }

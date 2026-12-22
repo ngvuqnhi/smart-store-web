@@ -2,10 +2,12 @@ package vn.nhom05.smartstore.product.service;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import org.springframework.stereotype.Component;
 import vn.nhom05.smartstore.common.Formats;
@@ -22,6 +24,16 @@ import vn.nhom05.smartstore.product.service.CatalogIndex.Entry;
 @Component
 class ProductComparison {
     private static final String MAIN_GROUP = "Cấu hình chính";
+    /** Nhà bán đặt tên khác nhau cho cùng một thông số; so sánh ghép chung một dòng. */
+    private static final Map<String, String> SAME_SPEC = Map.ofEntries(
+            Map.entry("chip do hoa", "card do hoa"),
+            Map.entry("card man hinh", "card do hoa"),
+            Map.entry("gpu", "card do hoa"),
+            Map.entry("dung luong ram", "ram"),
+            Map.entry("bo nho ram", "ram"),
+            Map.entry("bo vi xu ly", "cpu"),
+            Map.entry("vi xu ly", "cpu"),
+            Map.entry("dung luong o cung", "o cung"));
 
     private final CatalogIndex index;
     private final ProductDetails details;
@@ -40,6 +52,20 @@ class ProductComparison {
                     return key == null ? id : Long.toString(key);
                 })
                 .distinct()
+                .toList();
+        // Hai mã cùng model (cùng sản phẩm, khác nhà bán) chỉ chiếm một cột: giá từng nhà bán đã có trong một cột.
+        CatalogIndex.Snapshot s = index.get();
+        Set<Long> seen = new HashSet<>();
+        unique = unique.stream()
+                .filter(id -> {
+                    Long key = CatalogRepository.key(id);
+                    if (key == null) return true;
+                    List<Long> model = s.sameModel(s.resolve(key));
+                    boolean fresh = !seen.contains(key) && model.stream().noneMatch(seen::contains);
+                    seen.addAll(model);
+                    seen.add(key);
+                    return fresh;
+                })
                 .toList();
         List<Product> products = new ArrayList<>();
         List<String> missing = new ArrayList<>();
@@ -70,7 +96,7 @@ class ProductComparison {
                 p.topCategoryName(),
                 p.icon(),
                 p.images().isEmpty() ? null : p.images().getFirst(),
-                p.offers().size(),
+                p.retailerCount(),
                 p.bestOffer(),
                 p.specsFrom());
     }
@@ -92,6 +118,7 @@ class ProductComparison {
             Map<String, String> values = new LinkedHashMap<>();
             for (Spec spec : p.specs()) {
                 String key = SpecGroups.key(spec.name());
+                key = SAME_SPEC.getOrDefault(key, key);
                 if (key.isEmpty() || spec.value() == null || spec.value().isBlank()) continue;
                 labels.putIfAbsent(key, spec.name());
                 values.putIfAbsent(key, spec.value());

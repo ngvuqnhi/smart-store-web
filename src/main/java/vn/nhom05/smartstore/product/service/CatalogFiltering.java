@@ -59,16 +59,17 @@ final class CatalogFiltering {
     }
 
     /**
-     * Các bộ lọc của {@code profile} với lựa chọn và số model trong {@code entries}. Bộ lọc không thu hẹp được gì bị ẩn;
-     * bộ lọc đang chọn luôn hiện để bỏ chọn được, kể cả khi không thuộc danh mục này (đường dẫn cũ).
+     * Các bộ lọc của {@code profile} với lựa chọn và số model. Số của mỗi bộ lọc đếm trên {@code entriesFor(key)}: sản
+     * phẩm thỏa các bộ lọc đang chọn khác, nên chọn lựa chọn nào thì ra đúng chừng ấy model. Bộ lọc không thu hẹp được
+     * gì bị ẩn; bộ lọc đang chọn luôn hiện để bỏ chọn được, kể cả khi không thuộc danh mục này (đường dẫn cũ).
      */
     static CatalogFacets facets(
-            List<Entry> entries,
+            Function<String, List<Entry>> entriesFor,
+            Function<Entry, List<String>> suppliersOf,
             Profile profile,
             CatalogFilter filters,
             Map<String, String> brandNames,
             Map<String, String> supplierNames) {
-        long totalModels = entries.stream().map(Entry::modelId).distinct().count();
         List<String> keys = new ArrayList<>(profile.facets());
         for (String key : FilterProfiles.FACETS.keySet())
             if (!keys.contains(key) && !filters.value(key).isEmpty()) keys.add(keys.size() - 1, key);
@@ -82,7 +83,9 @@ final class CatalogFiltering {
                         default -> facet::optionLabel;
                     };
             String selected = key.equals(FilterProfiles.BRAND) ? Brand.codeOf(filters.value(key)) : filters.value(key);
-            List<CatalogFacets.Option> options = options(entries, key, label, selected, totalModels);
+            List<Entry> entries = entriesFor.apply(key);
+            long totalModels = entries.stream().map(Entry::modelId).distinct().count();
+            List<CatalogFacets.Option> options = options(entries, key, label, selected, totalModels, suppliersOf);
             boolean useless = options.isEmpty()
                     || (options.size() == 1 && options.getFirst().count() >= totalModels);
             if (useless && selected.isEmpty()) continue;
@@ -94,10 +97,15 @@ final class CatalogFiltering {
     }
 
     private static List<CatalogFacets.Option> options(
-            List<Entry> entries, String key, Function<String, String> label, String selected, long totalModels) {
+            List<Entry> entries,
+            String key,
+            Function<String, String> label,
+            String selected,
+            long totalModels,
+            Function<Entry, List<String>> suppliersOf) {
         Map<String, Set<String>> models = new HashMap<>();
         for (Entry e : entries)
-            for (String value : values(key, e))
+            for (String value : key.equals(FilterProfiles.SUPPLIER) ? suppliersOf.apply(e) : values(key, e))
                 models.computeIfAbsent(value, v -> new HashSet<>()).add(e.modelId());
         List<CatalogFacets.Option> options = new ArrayList<>();
         for (var value : models.entrySet())
@@ -106,12 +114,19 @@ final class CatalogFiltering {
                     label.apply(value.getKey()),
                     value.getValue().size(),
                     value.getKey().equals(selected)));
-        // Lựa chọn quá hiếm thường là tên ghi lạ hoặc đọc nhầm.
+        // Lựa chọn quá hiếm thường là tên ghi lạ hoặc đọc nhầm. Công suất nguồn ghi rõ "1600W" trên tên nên giữ cả mức
+        // ít sản phẩm.
         long rare = Math.max(2, totalModels / 200);
-        if (options.size() > LONG_LIST) options.removeIf(o -> o.count() < rare && !o.selected());
+        if (options.size() > LONG_LIST && !key.equals(ProductTraits.WATT))
+            options.removeIf(o -> o.count() < rare && !o.selected());
         if (!selected.isEmpty() && options.stream().noneMatch(CatalogFacets.Option::selected))
             options.add(new CatalogFacets.Option(selected, label.apply(selected), 0, true));
         return options;
+    }
+
+    /** Mã các nhà bán đang bán sản phẩm. */
+    static List<String> suppliers(Entry e) {
+        return Arrays.stream(e.retailerKeys()).mapToObj(Long::toString).toList();
     }
 
     private static List<String> values(String key, Entry e) {
@@ -120,9 +135,7 @@ final class CatalogFiltering {
                 String code = Brand.codeOf(e.brand());
                 yield code.isEmpty() ? List.of() : List.of(code);
             }
-            case FilterProfiles.SUPPLIER -> Arrays.stream(e.retailerKeys())
-                    .mapToObj(Long::toString)
-                    .toList();
+            case FilterProfiles.SUPPLIER -> suppliers(e);
             default -> {
                 String value = e.traits().get(key);
                 yield value == null ? List.of() : List.of(value);

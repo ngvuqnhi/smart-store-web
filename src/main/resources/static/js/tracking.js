@@ -62,13 +62,21 @@
             });
             return inFlight;
         }
+        // Trang so sánh chỉ có nghĩa khi kèm danh sách sản phẩm: giữ ?ids= để lịch sử mở lại đúng bảng.
+        function trackedPath() {
+            const ids = new URLSearchParams(location.search).get('ids');
+            if (location.pathname === '/compare' && ids) {
+                return ('/compare?ids=' + ids.replace(/[^0-9,]/g, '')).slice(0, 500);
+            }
+            return location.pathname;
+        }
         window.storeTrack = (type, meta = {}) => {
             if (!allowed.has(type) || api.state.user?.trackingOptOut) return;
             const event = {
                 owner,
                 id: crypto.randomUUID(),
                 type,
-                path: location.pathname,
+                path: trackedPath(),
                 occurredAt: new Date().toISOString(),
                 payload: {},
             };

@@ -8,9 +8,13 @@ public record ComparisonRow(ProductCard product, List<Offer> offers) {
         return offers.stream().filter(o -> o.supplierId().equals(supplierId)).min(Offer.BEST);
     }
 
+    /** Ô được tô khi bằng giá tốt nhất: hai nhà bán cùng giá thì tô cả hai, máy trưng bày không tô cạnh máy mới. */
     public boolean isBest(Offer offer) {
+        Offer best = product.bestOffer();
         return offer != null
                 && offer.available()
-                && offer.id().equals(product.bestOffer().id());
+                && best.available()
+                && offer.displayUnit() == best.displayUnit()
+                && offer.price().compareTo(best.price()) == 0;
     }
 }

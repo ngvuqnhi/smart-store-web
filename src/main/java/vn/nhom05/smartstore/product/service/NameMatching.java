@@ -1,8 +1,8 @@
 package vn.nhom05.smartstore.product.service;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -30,6 +30,7 @@ final class NameMatching {
                     + "|dong ho thong minh|smart tivi|google tivi|tivi|chuot(?: may tinh)?|ban phim(?: may tinh)?|tai nghe"
                     + "|loa|cpu|bo vi xu ly|mainboard|bo mach chu|card man hinh|vga|o cung|ram|may in|may chieu|router"
                     + "|bo phat wifi|webcam|thiet bi ghi hinh)\\s+");
+
     private static final Pattern CAPACITY = Pattern.compile("(?<![\\w.])(\\d{1,4})(gb|tb)\\b");
     private static final Pattern GENUINE = Pattern.compile("\\s*[-–]?\\s*\\bchinh hang\\b.*$");
     private static final Pattern BRACKETS = Pattern.compile("\\([^)]*\\)?|\\[[^\\]]*\\]?");
@@ -37,6 +38,7 @@ final class NameMatching {
     /** Mã sau "dùng cho", "tương thích" là của máy khác (Synology RX1223RP "dùng cho RS2423RP+"). */
     private static final Pattern FOR_OTHER =
             Pattern.compile("\\b(?:dung cho|danh cho|tuong thich|cho may|compatible with|for)\\b");
+
     private static final Pattern IMPORTED = Pattern.compile("\\bnhap khau\\b");
     /** Hàng đã dùng: Phong Vũ ghi "Đã sử dụng", nhà bán khác ghi "Đã qua sử dụng", "Cũ đẹp", "Like new"… */
     private static final Pattern USED = Pattern.compile(
@@ -51,6 +53,7 @@ final class NameMatching {
     private static final Pattern SAMSUNG_SKU = Pattern.compile("(SM-[A-Z]\\d{3,4}[A-Z]?)[A-Z0-9]*");
     /** Mã có cỡ đứng đầu (tivi TCL 75C655, 65P79B; LG 27MR400): một chữ cái cũng đủ là mã, dùng để phân biệt máy. */
     private static final Pattern SIZE_CODE = Pattern.compile("\\d{2,3}[a-z]{1,4}\\d{2,4}[a-z0-9]*");
+
     private static final Pattern NOT_WORD = Pattern.compile("[^a-z0-9]+");
     /** Giá trị cột hãng không phải hãng (hàng khác, tên nhà bán). */
     private static final Set<String> NOT_BRANDS = Set.of("khac", "hang-khac", "phong-vu", "fpt", "no-brand", "oem");
@@ -198,8 +201,8 @@ final class NameMatching {
     static boolean sameCodes(Set<String> a, Set<String> b) {
         if (differentCodes(a, b)) return false;
         if (!extra(a, b) && !extra(b, a)) return true;
-        return a.stream()
-                .anyMatch(x -> b.stream().anyMatch(y -> (x.contains(y) || y.contains(x)) && Math.min(x.length(), y.length()) >= 8));
+        return a.stream().anyMatch(x -> b.stream()
+                .anyMatch(y -> (x.contains(y) || y.contains(x)) && Math.min(x.length(), y.length()) >= 8));
     }
 
     private static boolean extra(Set<String> a, Set<String> b) {
@@ -224,7 +227,8 @@ final class NameMatching {
         Map<Long, Set<String>> codes = new HashMap<>();
         for (Entry e : items) codes.put(e.key(), identifying(e));
         List<Entry> sorted = new ArrayList<>(items);
-        sorted.sort(Comparator.comparingInt((Entry e) -> codes.get(e.key()).size()).reversed());
+        sorted.sort(
+                Comparator.comparingInt((Entry e) -> codes.get(e.key()).size()).reversed());
         List<List<Entry>> clusters = new ArrayList<>();
         List<Entry> unmarked = new ArrayList<>();
         for (Entry e : sorted) {
@@ -264,7 +268,8 @@ final class NameMatching {
         Map<Long, List<Entry>> clusters = new LinkedHashMap<>();
         for (Entry e : items)
             if (parent.containsKey(e.key()))
-                clusters.computeIfAbsent(root(parent, e.key()), r -> new ArrayList<>()).add(e);
+                clusters.computeIfAbsent(root(parent, e.key()), r -> new ArrayList<>())
+                        .add(e);
         if (clusters.isEmpty()) return List.of(unmarked);
         List<List<Entry>> result = new ArrayList<>(clusters.values());
         if (clusters.size() == 1) result.getFirst().addAll(unmarked);

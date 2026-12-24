@@ -18,9 +18,6 @@ services:
         sync: false
       - key: SHARED_DB_PASSWORD
         sync: false
-      # Token AI dùng để gọi /api/v1/internal/subjects/{id}/explicit-profile.
-      - key: EXPLICIT_PROFILE_SERVICE_TOKEN
-        sync: false
       - key: SHOPPING_AI_BASE_URL
         value: https://it-seller-advisor.onrender.com
       # Chưa có dịch vụ gửi email/SMS: hiện mã xác thực trên trang để đăng ký mới vẫn dùng được.

@@ -85,7 +85,7 @@ Nếu máy có bộ công cụ PostgreSQL (`initdb`, `pg_ctl`), `./scripts/test-
 
 ## Migration
 
-- `src/main/resources/db/migration` chạy ở mọi môi trường: `V1` (schema `app`), `V6` (xác thực tài khoản), `V7` (hồ sơ sở thích), `V8` (sản phẩm yêu thích), `V9` (chi tiết câu trả lời AI), `V10` (xóa bảng đề xuất), `V11` (xóa schema `serving` cũ). Thay đổi tiếp theo dùng **V12**.
+- `src/main/resources/db/migration` chạy ở mọi môi trường: `V1` (schema `app`), `V6` (xác thực tài khoản), `V7` (hồ sơ sở thích), `V8` (sản phẩm yêu thích), `V9` (chi tiết câu trả lời AI), `V10` (xóa bảng đề xuất), `V11` (xóa schema `serving` cũ), `V12` (xóa bảng thẻ sản phẩm chat cũ). Thay đổi tiếp theo dùng **V13**.
 - Không sửa migration đã áp dụng.
 - `src/main/resources/db/dev` (V2–V5_4) chỉ chạy ở dev/test để nạp catalog mẫu; không chuyển database đã nạp dữ liệu mẫu sang production.
 

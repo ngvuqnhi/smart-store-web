@@ -128,32 +128,28 @@ class AdvisorChatProviderTest {
         var product = details.products().getFirst();
 
         assertThat(product.aiProductId()).isEqualTo(hashA);
-        assertThat(product.aiListingId()).isEqualTo(listingA);
         assertThat(product.productId()).isNull();
-        var linked = details.withCatalogIds(java.util.Map.of(hashA, "55792"), java.util.Map.of(listingA, "30569"))
+        var linked = details.withCatalogIds(java.util.Map.of(hashA, "55792"))
                 .products()
                 .getFirst();
         String sent = json.writeValueAsString(linked);
         assertThat(sent)
-                .contains("\"productId\":\"55792\"", "\"offerId\":\"30569\"")
+                .contains("\"productId\":\"55792\"")
+                .doesNotContain("offerId")
                 .doesNotContain(hashA, listingA);
     }
 
     @Test
-    void sendsSubjectIdWhenOpeningTheAiSession() {
+    void opensTheAiSessionWithoutAnyUserIdentity() {
         messageReplies.add(new Planned(200, ENVELOPE.formatted(1), 0));
-        messageReplies.add(new Planned(200, ENVELOPE.formatted(1), 0));
-        UUID user = UUID.randomUUID();
 
-        provider.reply(user, UUID.randomUUID(), "Laptop dưới 20 triệu");
-        provider.reply(UUID.randomUUID(), "Không có tài khoản");
+        provider.reply(UUID.randomUUID(), "Laptop dưới 20 triệu");
 
         var opens = seen.stream().filter(s -> s.path().equals("/sessions")).toList();
-        assertThat(opens).hasSize(2);
-        assertThat(opens.get(0).body().get("subject_id").asText()).isEqualTo(user.toString());
+        assertThat(opens).hasSize(1);
         assertThat(opens.get(0).authorization()).isNull();
-        assertThat(opens.get(1).body())
-                .as("không có người dùng thì không gửi body")
+        assertThat(opens.get(0).body())
+                .as("không gửi subject_id hay hồ sơ sở thích")
                 .isNull();
     }
 
@@ -177,9 +173,6 @@ class AdvisorChatProviderTest {
         assertThat(posts.get(1).body().get("query").asText()).isEqualTo("Ưu tiên máy nhẹ");
 
         assertThat(first.content()).isEqualTo("Có 1 mẫu phù hợp.");
-        assertThat(first.productIds())
-                .as("mã AI chưa khớp mã web nên không gắn thẻ")
-                .isEmpty();
         var details = first.details();
         assertThat(details.status()).isEqualTo("recommended");
         assertThat(details.steps()).containsExactly("Đã cập nhật yêu cầu", "Đã tổng hợp câu trả lời");

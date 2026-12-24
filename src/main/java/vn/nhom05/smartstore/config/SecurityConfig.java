@@ -103,8 +103,7 @@ public class SecurityConfig {
                         "/api/v1/categories",
                         "/api/v1/suppliers/**",
                         "/api/v1/products/**",
-                        "/api/v1/offers/**",
-                        "/api/v1/internal/subjects/*/explicit-profile")
+                        "/api/v1/offers/**")
                 .permitAll()
                 .requestMatchers("/api/**")
                 .denyAll()

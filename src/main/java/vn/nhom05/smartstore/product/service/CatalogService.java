@@ -22,6 +22,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import vn.nhom05.smartstore.common.ApiException;
 import vn.nhom05.smartstore.common.CatalogLabels;
+import vn.nhom05.smartstore.common.Formats;
 import vn.nhom05.smartstore.product.dto.Brand;
 import vn.nhom05.smartstore.product.dto.CatalogFacets;
 import vn.nhom05.smartstore.product.dto.CatalogFilter;
@@ -32,6 +33,7 @@ import vn.nhom05.smartstore.product.dto.Offer;
 import vn.nhom05.smartstore.product.dto.PageResult;
 import vn.nhom05.smartstore.product.dto.PricePoint;
 import vn.nhom05.smartstore.product.dto.Product;
+import vn.nhom05.smartstore.product.dto.ProductBrief;
 import vn.nhom05.smartstore.product.dto.ProductCard;
 import vn.nhom05.smartstore.product.dto.Spec;
 import vn.nhom05.smartstore.product.dto.SpecSection;
@@ -412,6 +414,28 @@ public class CatalogService {
         return result;
     }
 
+    /**
+     * Sản phẩm AI gợi ý, đọc lại từ catalog của web: thẻ như {@link #cardsOf} và cấu hình chính đọc từ thông số. Mã
+     * không còn trong catalog (sản phẩm đã ẩn vì không còn nơi bán) thì không có trong kết quả.
+     */
+    public Map<String, ProductBrief> briefsOf(Collection<String> ids) {
+        Snapshot s = index.get();
+        Map<String, ProductBrief> result = new LinkedHashMap<>();
+        cardsOf(ids).forEach((id, card) -> {
+            long key = Long.parseLong(card.id());
+            ProductConfig config = s.modelConfig(key);
+            List<String> specs = new ArrayList<>();
+            if (config.cpu() != null) specs.add(ProductConfig.cpuLabel(config.cpu()));
+            if (config.ramGb() != null) specs.add("RAM " + config.ramGb() + " GB");
+            if (config.storageGb() != null) specs.add("Lưu trữ " + Formats.capacity(config.storageGb()));
+            Entry entry = s.byKey().get(key);
+            String screen = entry == null ? null : entry.traits().get(ProductTraits.SCREEN);
+            if (screen != null) specs.add("Màn hình " + screen + " inch");
+            result.put(id, new ProductBrief(card, specs));
+        });
+        return result;
+    }
+
     private List<ProductCard> cards(List<Entry> entries) {
         return cards(entries, null);
     }
@@ -583,32 +607,15 @@ public class CatalogService {
         return Long.toString(index.get().resolve(key));
     }
 
-    /** Mã sản phẩm web theo gold_key; khoá lạ hoặc không còn trong catalog thì không có trong kết quả. */
+    /**
+     * Mã sản phẩm web theo gold_key (product_id của AI); khoá lạ, sai dạng sha256 hoặc không còn trong catalog thì không
+     * có trong kết quả.
+     */
     public Map<String, String> productIdsByGold(Collection<String> goldKeys) {
-        return catalog.keysByGold("products", goldSet(goldKeys));
-    }
-
-    /** Mã tin đăng web (dùng cho giỏ hàng) theo gold_key của tin đăng. */
-    public Map<String, String> offerIdsByGold(Collection<String> goldKeys) {
-        return catalog.keysByGold("product_listings", goldSet(goldKeys));
-    }
-
-    private static Set<String> goldSet(Collection<String> goldKeys) {
-        return goldKeys.stream()
+        return catalog.productKeysByGold(goldKeys.stream()
                 .filter(k -> k != null && k.matches("[0-9a-f]{64}"))
                 .limit(50)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
-    }
-
-    public List<String> knownProducts(List<String> ids) {
-        Map<String, Long> keys = ids.stream()
-                .filter(id -> CatalogRepository.key(id) != null)
-                .collect(Collectors.toMap(id -> id, CatalogRepository::key, (a, b) -> a));
-        Set<Long> known = catalog.knownProducts(new LinkedHashSet<>(keys.values()));
-        return ids.stream()
-                .filter(id -> keys.containsKey(id) && known.contains(keys.get(id)))
-                .distinct()
-                .toList();
+                .collect(Collectors.toCollection(LinkedHashSet::new)));
     }
 
     // ---- Chào bán ----

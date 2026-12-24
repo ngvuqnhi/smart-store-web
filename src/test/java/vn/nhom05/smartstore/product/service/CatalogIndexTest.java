@@ -70,18 +70,7 @@ class CatalogIndexTest {
     private IndexRow row(long key, String name, String price, long retailer, Long group) {
         BigDecimal value = new BigDecimal(price);
         return new IndexRow(
-                key,
-                name,
-                "Brand",
-                null,
-                null,
-                value,
-                value,
-                1,
-                true,
-                Instant.EPOCH,
-                new long[] {retailer},
-                group);
+                key, name, "Brand", null, null, value, value, 1, true, Instant.EPOCH, new long[] {retailer}, group);
     }
 
     private IndexRow row(long key) {

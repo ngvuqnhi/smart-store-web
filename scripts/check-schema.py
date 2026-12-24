@@ -24,7 +24,6 @@ LOGICAL = {
     ('public.product_listings.listing_key', 'app.cart_items.listing_key'),
     ('public.products.product_key', 'app.events.product_key'),
     ('public.product_listings.listing_key', 'app.events.listing_key'),
-    ('public.products.product_key', 'app.chat_message_products.product_key'),
     ('public.products.product_key', 'app.favorites.product_key'),
 }
 
@@ -65,14 +64,14 @@ for name in dropped:
     app.pop(name, None)
 public = columns(mirror, 'public')
 public.setdefault('public.product_groups', {'product_group_key': ('bigint', True, False)})
-assert len(app) == 10, f'Sau các migration phải còn 10 bảng app, thấy {len(app)}'
+assert len(app) == 9, f'Sau các migration phải còn 9 bảng app, thấy {len(app)}'
 app_fks = set()
 for name, body in re.findall(r'CREATE TABLE (app\.\w+) \(\n(.*?)\n\);', v1, re.S):
     if name in dropped:
         continue
     for col, parent, key in re.findall(r'^\s+(\w+).*?REFERENCES ([\w.]+) \((\w+)\)', body, re.M):
         app_fks.add((f'{parent}.{key}', f'{name}.{col}'))
-assert len(app_fks) == 9, app_fks
+assert len(app_fks) == 8, app_fks
 
 pages = []
 overview_rows = {}
@@ -124,5 +123,5 @@ for cells in pages:
             assert source.startswith('public.') and target.startswith('app.'), (source, target)
             assert source.split('.')[-1] == target.split('.')[-1], (source, target, 'mã logic phải cùng tên cột')
 public_drawn = {n for n in overview if re.fullmatch(r'public\.\w+', n)}
-print(f'PASS: {len(app)} bảng app khớp migration (V1, V6–V11), {len(public_drawn)} bảng catalog khớp bản sao public, '
+print(f'PASS: {len(app)} bảng app khớp migration (V1, V6–V12), {len(public_drawn)} bảng catalog khớp bản sao public, '
       f'{len(fks)} khóa ngoại và {len(logical)} mã logic trên sheet tổng quan, {len(pages)} sheet nhất quán.')

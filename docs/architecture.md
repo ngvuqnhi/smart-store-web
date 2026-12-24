@@ -8,7 +8,7 @@ Trình duyệt ──HTML / JSON + session + CSRF──> Spring Boot
                          ┌─────────────────────┼──────────────────────┐
                          ↓                     ↓                      ↓
               public.* (pipeline)            app.*            Provider chat
-                catalog chỉ đọc        dữ liệu của web     trợ lý AI / kịch bản
+                catalog chỉ đọc        dữ liệu của web       trợ lý AI
 ```
 
 ## Cấu trúc mã nguồn
@@ -31,9 +31,9 @@ vn.nhom05.smartstore.<chức năng>
 | `user`, `config` | Đăng ký, xác thực bằng mã (`VerificationService`, gửi qua `CodeSender`), đăng nhập bằng email hoặc số điện thoại, hồ sơ, đổi email/số điện thoại/mật khẩu; Spring Security, CSRF, BCrypt (`SecurityConfig`: quyền theo đường dẫn, đăng nhập JSON, lỗi 401/403; `AccountRefreshFilter`: đọc lại vai trò, trạng thái mỗi request) |
 | `cart` | Giỏ theo tài khoản, số lượng nhu cầu; giữ món không khả dụng ở cuối giỏ |
 | `favorite` | Sản phẩm yêu thích (tối đa 500); trang `/favorites` render phía máy chủ bằng thẻ sản phẩm dùng chung, sắp xếp ở service |
-| `preference` | Hồ sơ sở thích (khảo sát 4 câu); kiểm tra mã danh mục và thương hiệu theo catalog; API nội bộ cho AI xác thực bằng token dịch vụ |
+| `preference` | Hồ sơ sở thích (khảo sát 4 câu); kiểm tra mã danh mục và thương hiệu theo catalog; hồ sơ chỉ lưu ở web, chưa gửi cho AI |
 | `tracking` | Nhận batch sự kiện, gắn tài khoản từ phiên, chống trùng bằng UUID |
-| `chatbot` | Hội thoại theo tài khoản; lưu tin USER, gọi provider ngoài transaction (`AdvisorChatProvider` gọi AI server-to-server, hoặc `SampleChatProvider`), lưu trả lời và thẻ sản phẩm |
+| `chatbot` | Hội thoại theo tài khoản; lưu tin USER, gọi provider ngoài transaction (`AdvisorChatProvider` gọi AI server-to-server; chưa cấu hình AI thì `NoAiChatProvider` chỉ báo chưa kết nối), lưu trả lời kèm các bước và sản phẩm gợi ý (`details`) |
 | `admin` | Thống kê, quản lý vai trò/trạng thái tài khoản, độ mới catalog theo nhà bán |
 | `common` | Lỗi API, định dạng tiền và chuỗi tìm kiếm, tên hiển thị tiếng Việt cho danh mục và nhà bán |
 
@@ -93,7 +93,7 @@ Script dùng ở mọi trang nằm trong `fragments/head.html`; script riêng c�
 | `account-edit.js` | Đổi email, số điện thoại, mật khẩu; xác thực nốt email hoặc số điện thoại |
 | `cart.js`, `favorites.js`, `compare.js` | Giỏ, trái tim yêu thích và trang Yêu thích, thanh so sánh (trạng thái tạm trong `localStorage`, ẩn ở trang tài khoản, khảo sát và trang lỗi) |
 | `preferences.js` | Khảo sát sở thích dạng chọn thẻ |
-| `chat-view.js` | Dùng chung cho hai giao diện trợ lý: vẽ tin nhắn, các bước, bảng sản phẩm AI gợi ý; ghi nhớ câu hỏi đang chờ trong `sessionStorage` |
+| `chat-view.js` | Dùng chung cho hai giao diện trợ lý: vẽ tin nhắn, các bước, thẻ sản phẩm AI gợi ý (dữ liệu hiển thị lấy từ catalog web); ghi nhớ câu hỏi đang chờ trong `sessionStorage` |
 | `chatbot.js` | Khung chat ở góc màn hình (mọi trang trừ `/assistant`), nút mở toàn trang |
 | `assistant.js` | Trang Trợ lý AI: cột lịch sử hội thoại, khung chat, hội thoại đang mở trên URL `?c=` |
 | `price-history.js` | Biểu đồ và bảng lịch sử giá trên trang chi tiết |
@@ -105,6 +105,6 @@ Script dùng ở mọi trang nằm trong `fragments/head.html`; script riêng c�
 
 - Ảnh sản phẩm lấy thẳng từ CDN của nhà bán; ảnh lỗi thì hiện icon danh mục.
 - Trang cá nhân tải lịch sử theo trang (30 sự kiện, 10 hội thoại mỗi lần), nút "Xem thêm" nạp trang kế.
-- Khi đặt `SHOPPING_AI_BASE_URL`, trợ lý (widget và trang `/assistant`) gọi Shopping Advisor API; không đặt thì trả lời theo kịch bản. Trang Đề xuất AI dạng form đã gỡ ngày 13/12/2026; `V10` xóa hai bảng `recommendation_*` cùng dữ liệu cũ. Phiên AI chỉ giữ trong RAM; sản phẩm AI chọn được đổi sang mã web qua `gold_key`, chi tiết câu trả lời chat lưu từ V9. Xem [api-contracts.md](api-contracts.md#hội-thoại).
+- Khi đặt `SHOPPING_AI_BASE_URL`, trợ lý (widget và trang `/assistant`) gọi Shopping Advisor API; không đặt thì chỉ báo chưa kết nối AI. Trang Đề xuất AI dạng form đã gỡ ngày 13/12/2026; `V10` xóa hai bảng `recommendation_*` cùng dữ liệu cũ. Phiên AI chỉ giữ trong RAM; sản phẩm AI chọn được đổi sang mã web qua `gold_key`, chi tiết câu trả lời chat lưu từ V9. Xem [api-contracts.md](api-contracts.md#hội-thoại).
 - `app.events` chưa có worker gửi cho nhóm dữ liệu; `synced_at` chỉ cập nhật sau khi có xác nhận tiếp nhận.
 - Quy tắc pipeline ghi `public`, web chỉ đọc được thực hiện trong code; chưa tách credential riêng cho migration, pipeline và web.

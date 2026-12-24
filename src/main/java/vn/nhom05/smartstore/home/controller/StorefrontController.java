@@ -58,9 +58,7 @@ public class StorefrontController {
         model.addAttribute("result", result);
         model.addAttribute("filters", filters);
         model.addAttribute("facets", catalog.facets(q, category, filters));
-        model.addAttribute(
-                "filterCount",
-                filters.activeCount() + (q.isBlank() ? 0 : 1) + (category.isBlank() ? 0 : 1));
+        model.addAttribute("filterCount", filters.activeCount() + (q.isBlank() ? 0 : 1) + (category.isBlank() ? 0 : 1));
         model.addAttribute(
                 "pagerBase",
                 ServletUriComponentsBuilder.fromCurrentRequest()

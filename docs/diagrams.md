@@ -5,8 +5,8 @@ Bộ sơ đồ mô tả các chức năng đang chạy của Smart Store Web và
 | Sơ đồ | Tổng quan (sheet 01) | Sheet chi tiết | Ảnh xem trước |
 | --- | --- | --- | --- |
 | [Use case UML](diagrams/use-case-final.drawio) | 28 use case, 4 actor, 44 association, 4 quan hệ «extend» | 02 Khám phá và chức năng dùng chung · 03 Tài khoản và chức năng cá nhân · 04 Quản trị · 05 Nguồn dữ liệu | [PNG](diagrams/previews/use-case-final.png) |
-| [ERD Chen](diagrams/erd-chen-final.drawio) | 13 thực thể, 17 quan hệ, 78 thuộc tính thực thể và 4 thuộc tính quan hệ (đủ cột của từng bảng, trừ khóa ngoại) | 02 Catalog và giá · 03 Tài khoản, giỏ và hành vi · 04 Hội thoại và thẻ sản phẩm · 05 Sở thích và yêu thích | [PNG](diagrams/previews/erd-chen-final.png) |
-| [Schema quan hệ](diagrams/schema-decimal.drawio) | 17 bảng (7 `public`, 10 `app`), 16 khóa ngoại, 5 mã logic | 02 Catalog đọc từ pipeline · 03 Tài khoản, giỏ và hành vi · 04 Hội thoại và thẻ sản phẩm · 05 Khóa, ràng buộc và phạm vi · 06 Xác thực tài khoản · 07 Sở thích và yêu thích | [PNG](diagrams/previews/schema-decimal.png) |
+| [ERD Chen](diagrams/erd-chen-final.drawio) | 13 thực thể, 16 quan hệ, 79 thuộc tính thực thể và 3 thuộc tính quan hệ (đủ cột của từng bảng, trừ khóa ngoại) | 02 Catalog và giá · 03 Tài khoản, giỏ và hành vi · 04 Hội thoại trợ lý AI · 05 Sở thích và yêu thích | [PNG](diagrams/previews/erd-chen-final.png) |
+| [Schema quan hệ](diagrams/schema-decimal.drawio) | 16 bảng (7 `public`, 9 `app`), 15 khóa ngoại, 4 mã logic | 02 Catalog đọc từ pipeline · 03 Tài khoản, giỏ và hành vi · 04 Hội thoại trợ lý AI · 05 Khóa, ràng buộc và phạm vi · 06 Xác thực tài khoản · 07 Sở thích và yêu thích | [PNG](diagrams/previews/schema-decimal.png) |
 
 `python3 scripts/check-schema.py` (chạy trong CI) đối chiếu sơ đồ schema với migration `V1`, `V6`–`V11` (cột, kiểu, NN/NULL, khóa ngoại; bảng bị `DROP TABLE` thì loại khỏi so sánh) và bản sao catalog `public` dùng cho dev/test; kiểm tra đủ 5 mã logic trên tổng quan và các sheet nhất quán với tổng quan. Ảnh xem trước là sheet 01 của mỗi file; sau khi sửa sơ đồ, chạy `./scripts/export-diagram-previews.sh` (cần draw.io Desktop) để xuất lại.
 
@@ -18,7 +18,7 @@ Phạm vi kiểm tra tự động: FK của `app` được đọc từ migration
 - Catalog (danh mục, sản phẩm, nhóm model, tin đăng, giá, nhà bán, thông số) nằm trong các bảng `public` do pipeline của nhóm dữ liệu ghi; web chỉ đọc. Dữ liệu phát sinh từ website nằm trong schema `app`.
 - Mỗi trang nhà bán là một sản phẩm; các sản phẩm cùng model được gom bằng `product_group_key`. Web chỉ so giá các tin đăng cùng nhóm **và cùng cấu hình** (RAM, ổ cứng, CPU).
 - Nhà bán là nguồn dữ liệu, không phải actor: không có tài khoản nhà bán, màn hình sửa giá hay bước duyệt giá.
-- Sơ đồ chỉ vẽ chức năng đang chạy. Chat gọi trợ lý AI (Shopping Advisor) khi web được cấu hình, nếu không thì trả lời theo kịch bản. Trang Đề xuất AI đã gỡ ngày 13/12/2026; `V10` xóa hai bảng `recommendation_requests`, `recommendation_results` và sự kiện `recommendation_view`. Gửi sự kiện cho nhóm dữ liệu chưa triển khai nên chưa vẽ; cột dành sẵn `synced_at` vẫn có trên schema vì database có.
+- Sơ đồ chỉ vẽ chức năng đang chạy. Chat gọi trợ lý AI (Shopping Advisor) khi web được cấu hình, nếu không thì chỉ báo chưa kết nối AI. Trang Đề xuất AI đã gỡ ngày 13/12/2026; `V10` xóa hai bảng `recommendation_requests`, `recommendation_results` và sự kiện `recommendation_view`. Gửi sự kiện cho nhóm dữ liệu chưa triển khai nên chưa vẽ; cột dành sẵn `synced_at` vẫn có trên schema vì database có.
 
 ## 2. Use case
 
@@ -84,12 +84,11 @@ Mỗi thực thể có đủ thuộc tính ứng với các cột của bảng; 
 | SỰ KIỆN | `app.events` |
 | HỘI THOẠI, TIN NHẮN | `app.chat_conversations`, `app.chat_messages` |
 
-Ba quan hệ N–N sinh bảng liên kết:
+Hai quan hệ N–N sinh bảng liên kết:
 
 | Quan hệ | Bảng | Khóa chính |
 | --- | --- | --- |
 | GIỎ NHU CẦU — CHỨA — TIN ĐĂNG | `app.cart_items` | `(cart_id, listing_key)` |
-| TIN NHẮN — NHẮC ĐẾN — SẢN PHẨM | `app.chat_message_products` | `(message_id, product_key)`, UQ `(message_id, position)` |
 | NGƯỜI DÙNG — YÊU THÍCH — SẢN PHẨM | `app.favorites` | `(user_id, product_key)` |
 
 Quan hệ 1–N đặt khóa ngoại ở phía N. Một người dùng có tối đa một giỏ (`carts.user_id` NOT NULL UNIQUE). Khách chưa đăng ký không có dòng `users`; `events` cho phép `user_id` NULL. Bảo hành là một thông số của SẢN PHẨM nên không có thực thể riêng; so sánh thông số chỉ đọc catalog, không lưu dữ liệu.
@@ -98,12 +97,12 @@ Quan hệ 1–N đặt khóa ngoại ở phía N. Một người dùng có tối
 
 Ký hiệu: PK khóa chính, FK khóa ngoại, UQ duy nhất, NN bắt buộc, NULL cho phép thiếu (NULL khác chuỗi rỗng và khác 0). Màu xanh lá là bảng `public` do pipeline ghi; xanh dương là bảng `app` do web ghi. Bảng `public` vẽ các cột web đọc cùng khóa của bảng (`product_groups.product_group_key`; `date_key`, `crawl_batch_key` của quan sát giá); bảng `app` vẽ đủ mọi cột của migration.
 
-- **16 khóa ngoại:** 7 trong catalog `public` (do pipeline quản lý) và 9 trong `app` (6 của `V1` còn lại sau `V10`, `verification_codes.user_id` của `V6`, `explicit_profiles.user_id` của `V7`, `favorites.user_id` của `V8`).
-- **5 mã logic** (nét đứt, không phải khóa ngoại) từ `app` tới catalog: `cart_items.listing_key`, `events.product_key`, `events.listing_key`, `chat_message_products.product_key`, `favorites.product_key`. Pipeline cấp lại khóa catalog sau mỗi lần nạp, nên `app` lưu mã dạng chữ và không ràng buộc khóa ngoại.
+- **15 khóa ngoại:** 7 trong catalog `public` (do pipeline quản lý) và 8 trong `app` (5 của `V1` còn lại sau `V10`, `V12`, `verification_codes.user_id` của `V6`, `explicit_profiles.user_id` của `V7`, `favorites.user_id` của `V8`).
+- **4 mã logic** (nét đứt, không phải khóa ngoại) từ `app` tới catalog: `cart_items.listing_key`, `events.product_key`, `events.listing_key`, `favorites.product_key`. Sản phẩm trợ lý AI gợi ý lưu mã web trong `chat_messages.details` (jsonb), không phải cột nên không vẽ nét đứt. Pipeline cấp lại khóa catalog sau mỗi lần nạp, nên `app` lưu mã dạng chữ và không ràng buộc khóa ngoại.
 - **Tiền:** `NUMERIC`, đơn vị VND. Giá catalog bằng 0 hoặc NULL là chưa có giá.
 - **Tồn kho** (`stock_status`, `stock_quantity`, `is_pre_order`) không dùng trên web vì dữ liệu các nhà bán không đồng đều; mua được là có giá.
-- **Giới hạn:** số lượng giỏ 1–99; `position`, `sequence_no` > 0; `payload` là JSON object.
-- **Thứ tự:** mỗi tin nhắn có `sequence_no` duy nhất trong hội thoại; chỉ tin ASSISTANT gắn thẻ sản phẩm.
+- **Giới hạn:** số lượng giỏ 1–99; `sequence_no` > 0; `payload` là JSON object.
+- **Thứ tự:** mỗi tin nhắn có `sequence_no` duy nhất trong hội thoại; chỉ tin ASSISTANT do AI trả lời có `details`.
 
 ## 5. Đối chiếu use case → dữ liệu
 

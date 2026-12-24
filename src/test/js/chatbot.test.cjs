@@ -30,7 +30,7 @@ function chatPage() {
                         resolve(
                             json(200, [
                                 {sender: 'USER', content: r.body.content},
-                                {sender: 'ASSISTANT', content: 'Trả lời mẫu', products: [{id: 'p1', name: 'Laptop'}]},
+                                {sender: 'ASSISTANT', content: 'Đã trả lời'},
                             ]),
                         ),
                     );
@@ -56,8 +56,9 @@ test('bấm liên tiếp hai câu hỏi gợi ý chỉ tạo một hội thoại
         assert.equal(page.waiting.length, 1, 'tin thứ hai không được gửi khi tin đầu đang chờ');
         page.release();
         await until(() => page.document.querySelectorAll('.chatbot-message').length === 2);
-        const link = page.document.querySelector('#chatbot-log a');
-        assert.equal(link.getAttribute('href'), '/products/p1');
+        const reply = page.document.querySelectorAll('.chatbot-message')[1];
+        assert.match(reply.textContent, /Đã trả lời/);
+        assert.equal(reply.querySelector('a'), null, 'tin không có details thì không có thẻ hay link sản phẩm');
     } finally {
         page.close();
     }
@@ -297,7 +298,7 @@ test('trong lúc chờ AI: hiện ngay câu vừa hỏi và dòng đang xử lý
     }
 });
 
-test('câu trả lời AI: in đậm, các bước đã làm và bảng sản phẩm tìm theo tên; không chèn HTML lạ', async () => {
+test('câu trả lời AI: in đậm, các bước đã làm và thẻ sản phẩm của Smart Store; không chèn HTML lạ', async () => {
     const page = load({
         html: chatHtml,
         user: customer,
@@ -313,22 +314,25 @@ test('câu trả lời AI: in đậm, các bước đã làm và bảng sản ph
                         details: {
                             status: 'recommended',
                             steps: ['Đã cập nhật yêu cầu', 'Đã tổng hợp câu trả lời'],
+                            hiddenCount: 1,
                             products: [
                                 {
                                     name: 'Laptop B',
                                     price: 12190000,
-                                    availability: 'IN_STOCK',
                                     specs: [],
-                                    productId: '55792',
-                                    offerId: '30569',
-                                },
-                                {
-                                    name: 'Laptop A 16GB',
-                                    price: 18299000,
-                                    availability: 'IN_STOCK',
-                                    specs: ['RAM 16 GB', '14 inch'],
                                     reason: 'Nhẹ, đủ RAM',
                                     limitations: ['Hãng ít phổ biến'],
+                                    productId: '55792',
+                                    store: {
+                                        productId: '55792',
+                                        name: 'Laptop B <b>x</b>',
+                                        bestOffer: {
+                                            id: '30570',
+                                            price: '12190000',
+                                            supplierId: '7',
+                                            supplierName: 'Shop A',
+                                        },
+                                    },
                                 },
                             ],
                         },
@@ -343,40 +347,211 @@ test('câu trả lời AI: in đậm, các bước đã làm và bảng sản ph
         await settle();
         page.document.getElementById('chatbot-input').value = 'Laptop dưới 20 triệu';
         page.document.getElementById('chatbot-form').requestSubmit();
-        await until(() => page.document.querySelector('.chatbot-table'));
+        await until(() => page.document.querySelector('.chatbot-cards'));
         const answer = page.document.querySelectorAll('.chatbot-message')[1];
         assert.equal(answer.querySelector('.chatbot-text strong').textContent, 'Laptop A');
         assert.equal(answer.querySelector('img'), null);
+        assert.equal(answer.querySelector('b'), null);
         assert.match(answer.textContent, /<img src=x/);
         assert.equal(page.window.hacked, undefined);
         assert.deepEqual(
             [...answer.querySelectorAll('.chatbot-steps li')].map(li => li.textContent),
             ['Đã cập nhật yêu cầu', 'Đã tổng hợp câu trả lời'],
         );
-        const table = answer.querySelector('.chatbot-table');
-        assert.deepEqual(
-            [...table.querySelectorAll('thead th')].map(th => th.textContent),
-            ['Sản phẩm', 'Giá', 'Cấu hình'],
-        );
-        const [linkedRow, row] = table.querySelectorAll('.chatbot-row');
-        assert.equal(linkedRow.querySelector('a').getAttribute('href'), '/products/55792');
-        const linkedActions = linkedRow.nextElementSibling.querySelector('.chatbot-actions');
-        assert.equal(linkedActions.querySelector('[data-favorite]').dataset.favorite, '55792');
-        assert.equal(linkedActions.querySelector('[data-add-cart]').dataset.addCart, '30569');
-        assert.match(linkedActions.textContent, /LưuThêm vào giỏ/);
+        assert.equal(answer.querySelector('.chatbot-cards-title').textContent, 'Sản phẩm gợi ý (1)');
+        const cards = answer.querySelectorAll('.chatbot-card');
+        assert.equal(cards.length, 1);
+        const card = cards[0];
+        assert.equal(card.querySelector('.chatbot-product-name').getAttribute('href'), '/products/55792');
+        assert.equal(card.querySelector('.chatbot-supplier a').getAttribute('href'), '/suppliers/7');
+        assert.equal(card.querySelector('[data-favorite]').dataset.favorite, '55792');
+        assert.equal(card.querySelector('[data-add-cart]').dataset.addCart, '30570', 'giỏ nhận giá đang hiện');
+        assert.match(card.querySelector('.chatbot-actions').textContent, /LưuThêm vào giỏ/);
+        assert.match(card.textContent, /Vì sao: Nhẹ, đủ RAMLưu ý: Hãng ít phổ biến/);
         assert.equal(
-            row.nextElementSibling.querySelector('.chatbot-actions'),
-            null,
-            'chưa khớp catalog thì không có nút',
+            answer.querySelector('.chatbot-hidden-note').textContent,
+            '1 sản phẩm trợ lý nhắc đến hiện không có trên Smart Store nên không hiển thị.',
         );
-        assert.match(row.querySelector('.chatbot-cell-price').textContent, /^18\.299\.000 ₫$/);
+        assert.ok(page.document.getElementById('chatbot-panel').classList.contains('has-cards'), 'khung chat mở rộng');
+    } finally {
+        page.close();
+    }
+});
+
+// Trang chat có sẵn một câu trả lời của AI (đọc lại lịch sử hội thoại "c1").
+async function answered(details) {
+    const page = load({
+        html: chatHtml,
+        user: customer,
+        scripts: ['chat-view.js', 'chatbot.js'],
+        route: r => {
+            if (r.path === '/api/v1/conversations' && r.method === 'GET') return json(200, [{id: 'c1'}]);
+            if (r.path === '/api/v1/conversations/c1/messages') {
+                return json(200, [
+                    {sender: 'USER', content: 'Laptop', createdAt: '2026-12-20T00:00:00Z'},
+                    {sender: 'ASSISTANT', content: 'Trả lời', details},
+                ]);
+            }
+            return undefined;
+        },
+    });
+    await settle();
+    page.document.getElementById('chatbot-toggle').click();
+    await until(() => page.document.querySelectorAll('.chatbot-message').length === 2);
+    return page;
+}
+
+const stale = {state: 'stale', label: 'Dữ liệu cũ · 5 ngày', detail: 'Giá đã được ghi nhận từ 5 ngày trước.'};
+
+test('thẻ gợi ý: tên, ảnh, nơi bán, giá tốt nhất, cấu hình của Smart Store; nhà bán mở trang nhà bán', async () => {
+    const page = await answered({
+        status: 'recommended',
+        products: [
+            {
+                name: 'Tên AI ghi',
+                price: '1',
+                specs: ['RAM 8 GB'],
+                reason: 'Nhẹ',
+                productId: '10',
+                store: {
+                    productId: '12',
+                    name: 'Dell Latitude 7420 (16GB / 512GB)',
+                    brand: 'Dell',
+                    imageUrl: '/img/a.jpg',
+                    specs: ['Core i5-1145G7', 'RAM 16 GB'],
+                    retailerCount: 3,
+                    bestOffer: {
+                        id: '21',
+                        price: '24990000.00',
+                        supplierId: '3',
+                        supplierName: 'Phong Vũ',
+                        displayUnit: false,
+                        freshness: stale,
+                    },
+                },
+            },
+        ],
+    });
+    try {
+        const card = page.document.querySelector('.chatbot-card');
+        const link = card.querySelector('.chatbot-product-name');
+        assert.equal(link.textContent, 'Dell Latitude 7420 (16GB / 512GB)');
+        assert.equal(link.getAttribute('href'), '/products/12');
+        assert.equal(card.querySelector('img.chatbot-thumb').getAttribute('src'), '/img/a.jpg');
+        assert.equal(card.querySelector('.chatbot-card-body > small').textContent, 'Dell · 3 nơi bán');
+        const price = card.querySelector('.chatbot-card-price');
+        assert.equal(price.querySelector('strong').textContent, '24.990.000 ₫', 'giá tốt nhất như trang chi tiết');
+        const supplier = price.querySelector('.chatbot-supplier');
+        assert.equal(supplier.textContent, 'tại Phong Vũ');
+        assert.equal(supplier.querySelector('a').getAttribute('href'), '/suppliers/3');
+        assert.equal(price.querySelector('.data-freshness.stale').title, stale.detail);
+        assert.equal(price.querySelectorAll('strong').length, 1, 'mỗi thẻ chỉ một giá');
         assert.deepEqual(
-            [...row.querySelectorAll('.chatbot-cell-specs span')].map(span => span.textContent),
-            ['RAM 16 GB', '14 inch'],
+            [...card.querySelectorAll('.chatbot-card-specs li')].map(li => li.textContent),
+            ['Core i5-1145G7', 'RAM 16 GB'],
         );
-        assert.match(row.nextElementSibling.textContent, /Vì sao: Nhẹ, đủ RAMLưu ý: Hãng ít phổ biến/);
-        assert.equal(row.querySelector('a').getAttribute('href'), '/products?q=Laptop%20A%2016GB');
-        assert.ok(page.document.getElementById('chatbot-panel').classList.contains('has-table'), 'khung chat mở rộng');
+        assert.match(card.textContent, /Vì sao: Nhẹ/);
+        assert.equal(card.querySelector('[data-favorite]').dataset.favorite, '12');
+        assert.equal(card.querySelector('[data-add-cart]').dataset.addCart, '21', 'giỏ nhận chào bán đang hiện');
+    } finally {
+        page.close();
+    }
+});
+
+test('chưa có giá: "Liên hệ nhà bán", không có nút giỏ; máy trưng bày có nhãn', async () => {
+    const page = await answered({
+        status: 'recommended',
+        products: [
+            {
+                name: 'A',
+                productId: '10',
+                store: {
+                    productId: '10',
+                    name: 'A',
+                    retailerCount: 2,
+                    bestOffer: {id: '20', price: null, supplierId: '1', supplierName: 'Shop A'},
+                },
+            },
+            {
+                name: 'B',
+                productId: '13',
+                store: {
+                    productId: '13',
+                    name: 'B',
+                    retailerCount: 1,
+                    bestOffer: {id: '30', price: '7000000', supplierId: '2', supplierName: 'Shop C', displayUnit: true},
+                },
+            },
+            {name: 'C', productId: '14', store: {productId: '14', name: 'C', retailerCount: 0, bestOffer: null}},
+        ],
+    });
+    try {
+        const [unpriced, display, none] = page.document.querySelectorAll('.chatbot-card');
+        const price = unpriced.querySelector('.chatbot-card-price');
+        assert.equal(price.querySelector('strong').textContent, 'Liên hệ nhà bán');
+        assert.equal(price.querySelector('.chatbot-supplier').textContent, 'tại Shop A');
+        assert.ok(unpriced.querySelector('[data-favorite]'));
+        assert.equal(unpriced.querySelector('[data-add-cart]'), null);
+
+        const other = display.querySelector('.chatbot-card-price');
+        assert.equal(other.querySelector('strong').textContent, '7.000.000 ₫');
+        assert.ok(other.querySelector('.tag.display-unit'));
+        assert.equal(display.querySelector('[data-add-cart]').dataset.addCart, '30');
+
+        assert.equal(none.querySelector('.chatbot-card-price').textContent, 'Liên hệ nhà bán');
+        assert.equal(none.querySelector('[data-add-cart]'), null);
+    } finally {
+        page.close();
+    }
+});
+
+test('chưa đọc được catalog: không hiện giá, thông số của AI; tìm theo tên, không có nút', async () => {
+    const page = await answered({
+        status: 'recommended',
+        products: [{name: 'Laptop A 16GB', brand: 'A', price: 18299000, specs: ['RAM 16 GB'], productId: '10'}],
+    });
+    try {
+        const card = page.document.querySelector('.chatbot-card');
+        assert.equal(card.querySelector('a').getAttribute('href'), '/products?q=Laptop%20A%2016GB');
+        assert.equal(card.querySelector('.chatbot-card-price'), null);
+        assert.doesNotMatch(card.textContent, /18\.299\.000|RAM 16 GB/, 'giá và thông số chỉ lấy từ Smart Store');
+        assert.match(card.querySelector('.chatbot-external').textContent, /Chưa đọc được giá và thông số/);
+        assert.equal(card.querySelector('.chatbot-actions'), null);
+    } finally {
+        page.close();
+    }
+});
+
+test('trạng thái của AI: hỏi thêm, không khớp, nguồn lỗi thì không có thẻ; thiếu dữ liệu thì ghi chú trước thẻ', async () => {
+    const products = [{name: 'A', price: '1000000', specs: [], productId: '1', store: {productId: '1', name: 'A'}}];
+    for (const [status, note, caption] of [
+        ['clarification_needed', null, null],
+        ['source_unavailable', null, null],
+        ['no_match', /Chưa có sản phẩm trên Smart Store đáp ứng các điều kiện/, null],
+        ['insufficient_evidence', /Dữ liệu hiện có chưa đủ/, 'Sản phẩm tham khảo (1)'],
+        ['recommended', null, 'Sản phẩm gợi ý (1)'],
+        [undefined, null, 'Sản phẩm gợi ý (1)'],
+    ]) {
+        const page = await answered({status, steps: ['Đã tìm'], products});
+        try {
+            const answer = page.document.querySelectorAll('.chatbot-message')[1];
+            assert.ok(answer.querySelector('.chatbot-steps'), status + ': vẫn có các bước');
+            assert.equal(answer.querySelector('.chatbot-cards-title')?.textContent ?? null, caption, status);
+            const shown = answer.querySelector('.chatbot-status-note');
+            if (note) assert.match(shown.textContent, note);
+            else assert.equal(shown, null, status);
+        } finally {
+            page.close();
+        }
+    }
+});
+
+test('mọi sản phẩm AI gợi ý đều không có trên Smart Store: chỉ ghi một dòng', async () => {
+    const page = await answered({status: 'recommended', products: [], hiddenCount: 2});
+    try {
+        const answer = page.document.querySelectorAll('.chatbot-message')[1];
+        assert.equal(answer.querySelector('.chatbot-cards'), null);
+        assert.match(answer.querySelector('.chatbot-hidden-note').textContent, /^2 sản phẩm trợ lý nhắc đến/);
     } finally {
         page.close();
     }

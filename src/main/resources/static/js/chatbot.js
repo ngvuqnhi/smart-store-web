@@ -24,7 +24,7 @@
         const quick = document.getElementById('chatbot-quick');
         function syncQuick() {
             if (quick) quick.hidden = Boolean(log.querySelector('.chatbot-message'));
-            panel.classList.toggle('has-table', Boolean(log.querySelector('.chatbot-table')));
+            panel.classList.toggle('has-cards', Boolean(log.querySelector('.chatbot-cards')));
             document.dispatchEvent(new Event('favorites-refresh'));
         }
         // Câu hỏi đang chờ AI trả lời (khoảng nửa phút mỗi lượt). Giữ cả khi đóng/mở khung chat hay chuyển trang

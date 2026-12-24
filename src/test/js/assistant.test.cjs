@@ -48,7 +48,18 @@ function assistantPage({
                                 content: 'Có **2 mẫu** hợp với bạn.',
                                 details: {
                                     steps: ['Đã tìm trong catalog'],
-                                    products: [{name: 'Laptop A', price: 18990000, productId: '101', offerId: '9'}],
+                                    products: [
+                                        {
+                                            name: 'Laptop A',
+                                            price: 18990000,
+                                            productId: '101',
+                                            store: {
+                                                productId: '101',
+                                                name: 'Laptop A',
+                                                bestOffer: {id: '9', price: '18990000', supplierName: 'Shop A'},
+                                            },
+                                        },
+                                    ],
                                 },
                             },
                         ];
@@ -111,7 +122,7 @@ test('trang trợ lý: lịch sử bên trái, màn hình chào khi chưa chọn
     }
 });
 
-test('gửi câu đầu tiên: tạo hội thoại, hiện đang chờ, câu trả lời có bảng sản phẩm, hội thoại lên đầu lịch sử', async () => {
+test('gửi câu đầu tiên: tạo hội thoại, hiện đang chờ, câu trả lời có thẻ sản phẩm, hội thoại lên đầu lịch sử', async () => {
     const page = assistantPage({conversations: [{id: 'c1', title: 'Cũ', updated_at: at(5)}]});
     try {
         await until(() => page.history().length === 1);
@@ -131,7 +142,7 @@ test('gửi câu đầu tiên: tạo hội thoại, hiện đang chờ, câu tr�
         assert.equal(page.window.location.search, '?c=new1');
         assert.ok(page.document.querySelector('.assistant-history-link').classList.contains('is-pending'));
         page.release();
-        await until(() => page.document.querySelector('#assistant-log .chatbot-table'));
+        await until(() => page.document.querySelector('#assistant-log .chatbot-cards'));
         assert.equal(page.document.querySelector('.chatbot-pending'), null);
         assert.equal(page.rows()[1].querySelector('.chatbot-text strong').textContent, '2 mẫu');
         assert.equal(page.document.querySelector('[data-add-cart]').dataset.addCart, '9');

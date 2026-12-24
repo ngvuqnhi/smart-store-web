@@ -35,8 +35,18 @@ class NameMatchingTest {
     @Test
     void aListingTheGoldPipelinePutInAnotherGroupJoinsByItsSkuCode() {
         var s = index(
-                row(1, "Laptop HP 14-hc0028TU - D72BJPA (Ultra 5-225U/ 16GB/ 512GB/ Win 11 Home SL)", "HP", PHUC_ANH, 7L),
-                row(2, "Laptop HP 14 hc0028TU D72BJPA (Ultra 5 225U/ 16GB/ 512GB SSD/ 14 inch FHD)", "HP", PHONG_VU, 7L),
+                row(
+                        1,
+                        "Laptop HP 14-hc0028TU - D72BJPA (Ultra 5-225U/ 16GB/ 512GB/ Win 11 Home SL)",
+                        "HP",
+                        PHUC_ANH,
+                        7L),
+                row(
+                        2,
+                        "Laptop HP 14 hc0028TU D72BJPA (Ultra 5 225U/ 16GB/ 512GB SSD/ 14 inch FHD)",
+                        "HP",
+                        PHONG_VU,
+                        7L),
                 row(3, "HP 14-hc0028TU Ultra 5 225U (D72BJPA)", "HP", FPT, 8L));
         assertThat(s.sameModel(3)).containsExactlyInAnyOrder(1L, 2L, 3L);
     }
@@ -52,12 +62,22 @@ class NameMatchingTest {
     @Test
     void aSharedSkuSuffixOrLineCodeDoesNotMergeDifferentMachines() {
         var s = index(
-                row(1, "Laptop Asus Zenbook 14 UX3480QA-U1078W (Snapdragon X/ 16GB/ 512GB SSD)", "Asus", PHUC_ANH, null),
+                row(
+                        1,
+                        "Laptop Asus Zenbook 14 UX3480QA-U1078W (Snapdragon X/ 16GB/ 512GB SSD)",
+                        "Asus",
+                        PHUC_ANH,
+                        null),
                 row(2, "Asus Zenbook 14 UX3480KA-U1078W R7 AI 345", "Asus", FPT, null),
                 row(3, "Laptop Dell 14 DC14255 71083617", "Dell", CELLPHONES, null),
                 row(4, "Laptop Dell 14 DC14255 71100517 (Core 7 350/ 16GB/ 1TB SSD)", "Dell", PHUC_ANH, null),
                 row(5, "Laptop Lenovo LOQ 15IPH11 83SL000LVN", "Lenovo", CELLPHONES, null),
-                row(6, "Laptop Lenovo Legion Gaming 5 15IPH11 (Ultra 7 356H/ 16GB/ 512GB SSD)", "Lenovo", PHUC_ANH, null));
+                row(
+                        6,
+                        "Laptop Lenovo Legion Gaming 5 15IPH11 (Ultra 7 356H/ 16GB/ 512GB SSD)",
+                        "Lenovo",
+                        PHUC_ANH,
+                        null));
         assertThat(s.sameModel(1)).containsExactly(1L);
         assertThat(s.sameModel(3)).containsExactly(3L);
         assertThat(s.sameModel(5)).containsExactly(5L);
@@ -68,8 +88,18 @@ class NameMatchingTest {
         var s = index(
                 row(1, "Cạc mạng không dây Asus PCI-E PCE-AX3000 Tray (Chuẩn AX/ AX3000Mbps)", "Asus", PHUC_ANH, null),
                 row(2, "Router WiFi 6 AX3000 ASUS RT-AX57", "Asus", CELLPHONES, null),
-                row(3, "Bộ phận mở rộng Synology RX1223RP 12-bay SATA (dùng cho RS2423RP+, RS2423+)", "Synology", PHUC_ANH, null),
-                row(4, "Thiết bị lưu trữ Synology - Hộp ổ cứng gắn ngoài Rack 2U - RS2423RP+", "Synology", PHONG_VU, null));
+                row(
+                        3,
+                        "Bộ phận mở rộng Synology RX1223RP 12-bay SATA (dùng cho RS2423RP+, RS2423+)",
+                        "Synology",
+                        PHUC_ANH,
+                        null),
+                row(
+                        4,
+                        "Thiết bị lưu trữ Synology - Hộp ổ cứng gắn ngoài Rack 2U - RS2423RP+",
+                        "Synology",
+                        PHONG_VU,
+                        null));
         assertThat(s.sameModel(1)).containsExactly(1L);
         assertThat(s.sameModel(3)).containsExactly(3L);
     }
@@ -91,7 +121,12 @@ class NameMatchingTest {
         var s = index(
                 row(1, "Máy in HP Laser 108a (4ZB79A) - Đã sử dụng", "HP", PHONG_VU, null),
                 row(2, "Máy in HP Laser 108A 4ZB79A", "HP", CELLPHONES, null),
-                row(3, "Máy in laser màu Brother HL-L3240CDW (A4/A5/ Đảo mặt/ USB/ LAN/ WIFI)", "Brother", PHUC_ANH, null),
+                row(
+                        3,
+                        "Máy in laser màu Brother HL-L3240CDW (A4/A5/ Đảo mặt/ USB/ LAN/ WIFI)",
+                        "Brother",
+                        PHUC_ANH,
+                        null),
                 row(4, "Máy in Laser màu đơn năng Brother HL-L3240CDW - Đã sử dụng", "Brother", PHONG_VU, null),
                 row(5, "Máy in laser màu Brother HL-L3240CDW", "Brother", CELLPHONES, null),
                 row(6, "Camera ip wifi imou Ranger IPC-A52P (3K 5MP/ Quay quét)", "Imou", PHUC_ANH, null),
@@ -104,11 +139,26 @@ class NameMatchingTest {
     @Test
     void samsungSkusOfEachColorAreOnePhoneButStorageStaysApart() {
         var s = index(
-                row(1, "Điện thoại Samsung Galaxy A27 5G (6GB/128GB) (Dark Blue) (SM-A276BZBDXXV)", "Samsung", PHONG_VU, null),
-                row(2, "Điện thoại Samsung Galaxy A27 5G (6GB/128GB) (Black) (SM-A276BZKDXXV)", "Samsung", PHONG_VU, null),
+                row(
+                        1,
+                        "Điện thoại Samsung Galaxy A27 5G (6GB/128GB) (Dark Blue) (SM-A276BZBDXXV)",
+                        "Samsung",
+                        PHONG_VU,
+                        null),
+                row(
+                        2,
+                        "Điện thoại Samsung Galaxy A27 5G (6GB/128GB) (Black) (SM-A276BZKDXXV)",
+                        "Samsung",
+                        PHONG_VU,
+                        null),
                 row(3, "Điện thoại Samsung Galaxy A27 5G (6GB/ 128Gb/ Xanh Dương)", "Samsung", PHUC_ANH, null),
                 row(4, "Samsung Galaxy A27 5G 6GB 128GB", "", CELLPHONES, null),
-                row(5, "Điện thoại Samsung Galaxy A57 5G (8GB/128GB) (Awesome Navy) (SM-A576BDBQXXV)", "Samsung", PHONG_VU, null),
+                row(
+                        5,
+                        "Điện thoại Samsung Galaxy A57 5G (8GB/128GB) (Awesome Navy) (SM-A576BDBQXXV)",
+                        "Samsung",
+                        PHONG_VU,
+                        null),
                 row(6, "Samsung Galaxy A57 8GB 256GB", "", CELLPHONES, null));
         assertThat(s.sameModel(1)).containsExactlyInAnyOrder(1L, 2L, 3L, 4L);
         assertThat(s.sameModel(5)).containsExactly(5L);

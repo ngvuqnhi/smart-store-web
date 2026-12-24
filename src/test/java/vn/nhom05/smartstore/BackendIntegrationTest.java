@@ -87,10 +87,7 @@ class BackendIntegrationTest {
     }
 
     String productId(String query) {
-        return catalog.page(query, "", "featured", 0, 1)
-                .items()
-                .getFirst()
-                .id();
+        return catalog.page(query, "", "featured", 0, 1).items().getFirst().id();
     }
 
     String laptopId() {
@@ -118,9 +115,8 @@ class BackendIntegrationTest {
                 "Nhẹ",
                 java.util.List.of("Pin chưa rõ"),
                 "a".repeat(64),
-                "b".repeat(64),
                 "55792",
-                "30569");
+                null);
         var details = new vn.nhom05.smartstore.chatbot.dto.AssistantDetails(
                 "recommended", java.util.List.of("Đã tìm sản phẩm"), java.util.List.of(product));
         chats.insertMessage(java.util.UUID.randomUUID(), conversation, 1, "USER", "Laptop", null, null);
@@ -133,7 +129,6 @@ class BackendIntegrationTest {
         assertThat(saved.steps()).containsExactly("Đã tìm sản phẩm");
         var stored = saved.products().getFirst();
         assertThat(stored.productId()).isEqualTo("55792");
-        assertThat(stored.offerId()).isEqualTo("30569");
         assertThat(stored.price()).isEqualByComparingTo("12190000");
         assertThat(stored.limitations()).containsExactly("Pin chưa rõ");
         assertThat(stored.aiProductId()).as("khoá Gold không lưu").isNull();
@@ -142,19 +137,105 @@ class BackendIntegrationTest {
                         String.class,
                         conversation))
                 .doesNotContain("a".repeat(64));
+
+        db.update(
+                "INSERT INTO app.chat_messages(id,conversation_id,sequence_no,sender,content,model_version,details)"
+                        + " VALUES (?,?,3,'ASSISTANT','Tin cũ','m',?::jsonb)",
+                java.util.UUID.randomUUID(),
+                conversation,
+                "{\"status\":\"recommended\",\"steps\":[],\"products\":"
+                        + "[{\"name\":\"Laptop cũ\",\"productId\":\"55792\",\"offerId\":\"30569\"}]}");
+        assertThat(chats.messages(conversation)
+                        .get(2)
+                        .details()
+                        .products()
+                        .getFirst()
+                        .productId())
+                .as("tin lưu trước 24/12 còn offerId vẫn đọc được")
+                .isEqualTo("55792");
     }
 
     @Test
-    void aiGoldKeysMapToWebProductAndOfferIds() {
+    void assistantSuggestionsShowTheSameDataAsTheProductPage() throws Exception {
+        Login a = user();
+        String conversation = read(mvc.perform(post("/api/v1/conversations")
+                                .with(csrf())
+                                .session(a.session())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"title\":\"Gợi ý\"}"))
+                        .andExpect(status().isOk())
+                        .andReturn())
+                .get("id")
+                .asText();
+        var product = catalog.product(laptopId());
+        var suggested = new vn.nhom05.smartstore.chatbot.dto.AssistantDetails.SuggestedProduct(
+                "Tên AI ghi",
+                "AI",
+                new java.math.BigDecimal("1"),
+                "IN_STOCK",
+                java.util.List.of("RAM 8 GB"),
+                "Nhẹ",
+                java.util.List.of(),
+                null,
+                laptopId(),
+                null);
+        var unmapped = new vn.nhom05.smartstore.chatbot.dto.AssistantDetails.SuggestedProduct(
+                "Máy ngoài catalog",
+                null,
+                null,
+                null,
+                java.util.List.of(),
+                "Rẻ",
+                java.util.List.of(),
+                null,
+                null,
+                null);
+        chats.insertMessage(
+                UUID.randomUUID(),
+                UUID.fromString(conversation),
+                1,
+                "ASSISTANT",
+                "Có 2 mẫu",
+                "m",
+                new vn.nhom05.smartstore.chatbot.dto.AssistantDetails(
+                        "recommended", java.util.List.of(), java.util.List.of(suggested, unmapped)));
+
+        JsonNode details = read(mvc.perform(get("/api/v1/conversations/" + conversation + "/messages")
+                                .session(a.session()))
+                        .andExpect(status().isOk())
+                        .andReturn())
+                .get(0)
+                .path("details");
+        JsonNode rows = details.path("products");
+        JsonNode store = rows.get(0).path("store");
+        assertThat(store.path("productId").asText()).isEqualTo(laptopId());
+        assertThat(store.path("name").asText()).isEqualTo(product.name());
+        assertThat(store.has("offer")).as("thẻ chỉ một giá: giá tốt nhất").isFalse();
+        assertThat(new java.math.BigDecimal(
+                        store.path("bestOffer").path("price").asText()))
+                .as("giá tốt nhất như trang chi tiết")
+                .isEqualByComparingTo(product.bestOffer().price());
+        assertThat(store.path("specs").toString()).contains("RAM 16 GB");
+        assertThat(rows.get(0).path("reason").asText()).isEqualTo("Nhẹ");
+        assertThat(rows.size()).as("máy chưa có trên Smart Store không hiện").isEqualTo(1);
+        assertThat(details.path("hiddenCount").asInt()).isEqualTo(1);
+        assertThat(db.queryForObject(
+                        "SELECT details::text FROM app.chat_messages WHERE conversation_id=?::uuid",
+                        String.class,
+                        conversation))
+                .as("dữ liệu web không lưu vào database")
+                .doesNotContain("store")
+                .doesNotContain("hiddenCount")
+                .contains("Máy ngoài catalog");
+    }
+
+    @Test
+    void aiGoldKeysMapToWebProductIds() {
         var product = db.queryForMap(
                 "SELECT product_key::text AS id, gold_key FROM public.products ORDER BY product_key LIMIT 1");
-        var listing = db.queryForMap(
-                "SELECT listing_key::text AS id, gold_key FROM public.product_listings ORDER BY listing_key LIMIT 1");
         String unknown = "f".repeat(64);
         assertThat(catalog.productIdsByGold(java.util.List.of((String) product.get("gold_key"), unknown, "not-hex")))
                 .containsExactly(java.util.Map.entry((String) product.get("gold_key"), (String) product.get("id")));
-        assertThat(catalog.offerIdsByGold(java.util.Arrays.asList((String) listing.get("gold_key"), null)))
-                .containsExactly(java.util.Map.entry((String) listing.get("gold_key"), (String) listing.get("id")));
         assertThat(catalog.productIdsByGold(java.util.List.of())).isEmpty();
     }
 
@@ -573,7 +654,8 @@ class BackendIntegrationTest {
         assertThat(db.queryForObject(
                         "SELECT count(*) FROM app.cart_items WHERE listing_key='999999999'", Integer.class))
                 .isOne();
-        // Tồn kho không quyết định mua được (dữ liệu tồn kho các nhà bán không đồng đều); chỉ mất giá mới loại khỏi tổng.
+        // Tồn kho không quyết định mua được (dữ liệu tồn kho các nhà bán không đồng đều); chỉ mất giá mới loại khỏi
+        // tổng.
         Long latest = db.queryForObject(
                 "SELECT listing_observation_key FROM public.product_listing_snapshots WHERE listing_key=?"
                         + " ORDER BY is_current DESC, observed_at DESC, listing_observation_key DESC LIMIT 1",
@@ -614,8 +696,8 @@ class BackendIntegrationTest {
 
     @Test
     void adminCatalogStatusCountsEveryListingOfASupplier() throws Exception {
-        long fptShop = db.queryForObject(
-                "SELECT count(*) FROM public.product_listings WHERE retailer_key=5", Long.class);
+        long fptShop =
+                db.queryForObject("SELECT count(*) FROM public.product_listings WHERE retailer_key=5", Long.class);
         db.update("UPDATE public.product_listings SET is_active=false WHERE retailer_key=5");
         try {
             mvc.perform(get("/api/v1/admin/catalog-status").session(login("admin@example.test", "DemoAdmin123!")))
@@ -648,7 +730,16 @@ class BackendIntegrationTest {
         mvc.perform(get("/api/v1/conversations/" + id + "/messages").session(login(a.email(), "StrongPass123!")))
                 .andExpect(jsonPath("$", hasSize(4)))
                 .andExpect(jsonPath("$[3].sequenceNo").value(4))
-                .andExpect(jsonPath("$[1].products", hasSize(3)));
+                .andExpect(jsonPath("$[1].content", containsString("chưa kết nối với AI")))
+                .andExpect(jsonPath("$[1].modelVersion").value(nullValue()))
+                .andExpect(jsonPath("$[1].details").value(nullValue()))
+                .andExpect(jsonPath("$[1].products").doesNotExist());
+        assertThat(db.queryForObject(
+                        "SELECT count(*) FROM information_schema.tables"
+                                + " WHERE table_schema='app' AND table_name='chat_message_products'",
+                        Integer.class))
+                .as("V12 đã xóa bảng gắn sản phẩm cũ")
+                .isZero();
         mvc.perform(get("/api/v1/conversations/" + id + "/messages").session(b.session()))
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/v1/conversations/" + id + "/messages")
@@ -789,7 +880,8 @@ class BackendIntegrationTest {
         assertThat(db.queryForObject(
                         "SELECT count(*) FROM information_schema.tables WHERE table_schema='app' AND table_type='BASE TABLE'",
                         Long.class))
-                .isEqualTo(10);
+                .as("9 bảng app sau V12")
+                .isEqualTo(9);
         assertThat(db.queryForObject(
                         "SELECT count(*) FROM information_schema.schemata WHERE schema_name='serving'", Long.class))
                 .isZero();

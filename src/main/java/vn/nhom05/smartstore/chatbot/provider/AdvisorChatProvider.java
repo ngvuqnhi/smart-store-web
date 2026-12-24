@@ -25,7 +25,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
-import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import vn.nhom05.smartstore.chatbot.dto.AssistantDetails;
@@ -35,13 +34,12 @@ import vn.nhom05.smartstore.common.ExpiringCache;
 
 /**
  * Gọi Shopping Advisor API (FastAPI của nhóm AI) theo kiểu server-to-server. Token phiên AI chỉ nằm trong bộ nhớ server,
- * không gửi xuống trình duyệt. Bật khi có {@code app.ai.base-url}; nếu không, dùng {@link SampleChatProvider}.
+ * không gửi xuống trình duyệt. Bật khi có {@code app.ai.base-url}; nếu không, dùng {@link NoAiChatProvider}.
  *
  * <p>Phiên AI gắn với hội thoại của web và chỉ giữ tạm trong RAM: khởi động lại server hoặc để yên quá lâu thì lượt sau
  * mở phiên AI mới (AI mất ngữ cảnh các lượt trước).
  */
 @Component
-@Primary
 @ConditionalOnExpression("'${app.ai.base-url:}' != ''")
 public class AdvisorChatProvider implements ChatProvider {
     private static final Logger log = LoggerFactory.getLogger(AdvisorChatProvider.class);
@@ -53,7 +51,6 @@ public class AdvisorChatProvider implements ChatProvider {
         String id;
         String token;
         long version;
-        UUID subjectId;
     }
 
     private record Response(int status, JsonNode body) {}
@@ -85,26 +82,18 @@ public class AdvisorChatProvider implements ChatProvider {
 
     @Override
     public Reply reply(UUID conversationId, String message) {
-        return reply(null, conversationId, message);
-    }
-
-    @Override
-    public Reply reply(UUID subjectId, UUID conversationId, String message) {
         AiSession session = conversationId == null
                 ? new AiSession()
                 : sessions.computeIfAbsent(conversationId, k -> new AiSession());
         synchronized (session) {
-            if (subjectId != null) session.subjectId = subjectId;
             if (session.id == null) open(session);
             return send(session, message, true);
         }
     }
 
     private void open(AiSession session) {
-        // subject_id: AI gọi GET /api/v1/internal/subjects/{subject_id}/explicit-profile của web để cá nhân hóa.
-        Map<String, Object> payload =
-                session.subjectId == null ? null : Map.of("subject_id", session.subjectId.toString());
-        Response created = call("POST", "sessions", null, payload, null);
+        // Không gửi mã tài khoản hay hồ sơ sở thích: AI chưa cá nhân hóa theo người dùng.
+        Response created = call("POST", "sessions", null, null, null);
         JsonNode body = created.body();
         if (created.status() != 201 || !body.hasNonNull("session_id") || !body.hasNonNull("session_token"))
             throw failure("tạo phiên", created.status());
@@ -215,23 +204,18 @@ public class AdvisorChatProvider implements ChatProvider {
         for (JsonNode pick : response.path("selected_products"))
             selected.put(pick.path("product_id").asText(), pick);
 
-        // product_id và offer.listing_key của AI là khoá Gold, trùng gold_key của web; ChatService tra ra mã web.
-        Map<String, String> listings = new HashMap<>();
-        for (JsonNode card : response.path("product_cards")) {
-            String listing = text(card.path("offer"), "listing_key");
-            if (listing != null) listings.putIfAbsent(card.path("product_id").asText(), listing);
-        }
+        // product_id của AI là khoá Gold, trùng gold_key của web; ChatService tra ra mã sản phẩm web.
         List<SuggestedProduct> products = new ArrayList<>();
         JsonNode table = response.path("product_table");
         if (table.isArray() && !table.isEmpty()) {
-            for (JsonNode row : table) products.add(product(row, row, selected, listings));
+            for (JsonNode row : table) products.add(product(row, row, selected));
         } else {
             for (JsonNode card : response.path("product_cards")) {
                 JsonNode offer = card.path("offer");
-                products.add(product(card, merged(card.path("attributes"), offer), selected, listings));
+                products.add(product(card, merged(card.path("attributes"), offer), selected));
             }
         }
-        return new Reply(answer, List.of(), new AssistantDetails(status, steps, products));
+        return new Reply(answer, new AssistantDetails(status, steps, products));
     }
 
     private static JsonNode merged(JsonNode attributes, JsonNode offer) {
@@ -241,8 +225,7 @@ public class AdvisorChatProvider implements ChatProvider {
         return node;
     }
 
-    private static SuggestedProduct product(
-            JsonNode identity, JsonNode facts, Map<String, JsonNode> selected, Map<String, String> listings) {
+    private static SuggestedProduct product(JsonNode identity, JsonNode facts, Map<String, JsonNode> selected) {
         String aiProductId = text(identity, "product_id");
         JsonNode pick = selected.get(identity.path("product_id").asText());
         List<String> specs = new ArrayList<>();
@@ -265,10 +248,7 @@ public class AdvisorChatProvider implements ChatProvider {
                 specs,
                 pick == null ? null : text(pick, "reason"),
                 limitations,
-                aiProductId,
-                aiProductId == null ? null : listings.get(aiProductId),
-                null,
-                null);
+                aiProductId);
     }
 
     private static String text(JsonNode node, String field) {

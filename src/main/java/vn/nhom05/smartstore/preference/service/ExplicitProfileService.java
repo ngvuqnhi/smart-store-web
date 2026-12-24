@@ -1,9 +1,5 @@
 package vn.nhom05.smartstore.preference.service;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -13,12 +9,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import vn.nhom05.smartstore.common.ApiException;
-import vn.nhom05.smartstore.preference.dto.AiExplicitProfile;
-import vn.nhom05.smartstore.preference.dto.BudgetBand;
 import vn.nhom05.smartstore.preference.dto.ExplicitProfileOptions;
 import vn.nhom05.smartstore.preference.dto.ExplicitProfileOptions.Limits;
 import vn.nhom05.smartstore.preference.dto.ExplicitProfileOptions.Option;
@@ -31,7 +23,10 @@ import vn.nhom05.smartstore.product.dto.Brand;
 import vn.nhom05.smartstore.product.dto.Category;
 import vn.nhom05.smartstore.product.service.CatalogService;
 
-/** Hồ sơ sở thích do người dùng tự chọn; AI chỉ dùng làm ngữ cảnh mềm, không dùng làm bộ lọc. */
+/**
+ * Hồ sơ sở thích do người dùng tự chọn, lưu trong schema app. Hiện chưa gửi cho AI: cá nhân hóa là hướng mở rộng sau
+ * này và khi đó hồ sơ chỉ là ngữ cảnh mềm, không dùng làm bộ lọc.
+ */
 @Service
 public class ExplicitProfileService {
     static final int MIN_DOMAINS = 1;
@@ -41,22 +36,13 @@ public class ExplicitProfileService {
     private static final int CATEGORY_OPTIONS = 16;
 
     private static final int BRAND_OPTIONS = 24;
-    private static final int MIN_TOKEN_LENGTH = 32;
 
     private final ExplicitProfileRepository profiles;
     private final CatalogService catalog;
-    private final byte[] serviceToken;
 
-    public ExplicitProfileService(
-            ExplicitProfileRepository profiles,
-            CatalogService catalog,
-            @Value("${app.explicit-profile.service-token:}") String serviceToken) {
-        if (!serviceToken.isBlank() && serviceToken.length() < MIN_TOKEN_LENGTH)
-            throw new IllegalStateException(
-                    "EXPLICIT_PROFILE_SERVICE_TOKEN cần ít nhất " + MIN_TOKEN_LENGTH + " ký tự ngẫu nhiên.");
+    public ExplicitProfileService(ExplicitProfileRepository profiles, CatalogService catalog) {
         this.profiles = profiles;
         this.catalog = catalog;
-        this.serviceToken = serviceToken.isBlank() ? null : ("Bearer " + serviceToken).getBytes(StandardCharsets.UTF_8);
     }
 
     public ExplicitProfileOptions options() {
@@ -117,51 +103,6 @@ public class ExplicitProfileService {
             throw ApiException.invalid("Khoảng ngân sách không hợp lệ.");
         profiles.save(userId, domains, brands, categories, budget);
         return view(userId);
-    }
-
-    public AiExplicitProfile forAi(String authorization, String subjectId) {
-        if (serviceToken == null) throw ApiException.missing();
-        if (authorization == null
-                || !MessageDigest.isEqual(serviceToken, authorization.getBytes(StandardCharsets.UTF_8)))
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "Thiếu hoặc sai mã dịch vụ.");
-        UUID id;
-        try {
-            id = UUID.fromString(subjectId);
-        } catch (IllegalArgumentException e) {
-            throw ApiException.invalid("Mã người dùng không hợp lệ.");
-        }
-        Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
-        return profiles.find(id)
-                .map(row -> new AiExplicitProfile(
-                        Math.max(0, row.version()),
-                        now,
-                        new AiExplicitProfile.Profile(
-                                row.domains().stream()
-                                        .filter(ExplicitProfileRegistry.DOMAINS::containsKey)
-                                        .distinct()
-                                        .limit(MAX_DOMAINS)
-                                        .toList(),
-                                row.brands().stream()
-                                        .map(Brand::codeOf)
-                                        .filter(b ->
-                                                !b.isEmpty() && !b.equals(ExplicitProfileRegistry.OTHER_BRAND.code()))
-                                        .distinct()
-                                        .limit(MAX_BRANDS)
-                                        .toList(),
-                                currentCategories(row.categories()).stream()
-                                        .map(Choice::code)
-                                        .limit(MAX_CATEGORIES)
-                                        .toList(),
-                                aiBudget(row.budgetBand()))))
-                .orElseGet(() -> new AiExplicitProfile(
-                        0, now, new AiExplicitProfile.Profile(List.of(), List.of(), List.of(), null)));
-    }
-
-    /** "flexible" (chưa xác định) và mã lạ đều gửi null: AI coi như không giới hạn ngân sách. */
-    private static AiExplicitProfile.Budget aiBudget(String code) {
-        BudgetBand band = code == null ? null : ExplicitProfileRegistry.BUDGETS.get(code);
-        if (band == null || (band.minVnd() == null && band.maxVnd() == null)) return null;
-        return new AiExplicitProfile.Budget(band.code(), band.minVnd(), band.maxVnd());
     }
 
     private ExplicitProfileView view(Row row) {

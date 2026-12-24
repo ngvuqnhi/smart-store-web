@@ -24,7 +24,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-import vn.nhom05.smartstore.chatbot.provider.SampleChatProvider;
+import vn.nhom05.smartstore.chatbot.provider.ChatProvider;
+import vn.nhom05.smartstore.chatbot.provider.NoAiChatProvider;
 import vn.nhom05.smartstore.product.dto.CatalogFilter;
 import vn.nhom05.smartstore.product.dto.Category;
 import vn.nhom05.smartstore.product.dto.Offer;
@@ -56,13 +57,10 @@ class StorefrontTest {
     CatalogRepository catalogRepository;
 
     @Autowired
-    SampleChatProvider chat;
+    ChatProvider chat;
 
     String productId(String query) {
-        return catalog.page(query, "", "featured", 0, 1)
-                .items()
-                .getFirst()
-                .id();
+        return catalog.page(query, "", "featured", 0, 1).items().getFirst().id();
     }
 
     @ParameterizedTest
@@ -123,8 +121,7 @@ class StorefrontTest {
         assertThat(catalog.page("Laptop Dell", "", "featured", 0, 24).items())
                 .extracting(ProductCard::name)
                 .containsExactlyInAnyOrder("Dell Latitude 7420 (16GB / 512GB)", "Dell Latitude 7420 (32GB / 1TB)");
-        assertThat(catalog.page("dell laptop 32gb", "", "featured", 0, 24)
-                        .total())
+        assertThat(catalog.page("dell laptop 32gb", "", "featured", 0, 24).total())
                 .isEqualTo(1);
         assertThat(catalog.page("man hinh dell", "18", "featured", 0, 24).total())
                 .isEqualTo(1);
@@ -554,8 +551,7 @@ class StorefrontTest {
             assertThat(monitors).singleElement().satisfies(c -> {
                 assertThat(c.id()).isEqualTo("18");
                 assertThat(c.productCount())
-                        .isEqualTo(catalog.page("", "18", "featured", 0, 100)
-                                .total());
+                        .isEqualTo(catalog.page("", "18", "featured", 0, 100).total());
             });
             assertThat(catalog.page("", "18", "featured", 0, 100).items())
                     .extracting(ProductCard::id)
@@ -633,11 +629,12 @@ class StorefrontTest {
     }
 
     @Test
-    void sampleChatMatchesWholeCategoryWords() {
-        assertThat(chat.reply("Tư vấn LG gram").productIds()).isEmpty();
-        assertThat(chat.reply("Tư vấn màn hình văn phòng").productIds())
-                .isNotEmpty()
-                .allMatch(id -> catalog.product(id).categoryName().equals("Màn hình"));
+    void chatWithoutAiOnlySaysItIsNotConnected() {
+        assertThat(chat).isInstanceOf(NoAiChatProvider.class);
+        var reply = chat.reply(null, "Tư vấn màn hình văn phòng");
+        assertThat(reply.content()).contains("chưa kết nối với AI");
+        assertThat(reply.details()).as("không tự gợi ý sản phẩm").isNull();
+        assertThat(chat.modelVersion()).isNull();
     }
 
     @Test

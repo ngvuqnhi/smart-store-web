@@ -53,7 +53,8 @@ final class ModelGrouping {
         Map<Long, List<Entry>> clusters = new LinkedHashMap<>();
         for (Entry e : products)
             if (parent.containsKey(e.key()))
-                clusters.computeIfAbsent(root(parent, e.key()), r -> new ArrayList<>()).add(e);
+                clusters.computeIfAbsent(root(parent, e.key()), r -> new ArrayList<>())
+                        .add(e);
         Map<Long, Long> memberGroup = new HashMap<>();
         groups.forEach((key, group) -> group.forEach(m -> memberGroup.put(m.key(), key)));
         for (List<Entry> same : clusters.values()) {
@@ -70,14 +71,17 @@ final class ModelGrouping {
                         } else if (involved.add(group))
                             for (Entry m : groups.get(group)) if (seen.add(m.key())) merged.add(m);
                     }
-                    int units = involved.size() + (int) part.stream()
-                            .filter(e -> !memberGroup.containsKey(e.key()))
-                            .count();
+                    int units = involved.size()
+                            + (int) part.stream()
+                                    .filter(e -> !memberGroup.containsKey(e.key()))
+                                    .count();
                     if (units < 2 || retailers(merged) < 2) continue;
                     if (!matching.oneProductPerRetailer(merged) || mixesScreenOrNetwork(merged)) continue;
                     if (conflicting(merged)) continue;
                     involved.forEach(groups::remove);
-                    long key = involved.isEmpty() ? --nextKey[0] : involved.iterator().next();
+                    long key = involved.isEmpty()
+                            ? --nextKey[0]
+                            : involved.iterator().next();
                     groups.put(key, merged);
                     merged.forEach(m -> memberGroup.put(m.key(), key));
                 }
@@ -91,7 +95,8 @@ final class ModelGrouping {
     }
 
     private static boolean conflicting(List<Entry> members) {
-        return members.stream().anyMatch(a -> members.stream().anyMatch(b -> a.config().conflictsWith(b.config())));
+        return members.stream()
+                .anyMatch(a -> members.stream().anyMatch(b -> a.config().conflictsWith(b.config())));
     }
 
     private static long retailers(List<Entry> members) {

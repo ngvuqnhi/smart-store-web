@@ -129,10 +129,7 @@
                 },
                 group,
             );
-            group.setAttribute(
-                'aria-label',
-                api.dateTime(point.row.recordedAt) + ': ' + api.money(point.row.price),
-            );
+            group.setAttribute('aria-label', api.dateTime(point.row.recordedAt) + ': ' + api.money(point.row.price));
             return group;
         });
 

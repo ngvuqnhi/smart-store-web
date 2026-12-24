@@ -19,9 +19,7 @@ public record DataFreshness(String state, String label, String detail) {
                                 "Giá đã được ghi nhận từ " + days
                                         + " ngày trước. Kiểm tra lại tại nhà bán trước khi mua.");
                     return new DataFreshness(
-                            "recent",
-                            "Mới ghi nhận",
-                            "Giá theo lần ghi nhận gần nhất, có thể thay đổi tại nhà bán.");
+                            "recent", "Mới ghi nhận", "Giá theo lần ghi nhận gần nhất, có thể thay đổi tại nhà bán.");
                 }
             } catch (DateTimeParseException ignored) {
                 // Thiếu, sai định dạng hoặc ở tương lai thì không xác định được độ mới.

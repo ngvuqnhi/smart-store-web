@@ -2,19 +2,14 @@ package vn.nhom05.smartstore.chatbot.repository;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Repository;
 import vn.nhom05.smartstore.chatbot.dto.AssistantDetails;
 import vn.nhom05.smartstore.chatbot.dto.ChatMessage;
-import vn.nhom05.smartstore.chatbot.dto.ChatMessage.ProductCard;
 import vn.nhom05.smartstore.chatbot.dto.ConversationSummary;
 import vn.nhom05.smartstore.common.Rows;
 
@@ -109,50 +104,22 @@ public class ChatRepository {
         }
     }
 
-    public void attachProducts(UUID messageId, List<String> productIds) {
-        int position = 0;
-        for (String productId : productIds)
-            db.update(
-                    "INSERT INTO app.chat_message_products(message_id,product_key,position) VALUES (?,?,?)",
-                    messageId,
-                    productId,
-                    ++position);
-    }
-
     public void touch(UUID conversationId) {
         db.update("UPDATE app.chat_conversations SET updated_at=now() WHERE id=?", conversationId);
     }
 
     public List<ChatMessage> messages(UUID conversationId) {
-        Map<UUID, List<ProductCard>> cards = new HashMap<>();
-        RowCallbackHandler collect =
-                r -> cards.computeIfAbsent(r.getObject("message_id", UUID.class), k -> new ArrayList<>())
-                        .add(new ProductCard(r.getString("id"), r.getString("name")));
-        db.query(
-                """
-                SELECT cp.message_id, p.product_key AS id, p.product_name AS name
-                FROM app.chat_message_products cp JOIN app.chat_messages m ON m.id = cp.message_id
-                JOIN public.products p
-                     ON p.product_key = CASE WHEN cp.product_key ~ '^[0-9]{1,18}$' THEN cp.product_key::bigint END
-                WHERE m.conversation_id = ? ORDER BY cp.message_id, cp.position
-                """,
-                collect,
-                conversationId);
         return db.query(
                 "SELECT id,sequence_no,sender,content,model_version,created_at,details::text AS details"
                         + " FROM app.chat_messages WHERE conversation_id=? ORDER BY sequence_no",
-                (r, n) -> {
-                    UUID id = r.getObject("id", UUID.class);
-                    return new ChatMessage(
-                            id,
-                            r.getInt("sequence_no"),
-                            r.getString("sender"),
-                            r.getString("content"),
-                            r.getString("model_version"),
-                            Rows.instant(r, "created_at"),
-                            cards.getOrDefault(id, List.of()),
-                            fromJson(r.getString("details")));
-                },
+                (r, n) -> new ChatMessage(
+                        r.getObject("id", UUID.class),
+                        r.getInt("sequence_no"),
+                        r.getString("sender"),
+                        r.getString("content"),
+                        r.getString("model_version"),
+                        Rows.instant(r, "created_at"),
+                        fromJson(r.getString("details"))),
                 conversationId);
     }
 }

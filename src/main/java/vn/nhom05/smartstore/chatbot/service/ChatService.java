@@ -2,6 +2,8 @@ package vn.nhom05.smartstore.chatbot.service;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,6 +18,7 @@ import vn.nhom05.smartstore.chatbot.provider.ChatProvider;
 import vn.nhom05.smartstore.chatbot.repository.ChatRepository;
 import vn.nhom05.smartstore.common.ApiException;
 import vn.nhom05.smartstore.common.Paging;
+import vn.nhom05.smartstore.product.dto.ProductBrief;
 import vn.nhom05.smartstore.product.service.CatalogService;
 
 @Service
@@ -50,25 +53,17 @@ public class ChatService {
 
     public List<ChatMessage> messages(UUID userId, UUID conversationId) {
         if (!chats.isOwner(conversationId, userId)) throw ApiException.missing();
-        return chats.messages(conversationId);
+        return withStoreData(chats.messages(conversationId));
     }
 
     public List<ChatMessage> send(UUID userId, UUID conversationId, String content) {
-        transaction.execute(status -> append(userId, conversationId, "USER", content, null, List.of(), null));
+        transaction.executeWithoutResult(status -> append(userId, conversationId, "USER", content, null, null));
         // Gọi provider ngoài transaction để không giữ kết nối database trong lúc chờ phản hồi.
         var reply = replyOrRecordFailure(userId, conversationId, content);
-        List<String> productIds =
-                reply.productIds() == null ? List.of() : List.copyOf(new LinkedHashSet<>(reply.productIds()));
         AssistantDetails extra = reply.details() == null ? null : withCatalogIds(reply.details());
-        transaction.execute(status -> append(
-                userId,
-                conversationId,
-                "ASSISTANT",
-                reply.content(),
-                provider.modelVersion(),
-                catalog.knownProducts(productIds),
-                extra));
-        return chats.messages(conversationId);
+        transaction.executeWithoutResult(
+                status -> append(userId, conversationId, "ASSISTANT", reply.content(), provider.modelVersion(), extra));
+        return withStoreData(chats.messages(conversationId));
     }
 
     /**
@@ -78,7 +73,7 @@ public class ChatService {
     private ChatProvider.Reply replyOrRecordFailure(UUID userId, UUID conversationId, String content) {
         ChatProvider.Reply reply;
         try {
-            reply = provider.reply(userId, conversationId, content);
+            reply = provider.reply(conversationId, content);
         } catch (RuntimeException e) {
             recordFailure(userId, conversationId);
             throw e;
@@ -92,46 +87,68 @@ public class ChatService {
 
     private void recordFailure(UUID userId, UUID conversationId) {
         try {
-            transaction.execute(
-                    status -> append(userId, conversationId, "ASSISTANT", FAILED_REPLY, null, List.of(), null));
+            transaction.executeWithoutResult(
+                    status -> append(userId, conversationId, "ASSISTANT", FAILED_REPLY, null, null));
         } catch (RuntimeException e) {
             // Hội thoại đã bị xóa trong lúc chờ: không còn chỗ ghi, giữ nguyên lỗi gốc.
             log.debug("Không ghi được câu báo lỗi của trợ lý: {}", e.getMessage());
         }
     }
 
-    /** Đổi khoá Gold của AI sang mã sản phẩm, mã tin đăng của web để mở trang, lưu yêu thích, thêm vào giỏ. */
+    /** Đổi khoá Gold của AI sang mã sản phẩm của web (ánh xạ qua gold_key do pipeline cung cấp). */
     private AssistantDetails withCatalogIds(AssistantDetails reply) {
         if (reply.products().isEmpty()) return reply;
-        return reply.withCatalogIds(
-                catalog.productIdsByGold(reply.products().stream()
-                        .map(AssistantDetails.SuggestedProduct::aiProductId)
-                        .toList()),
-                catalog.offerIdsByGold(reply.products().stream()
-                        .map(AssistantDetails.SuggestedProduct::aiListingId)
-                        .toList()));
+        return reply.withCatalogIds(catalog.productIdsByGold(reply.products().stream()
+                .map(AssistantDetails.SuggestedProduct::aiProductId)
+                .toList()));
     }
 
-    private UUID append(
+    /**
+     * Thẻ gợi ý lấy tên, ảnh, cấu hình, nơi bán và giá từ catalog của web theo mã đã khớp; AI chỉ quyết định chọn
+     * sản phẩm nào và lý do. Sản phẩm Smart Store không có thì không hiện. Catalog lỗi thì vẫn trả hội thoại với dữ
+     * liệu AI đã lưu.
+     */
+    private List<ChatMessage> withStoreData(List<ChatMessage> messages) {
+        boolean suggested = false;
+        Set<String> productIds = new LinkedHashSet<>();
+        for (ChatMessage message : messages) {
+            if (message.details() == null) continue;
+            for (AssistantDetails.SuggestedProduct product : message.details().products()) {
+                suggested = true;
+                if (product.productId() != null) productIds.add(product.productId());
+            }
+        }
+        if (!suggested) return messages;
+        Map<String, ProductBrief> briefs;
+        try {
+            briefs = productIds.isEmpty() ? Map.of() : catalog.briefsOf(productIds);
+        } catch (RuntimeException e) {
+            log.warn("Không đọc được catalog cho thẻ gợi ý của trợ lý: {}", e.toString());
+            return messages;
+        }
+        return messages.stream()
+                .map(m -> m.details() == null || m.details().products().isEmpty()
+                        ? m
+                        : m.withDetails(m.details().withStore(briefs)))
+                .toList();
+    }
+
+    private void append(
             UUID userId,
             UUID conversationId,
             String sender,
             String content,
             String modelVersion,
-            List<String> productIds,
             AssistantDetails extra) {
         if (!chats.lockIfOwner(conversationId, userId)) throw ApiException.missing();
-        UUID messageId = UUID.randomUUID();
         chats.insertMessage(
-                messageId,
+                UUID.randomUUID(),
                 conversationId,
                 chats.lastSequence(conversationId) + 1,
                 sender,
                 content,
                 modelVersion,
                 extra);
-        chats.attachProducts(messageId, productIds);
         chats.touch(conversationId);
-        return messageId;
     }
 }

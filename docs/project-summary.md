@@ -39,20 +39,20 @@ Gồm 28 use case trên [sơ đồ use case](diagrams/use-case-final.drawio) và
 | 9 | Xem lịch sử giá | Biểu đồ giá theo thời gian và bảng mốc giá |
 | 10 | Xem thông tin nhà cung cấp | Số tin đăng và danh sách chào bán có phân trang |
 | 11 | Mở trang sản phẩm tại nhà cung cấp | Chuyển hướng tới URL sản phẩm của nhà bán |
-| 12 | Trang Trợ lý AI | Menu "Trợ lý AI" (`/assistant`), thay trang Đề xuất AI từ 13/12/2026: giao diện chat toàn trang, cột trái là lịch sử hội thoại, cuộc trò chuyện mới, câu hỏi gợi ý; trả lời kèm các bước và bảng sản phẩm có nút Lưu/Thêm vào giỏ |
+| 12 | Trang Trợ lý AI | Menu "Trợ lý AI" (`/assistant`), thay trang Đề xuất AI từ 13/12/2026: giao diện chat toàn trang, cột trái là lịch sử hội thoại, cuộc trò chuyện mới, câu hỏi gợi ý; trả lời kèm các bước và thẻ sản phẩm (giá, nơi bán, thông số lấy từ catalog Smart Store, lý do AI chọn) có nút Lưu/Thêm vào giỏ |
 | 13 | Đăng ký tài khoản | Email và số điện thoại bắt buộc, duy nhất; sau đó chuyển sang bước xác thực |
 | 14 | Xác thực email hoặc số điện thoại | Chọn nhận mã qua email hoặc SMS; mã 6 chữ số, hết hạn 10 phút, sai tối đa 5 lần; đúng mã thì tự đăng nhập |
 | 15 | Đăng nhập | Bằng email hoặc số điện thoại; xong thì quay lại trang đang xem, không có thì về trang chủ (admin vào trang quản trị) |
 | 16 | Đặt lại mật khẩu khi quên | Mã gửi tới kênh đã xác thực; luôn trả cùng một thông báo để không lộ tài khoản |
 | 17 | Đăng xuất | Hủy phiên, giữ nguyên dữ liệu |
-| 18 | Khảo sát sở thích mua sắm | 4 câu chọn thẻ (lĩnh vực, danh mục, thương hiệu, ngân sách), bắt buộc một lần, sửa được ở trang cá nhân; AI đọc qua API nội bộ có token |
+| 18 | Khảo sát sở thích mua sắm | 4 câu chọn thẻ (lĩnh vực, danh mục, thương hiệu, ngân sách), bắt buộc một lần, sửa được ở trang cá nhân; hiện chỉ lưu ở web, chưa gửi cho AI |
 | 19 | Lưu và xem sản phẩm yêu thích | Nút trái tim trên thẻ và trang chi tiết; trang Yêu thích dùng cùng thẻ sản phẩm, sắp xếp theo mới lưu, giá, tên; tối đa 500 sản phẩm |
 | 20 | Quản lý giỏ nhu cầu | Thêm, sửa số lượng 1–99, xóa; món không khả dụng nằm riêng cuối giỏ, không tính vào tổng |
 | 21 | Xem lịch sử đã xem | Hoạt động gần nhất trên trang cá nhân, tải thêm theo trang |
 | 22 | Xem lại và tiếp tục hội thoại | Lịch sử hội thoại theo tài khoản, ở cột trái trang Trợ lý AI và trên trang cá nhân |
 | 23 | Cập nhật hồ sơ và tùy chọn theo dõi hành vi | Họ tên, tạm dừng ghi nhận hành vi; đổi email/số điện thoại cần mật khẩu hiện tại và mã xác thực; đổi mật khẩu cần mật khẩu hiện tại và nhập lại mật khẩu mới |
-| 24 | Chat tư vấn sản phẩm | Gọi trợ lý AI (Shopping Advisor) khi có cấu hình: câu trả lời, các bước đã làm, sản phẩm gợi ý; không cấu hình thì trả lời theo kịch bản |
-| 25 | Xem thẻ sản phẩm trong câu trả lời | Tối đa 3 thẻ sản phẩm mỗi câu trả lời |
+| 24 | Chat tư vấn sản phẩm | Gọi trợ lý AI (Shopping Advisor) khi có cấu hình: câu trả lời, các bước đã làm, sản phẩm gợi ý; không cấu hình thì chỉ báo chưa kết nối AI |
+| 25 | Xem thẻ sản phẩm trong câu trả lời | Mỗi sản phẩm AI chọn một thẻ (số lượng do AI quyết định); sản phẩm Smart Store không có thì không hiện |
 | 26 | Xem thống kê hoạt động website | 5 chỉ số tổng hợp |
 | 27 | Quản lý tài khoản và phân quyền | Đổi vai trò và trạng thái; không tự khóa mình, luôn còn ít nhất một admin |
 | 28 | Kiểm tra dữ liệu và thời điểm cập nhật giá | Số tin đăng, thời điểm ghi nhận giá và thời điểm pipeline thấy tin gần nhất theo nhà bán |
@@ -66,7 +66,7 @@ Gồm 28 use case trên [sơ đồ use case](diagrams/use-case-final.drawio) và
 
 **Lưu nhu cầu.** Thêm chào bán có giá vào giỏ hoặc lưu sản phẩm vào Yêu thích → đăng nhập lại trên thiết bị khác vẫn còn. Món chưa có giá hoặc tin đã rời catalog được giữ ở mục riêng để khách tự xử lý.
 
-**Hỏi trợ lý AI.** Mở menu "Trợ lý AI" hoặc khung chat ở góc màn hình → kể nhu cầu, ngân sách → nhận câu trả lời kèm bảng sản phẩm, lưu yêu thích hoặc thêm vào giỏ ngay trong câu trả lời. Hội thoại được lưu để xem lại.
+**Hỏi trợ lý AI.** Mở menu "Trợ lý AI" hoặc khung chat ở góc màn hình → kể nhu cầu, ngân sách → nhận câu trả lời kèm thẻ sản phẩm, lưu yêu thích hoặc thêm vào giỏ ngay trong câu trả lời. Hội thoại được lưu để xem lại.
 
 **Quản trị.** Admin xem thống kê, kiểm tra độ mới dữ liệu theo nhà bán và quản lý tài khoản. Dữ liệu nguồn sai được chuyển cho nhóm dữ liệu xử lý.
 
@@ -82,7 +82,7 @@ Gồm 28 use case trên [sơ đồ use case](diagrams/use-case-final.drawio) và
 | Hạng mục | Nội dung |
 | --- | --- |
 | Dữ liệu từ pipeline | Khóa ổn định giữa các lần nạp, chất lượng gom model, trường tình trạng máy (mới/trưng bày), ảnh và mô tả đúng sản phẩm, lịch cập nhật catalog trên Neon |
-| Tích hợp AI | Trợ lý đã gọi Shopping Advisor API và đọc hồ sơ sở thích; còn cá nhân hóa theo hành vi, tốc độ trả lời (30–70 giây mỗi câu) |
+| Tích hợp AI | Trợ lý đã gọi Shopping Advisor API; chưa cá nhân hóa (hồ sơ sở thích chỉ lưu ở web, chưa gửi cho AI), chưa theo hành vi, tốc độ trả lời (30–70 giây mỗi câu) |
 | Gửi sự kiện | Giao thức gửi `app.events` cho nhóm dữ liệu, xác nhận tiếp nhận, chính sách lưu trữ |
 | Gửi email/SMS | Nối dịch vụ gửi thật thay `SimulatedCodeSender`, tắt `VERIFICATION_REVEAL_CODE` |
 | Database | Tách quyền role cho migration, pipeline và web; xóa các bảng `public` trống không dùng sau khi nhóm dữ liệu xác nhận |

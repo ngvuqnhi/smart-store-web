@@ -95,10 +95,7 @@ test('biểu đồ giá: mỗi mốc một chấm, không phân biệt tồn kho
             [false, false, false, false],
         );
         assert.match(chart.querySelector('.price-chart-line').getAttribute('d'), /^M[\d.]+ [\d.]+ H[\d.]+ V[\d.]+/);
-        assert.match(
-            chart.querySelector('.price-chart-point').getAttribute('aria-label'),
-            /27\.870\.000 ₫$/,
-        );
+        assert.match(chart.querySelector('.price-chart-point').getAttribute('aria-label'), /27\.870\.000 ₫$/);
         assert.equal(chart.querySelector('title'), null, 'không dùng tooltip mặc định của trình duyệt');
         assert.doesNotMatch(page.host().textContent, /Chấm rỗng/);
         assert.ok(chart.compareDocumentPosition(page.host().querySelector('table')) & 4);

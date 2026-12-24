@@ -1,15 +1,11 @@
 package vn.nhom05.smartstore.preference.controller;
 
 import jakarta.validation.Valid;
-import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import vn.nhom05.smartstore.preference.dto.AiExplicitProfile;
 import vn.nhom05.smartstore.preference.dto.ExplicitProfileOptions;
 import vn.nhom05.smartstore.preference.dto.ExplicitProfileRequest;
 import vn.nhom05.smartstore.preference.dto.ExplicitProfileView;
@@ -40,12 +36,5 @@ public class ExplicitProfileController {
     @PutMapping("/me/explicit-profile")
     public ExplicitProfileView put(@Valid @RequestBody ExplicitProfileRequest body) {
         return profiles.save(accounts.currentId(), body);
-    }
-
-    @GetMapping("/internal/subjects/{subjectId}/explicit-profile")
-    public AiExplicitProfile forAi(
-            @PathVariable String subjectId,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        return profiles.forAi(authorization, subjectId);
     }
 }

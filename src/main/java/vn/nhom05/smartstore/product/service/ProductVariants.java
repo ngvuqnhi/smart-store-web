@@ -66,8 +66,7 @@ class ProductVariants {
         Map<ProductConfig, Set<Long>> variants = new LinkedHashMap<>();
         own.forEach((config, keys) -> {
             Set<Long> all = new LinkedHashSet<>(keys);
-            for (Long key : keys)
-                for (Long other : s.sameModel(key)) if (!members.contains(other)) all.add(other);
+            for (Long key : keys) for (Long other : s.sameModel(key)) if (!members.contains(other)) all.add(other);
             variants.put(config, all);
         });
         Map<String, List<Offer>> offers = activeOffers(
@@ -100,14 +99,13 @@ class ProductVariants {
         List<ProductVariant> variants = new ArrayList<>();
         for (int i = 0; i < versions.size(); i++) {
             var version = versions.get(i);
-            variants.add(
-                    variant(
-                            version.keys(),
-                            version.keys(),
-                            offers,
-                            productKey,
-                            version.keys().contains(productKey),
-                            labels.get(i)));
+            variants.add(variant(
+                    version.keys(),
+                    version.keys(),
+                    offers,
+                    productKey,
+                    version.keys().contains(productKey),
+                    labels.get(i)));
         }
         return variants;
     }

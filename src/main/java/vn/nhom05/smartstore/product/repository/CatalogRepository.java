@@ -9,13 +9,10 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.BadSqlGrammarException;
@@ -155,7 +152,8 @@ public class CatalogRepository {
                     .formatted(PRICE, AVAILABILITY, DISPLAY_URL, LATEST_SNAPSHOT);
 
     /** Có giá trước, máy mới trước máy trưng bày, rồi rẻ trước (cùng thứ tự với Offer.BEST). */
-    private static final String BEST_FIRST = "(o.price IS NOT NULL) DESC, o.display_url, o.price NULLS LAST, o.listing_key";
+    private static final String BEST_FIRST =
+            "(o.price IS NOT NULL) DESC, o.display_url, o.price NULLS LAST, o.listing_key";
 
     private static final RowMapper<Offer> OFFER = (r, n) -> new Offer(
             r.getString("listing_key"),
@@ -314,39 +312,24 @@ public class CatalogRepository {
                 .findFirst();
     }
 
-    /** Mã web theo gold_key (khoá Gold mà nhóm AI dùng làm product_id / listing_key). */
-    public Map<String, String> keysByGold(String table, Collection<String> goldKeys) {
-        String column =
-                switch (table) {
-                    case "products" -> "product_key";
-                    case "product_listings" -> "listing_key";
-                    default -> throw new IllegalArgumentException(table);
-                };
+    /** Mã sản phẩm web theo gold_key (khoá Gold mà nhóm AI dùng làm product_id). */
+    public Map<String, String> productKeysByGold(Collection<String> goldKeys) {
         if (goldKeys.isEmpty()) return Map.of();
         Map<String, String> keys = new HashMap<>();
         try {
             db.query(
-                    "SELECT gold_key, " + column + " AS id FROM public." + table + " WHERE gold_key IN ("
+                    "SELECT gold_key, product_key AS id FROM public.products WHERE gold_key IN ("
                             + placeholders(goldKeys.size()) + ")",
                     (RowCallbackHandler) r -> keys.putIfAbsent(r.getString("gold_key"), r.getString("id")),
                     goldKeys.toArray());
         } catch (BadSqlGrammarException e) {
-            // Catalog chưa có cột gold_key: bỏ qua ánh xạ, gợi ý của AI vẫn hiện nhưng không có nút mua/lưu.
+            // Catalog chưa có cột gold_key: không ánh xạ được, gợi ý của AI không hiện thẻ (chỉ ghi số sản phẩm bị ẩn).
             log.warn(
-                    "Catalog chưa có cột gold_key ở {}: {}",
-                    table,
+                    "Catalog chưa có cột products.gold_key: {}",
                     e.getMostSpecificCause().getMessage());
             return Map.of();
         }
         return keys;
-    }
-
-    public Set<Long> knownProducts(Collection<Long> keys) {
-        if (keys.isEmpty()) return Set.of();
-        return new HashSet<>(db.queryForList(
-                "SELECT product_key FROM public.products WHERE product_key IN (" + placeholders(keys.size()) + ")",
-                Long.class,
-                keys.toArray()));
     }
 
     public List<Offer> offersOfProducts(Collection<Long> productKeys) {

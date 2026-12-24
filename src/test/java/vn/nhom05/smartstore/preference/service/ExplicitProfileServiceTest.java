@@ -1,25 +1,10 @@
 package vn.nhom05.smartstore.preference.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import vn.nhom05.smartstore.common.ApiException;
 
 class ExplicitProfileServiceTest {
-    @Test
-    void aiEndpointIsOffWithoutATokenAndShortTokensAreRefused() {
-        var off = new ExplicitProfileService(null, null, "");
-        assertThatThrownBy(() -> off.forAi("Bearer anything", UUID.randomUUID().toString()))
-                .isInstanceOfSatisfying(
-                        ApiException.class,
-                        e -> assertThat(e.getStatusCode().value()).isEqualTo(404));
-        assertThatThrownBy(() -> new ExplicitProfileService(null, null, "too-short"))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("32");
-    }
-
     @Test
     void registryMatchesTheSpecCodes() {
         assertThat(ExplicitProfileRegistry.DOMAINS.keySet())

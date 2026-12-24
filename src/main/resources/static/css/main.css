@@ -2300,6 +2300,26 @@ th,td {
     margin:6px 0 0;
     font-size:13px
 }
+.chatbot-retry {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:8px;
+    margin:6px 0 0;
+    font-size:13px
+}
+.chatbot-retry-button {
+    min-height:28px;
+    padding:3px 12px;
+    border:1px solid var(--navy);
+    border-radius:999px;
+    background:var(--white);
+    color:var(--navy);
+    font:inherit;
+    font-weight:600;
+    cursor:pointer
+}
+.chatbot-retry-button:hover { background:var(--blue); }
 .chatbot-panel {
     position:fixed;
     right:22px;

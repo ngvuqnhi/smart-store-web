@@ -280,3 +280,33 @@ test('màn hình nhỏ: nút menu mở cột lịch sử, bấm nền tối ho�
         page.close();
     }
 });
+
+test('trang Trợ lý: câu trả lời lỗi có nút Gửi lại, bấm thì hỏi lại đúng câu đó', async () => {
+    const page = assistantPage({
+        url: 'http://localhost/assistant?c=c1',
+        conversations: [{id: 'c1', title: 'Laptop', updated_at: at(1)}],
+        messages: {
+            c1: [
+                {sender: 'USER', content: 'Laptop dưới 15 triệu', createdAt: at(3)},
+                {sender: 'ASSISTANT', content: 'Trợ lý chưa trả lời được câu này.', failed: true, createdAt: at(2)},
+            ],
+        },
+    });
+    try {
+        const log = () => page.document.getElementById('assistant-log');
+        await until(() => log().querySelector('.chatbot-retry-button'));
+        log().querySelector('.chatbot-retry-button').click();
+        await until(() => page.held.length === 1);
+        assert.equal(page.document.querySelector('#assistant-form button[type=submit]').disabled, true);
+        assert.equal(log().querySelector('.chatbot-retry'), null);
+        page.release();
+        await until(() => log().textContent.includes('2 mẫu'));
+        const asked = page.requests.filter(r => r.method === 'POST' && r.path.endsWith('/messages'));
+        assert.deepEqual(
+            asked.map(r => r.body.content),
+            ['Laptop dưới 15 triệu'],
+        );
+    } finally {
+        page.close();
+    }
+});

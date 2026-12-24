@@ -259,7 +259,7 @@ class AdvisorChatProviderTest {
         assertThatThrownBy(() -> provider.reply(UUID.randomUUID(), "Laptop"))
                 .isInstanceOfSatisfying(ApiException.class, e -> {
                     assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
-                    assertThat(e.getReason()).isEqualTo(AdvisorChatProvider.UNAVAILABLE);
+                    assertThat(e.getReason()).isEqualTo(vn.nhom05.smartstore.chatbot.dto.ChatMessage.UNAVAILABLE);
                 });
     }
 
@@ -267,7 +267,7 @@ class AdvisorChatProviderTest {
     void sourceUnavailableShowsAFriendlyMessageInsteadOfTheRawAnswer() throws IOException {
         var reply = provider.toReply(json.readTree(
                 "{\"status\":\"source_unavailable\",\"answer\":\"psycopg.OperationalError ...\",\"progress\":[]}"));
-        assertThat(reply.content()).isEqualTo(AdvisorChatProvider.UNAVAILABLE);
+        assertThat(reply.content()).isEqualTo(vn.nhom05.smartstore.chatbot.dto.ChatMessage.UNAVAILABLE);
         assertThat(reply.details().products()).isEmpty();
     }
 

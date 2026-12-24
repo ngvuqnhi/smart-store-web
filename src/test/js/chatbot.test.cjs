@@ -671,8 +671,8 @@ test('mở khung chat thấy câu hỏi vừa gửi chưa có trả lời: hiệ
     }
 });
 
-test('câu hỏi đã gửi quá lâu (trên 5 phút) không bị coi là đang chờ', async () => {
-    const page = waitingPage({sentAgoMs: 6 * 60 * 1000, answeredAfterPolls: 99});
+test('câu hỏi đã gửi quá lâu (trên 10 phút) không bị coi là đang chờ, có nút Gửi lại', async () => {
+    const page = waitingPage({sentAgoMs: 11 * 60 * 1000, answeredAfterPolls: 99});
     try {
         await settle();
         page.$('chatbot-toggle').click();
@@ -680,6 +680,102 @@ test('câu hỏi đã gửi quá lâu (trên 5 phút) không bị coi là đang 
         await settle();
         assert.equal(page.$('chatbot-log').querySelector('.chatbot-pending'), null);
         assert.equal(page.polls(), 1);
+        assert.match(page.$('chatbot-log').querySelector('.chatbot-retry').textContent, /Chưa nhận được.*Gửi lại/);
+    } finally {
+        page.close();
+    }
+});
+
+/** Khung chat có sẵn hội thoại c1; `reply(content, n)` quyết định phản hồi của lần POST thứ n. */
+function retryPage(reply) {
+    const history = [];
+    let posts = 0;
+    const page = load({
+        html: chatHtml,
+        user: customer,
+        scripts: ['chat-view.js', 'chatbot.js'],
+        before: window => {
+            window.storeChatPollMs = 10;
+        },
+        route: r => {
+            if (r.path === '/api/v1/conversations' && r.method === 'GET') return json(200, [{id: 'c1'}]);
+            if (r.path === '/api/v1/conversations/c1/messages' && r.method === 'POST') {
+                posts += 1;
+                return reply(r.body.content, posts, history);
+            }
+            if (r.path === '/api/v1/conversations/c1/messages') return json(200, history);
+            return undefined;
+        },
+    });
+    const $ = id => page.document.getElementById(id);
+    const ask = async text => {
+        $('chatbot-input').value = text;
+        $('chatbot-form').requestSubmit();
+    };
+    return {...page, $, ask, posts: () => posts, history};
+}
+const failed = {
+    sender: 'ASSISTANT',
+    content: 'Trợ lý chưa trả lời được câu này. Bạn gửi lại câu hỏi nhé.',
+    failed: true,
+};
+
+test('trợ lý trả lời lỗi: hiện nút Gửi lại, bấm thì gửi lại đúng câu hỏi', async () => {
+    const page = retryPage((content, n, history) => {
+        history.push({sender: 'USER', content}, n === 1 ? failed : {sender: 'ASSISTANT', content: 'Có 2 mẫu.'});
+        return json(200, [...history]);
+    });
+    try {
+        await settle();
+        page.$('chatbot-toggle').click();
+        await settle();
+        await page.ask('Laptop văn phòng');
+        await until(() => page.$('chatbot-log').querySelector('.chatbot-retry-button'));
+        page.$('chatbot-log').querySelector('.chatbot-retry-button').click();
+        await until(() => page.$('chatbot-log').textContent.includes('Có 2 mẫu.'));
+        assert.equal(page.posts(), 2);
+        assert.deepEqual(
+            page.history.filter(m => m.sender === 'USER').map(m => m.content),
+            ['Laptop văn phòng', 'Laptop văn phòng'],
+        );
+        assert.equal(page.$('chatbot-log').querySelector('.chatbot-retry'), null, 'đã có trả lời thì không còn nút');
+    } finally {
+        page.close();
+    }
+});
+
+test('request gửi bị lỗi máy chủ (502/504): vẫn chờ và hiện câu trả lời server lưu sau đó', async () => {
+    const page = retryPage((content, n, history) => {
+        history.push({sender: 'USER', content, createdAt: new Date().toISOString()});
+        setTimeout(() => history.push({sender: 'ASSISTANT', content: 'Trả lời đến muộn.'}), 30);
+        return json(504, {message: 'Gateway Timeout'});
+    });
+    try {
+        await settle();
+        page.$('chatbot-toggle').click();
+        await settle();
+        await page.ask('Laptop đồ hoạ');
+        await until(() => page.$('chatbot-log').textContent.includes('Trả lời đến muộn.'));
+        assert.equal(page.$('chatbot-log').querySelector('.chatbot-pending'), null);
+        assert.equal(page.posts(), 1);
+    } finally {
+        page.close();
+    }
+});
+
+test('đang chờ trả lời thì gửi câu khác hay bấm câu gợi ý không gửi thêm request', async () => {
+    const page = waitingPage({
+        saved: {conversation: 'c1', started: Date.now() - 1000},
+        answeredAfterPolls: 99,
+    });
+    try {
+        await settle();
+        page.$('chatbot-input').value = 'Câu chen ngang';
+        page.$('chatbot-form').requestSubmit();
+        page.document.querySelector('[data-chat-prompt]').click();
+        await settle();
+        assert.equal(page.posts.length, 0);
+        assert.equal(page.$('chatbot-input').value, 'Laptop văn phòng', 'giữ lại chữ để gửi sau');
     } finally {
         page.close();
     }

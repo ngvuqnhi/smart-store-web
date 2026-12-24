@@ -29,6 +29,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import vn.nhom05.smartstore.chatbot.dto.AssistantDetails;
 import vn.nhom05.smartstore.chatbot.dto.AssistantDetails.SuggestedProduct;
+import vn.nhom05.smartstore.chatbot.dto.ChatMessage;
 import vn.nhom05.smartstore.common.ApiException;
 import vn.nhom05.smartstore.common.ExpiringCache;
 
@@ -43,7 +44,6 @@ import vn.nhom05.smartstore.common.ExpiringCache;
 @ConditionalOnExpression("'${app.ai.base-url:}' != ''")
 public class AdvisorChatProvider implements ChatProvider {
     private static final Logger log = LoggerFactory.getLogger(AdvisorChatProvider.class);
-    static final String UNAVAILABLE = "Trợ lý AI tạm thời chưa trả lời được. Bạn thử lại sau ít phút nhé.";
     private static final String BUSY = "Trợ lý đang trả lời câu trước. Chờ một chút rồi gửi lại nhé.";
 
     /** Trạng thái phiên AI của một hội thoại; mọi lượt của cùng hội thoại chạy tuần tự trên object này. */
@@ -64,7 +64,7 @@ public class AdvisorChatProvider implements ChatProvider {
     @Autowired
     public AdvisorChatProvider(
             @Value("${app.ai.base-url}") String baseUrl,
-            @Value("${app.ai.timeout:90s}") Duration timeout,
+            @Value("${app.ai.timeout:150s}") Duration timeout,
             ObjectMapper json) {
         this.base = URI.create(baseUrl.endsWith("/") ? baseUrl : baseUrl + "/");
         this.timeout = timeout;
@@ -164,10 +164,10 @@ public class AdvisorChatProvider implements ChatProvider {
                 return call(method, path, token, payload, new Response(0, json.nullNode()));
             }
             log.warn("Shopping Advisor {} {} lỗi mạng lần hai: {}", method, safePath(path), e.toString());
-            throw new ApiException(HttpStatus.BAD_GATEWAY, UNAVAILABLE);
+            throw new ApiException(HttpStatus.BAD_GATEWAY, ChatMessage.UNAVAILABLE);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new ApiException(HttpStatus.BAD_GATEWAY, UNAVAILABLE);
+            throw new ApiException(HttpStatus.BAD_GATEWAY, ChatMessage.UNAVAILABLE);
         }
     }
 
@@ -181,7 +181,7 @@ public class AdvisorChatProvider implements ChatProvider {
 
     private static ApiException failure(String action, int status) {
         log.warn("Shopping Advisor {} trả HTTP {}", action, status);
-        return new ApiException(HttpStatus.BAD_GATEWAY, UNAVAILABLE);
+        return new ApiException(HttpStatus.BAD_GATEWAY, ChatMessage.UNAVAILABLE);
     }
 
     private static String safePath(String path) {
@@ -192,7 +192,7 @@ public class AdvisorChatProvider implements ChatProvider {
     Reply toReply(JsonNode response) {
         String status = response.path("status").asText("");
         String answer = response.path("answer").asText("").strip();
-        if ("source_unavailable".equals(status) || answer.isEmpty()) answer = UNAVAILABLE;
+        if ("source_unavailable".equals(status) || answer.isEmpty()) answer = ChatMessage.UNAVAILABLE;
 
         List<String> steps = new ArrayList<>();
         for (JsonNode step : response.path("progress")) {

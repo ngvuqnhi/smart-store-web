@@ -35,4 +35,4 @@ app:
   ai:
     # Shopping Advisor API của nhóm AI; để trống thì trợ lý chỉ báo chưa kết nối với AI.
     base-url: ${SHOPPING_AI_BASE_URL:}
-    timeout: ${SHOPPING_AI_TIMEOUT:90s}
+    timeout: ${SHOPPING_AI_TIMEOUT:150s}

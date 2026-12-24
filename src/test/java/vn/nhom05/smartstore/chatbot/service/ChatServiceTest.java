@@ -79,9 +79,42 @@ class ChatServiceTest {
                         eq(conversation),
                         anyInt(),
                         eq("ASSISTANT"),
-                        eq(ChatService.FAILED_REPLY),
+                        eq(ChatMessage.FAILED_REPLY),
                         isNull(),
                         isNull());
+    }
+
+    @Test
+    void secondQuestionWhileAiIsAnsweringIsRejectedWithoutSavingOrCallingAi() {
+        when(provider.reply(conversation, "Câu 1")).thenAnswer(call -> {
+            assertThatThrownBy(() -> service.send(user, conversation, "Câu 2"))
+                    .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getStatusCode())
+                            .isEqualTo(HttpStatus.CONFLICT));
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "AI lỗi");
+        });
+        when(provider.reply(conversation, "Câu 3")).thenReturn(new ChatProvider.Reply("Đã trả lời", null));
+
+        assertThatThrownBy(() -> service.send(user, conversation, "Câu 1")).isInstanceOf(ApiException.class);
+        service.send(user, conversation, "Câu 3");
+
+        verify(provider, never()).reply(conversation, "Câu 2");
+        verify(chats, never()).insertMessage(any(), any(), anyInt(), eq("USER"), eq("Câu 2"), any(), any());
+        verify(chats).insertMessage(any(), eq(conversation), anyInt(), eq("ASSISTANT"), eq("Đã trả lời"), any(), any());
+    }
+
+    @Test
+    void failedRepliesAreMarkedForTheResendButton() throws Exception {
+        var json = new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules();
+        Instant now = Instant.now();
+        var failed = new ChatMessage(UUID.randomUUID(), 2, "ASSISTANT", ChatMessage.FAILED_REPLY, null, now, null);
+        var unavailable = new ChatMessage(UUID.randomUUID(), 2, "ASSISTANT", ChatMessage.UNAVAILABLE, "m", now, null);
+        var answered = new ChatMessage(UUID.randomUUID(), 2, "ASSISTANT", "Có 2 mẫu", "m", now, null);
+        var question = new ChatMessage(UUID.randomUUID(), 1, "USER", ChatMessage.FAILED_REPLY, null, now, null);
+
+        assertThat(json.writeValueAsString(failed)).contains("\"failed\":true");
+        assertThat(unavailable.failed()).isTrue();
+        assertThat(answered.failed()).isFalse();
+        assertThat(question.failed()).as("chỉ tin của trợ lý").isFalse();
     }
 
     @Test
@@ -96,7 +129,7 @@ class ChatServiceTest {
                         eq(conversation),
                         anyInt(),
                         eq("ASSISTANT"),
-                        eq(ChatService.FAILED_REPLY),
+                        eq(ChatMessage.FAILED_REPLY),
                         isNull(),
                         isNull());
     }

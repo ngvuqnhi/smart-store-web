@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -24,7 +25,8 @@ import vn.nhom05.smartstore.product.service.CatalogService;
 @Service
 public class ChatService {
     /** Câu ghi vào hội thoại khi trợ lý lỗi hoặc quá thời gian chờ. */
-    static final String FAILED_REPLY = "Trợ lý chưa trả lời được câu này. Bạn gửi lại câu hỏi nhé.";
+    static final String STILL_ANSWERING =
+            "Trợ lý đang trả lời câu hỏi trước trong hội thoại này. Bạn chờ câu trả lời rồi hỏi tiếp nhé.";
 
     private static final Logger log = LoggerFactory.getLogger(ChatService.class);
 
@@ -32,6 +34,8 @@ public class ChatService {
     private final ChatProvider provider;
     private final CatalogService catalog;
     private final TransactionTemplate transaction;
+    /** Hội thoại đang chờ AI trả lời (server chạy một instance, như phiên AI giữ trong RAM). */
+    private final Set<UUID> answering = ConcurrentHashMap.newKeySet();
 
     public ChatService(
             ChatRepository chats, ChatProvider provider, CatalogService catalog, TransactionTemplate transaction) {
@@ -56,14 +60,23 @@ public class ChatService {
         return withStoreData(chats.messages(conversationId));
     }
 
+    /**
+     * Mỗi hội thoại chỉ một câu hỏi đang chờ AI: gửi liên tục hay mở nhiều tab thì câu sau bị từ chối (409), không lưu
+     * và không gửi thêm request sang AI.
+     */
     public List<ChatMessage> send(UUID userId, UUID conversationId, String content) {
-        transaction.executeWithoutResult(status -> append(userId, conversationId, "USER", content, null, null));
-        // Gọi provider ngoài transaction để không giữ kết nối database trong lúc chờ phản hồi.
-        var reply = replyOrRecordFailure(userId, conversationId, content);
-        AssistantDetails extra = reply.details() == null ? null : withCatalogIds(reply.details());
-        transaction.executeWithoutResult(
-                status -> append(userId, conversationId, "ASSISTANT", reply.content(), provider.modelVersion(), extra));
-        return withStoreData(chats.messages(conversationId));
+        if (!answering.add(conversationId)) throw new ApiException(HttpStatus.CONFLICT, STILL_ANSWERING);
+        try {
+            transaction.executeWithoutResult(status -> append(userId, conversationId, "USER", content, null, null));
+            // Gọi provider ngoài transaction để không giữ kết nối database trong lúc chờ phản hồi.
+            var reply = replyOrRecordFailure(userId, conversationId, content);
+            AssistantDetails extra = reply.details() == null ? null : withCatalogIds(reply.details());
+            transaction.executeWithoutResult(status ->
+                    append(userId, conversationId, "ASSISTANT", reply.content(), provider.modelVersion(), extra));
+            return withStoreData(chats.messages(conversationId));
+        } finally {
+            answering.remove(conversationId);
+        }
     }
 
     /**
@@ -88,7 +101,7 @@ public class ChatService {
     private void recordFailure(UUID userId, UUID conversationId) {
         try {
             transaction.executeWithoutResult(
-                    status -> append(userId, conversationId, "ASSISTANT", FAILED_REPLY, null, null));
+                    status -> append(userId, conversationId, "ASSISTANT", ChatMessage.FAILED_REPLY, null, null));
         } catch (RuntimeException e) {
             // Hội thoại đã bị xóa trong lúc chờ: không còn chỗ ghi, giữ nguyên lỗi gốc.
             log.debug("Không ghi được câu báo lỗi của trợ lý: {}", e.getMessage());

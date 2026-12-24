@@ -27,6 +27,7 @@
     let current = null; // hội thoại đang xem; null là cuộc trò chuyện mới chưa gửi câu nào
     let pending = null; // {conversation, started}: câu hỏi đang chờ trả lời, mỗi lúc một câu
     let sending = false;
+    const stillAnswering = error => error.status === undefined || error.status === 409 || error.status >= 500;
     let watching = null;
     let ticker = null;
     let loadToken = 0;
@@ -62,12 +63,23 @@
         log.append(row);
         scrollToEnd();
     }
-    function render(messages) {
+    function render(messages, waitingOver = false) {
         log.replaceChildren(...messages.map(chat.messageRow));
         showWelcome(!messages.length);
         drawPending();
+        if (pending?.conversation !== current) {
+            const retry = chat.retryControl(messages, resend, waitingOver);
+            if (retry) log.append(retry);
+        }
         scrollToEnd();
         document.dispatchEvent(new Event('favorites-refresh'));
+    }
+    // Nút "Gửi lại": gửi lại đúng câu hỏi chưa có trả lời qua đường gửi thường (vẫn chặn khi đang chờ).
+    function resend(question) {
+        if (sending || pending) return;
+        input.value = question;
+        autosize();
+        submit();
     }
     function note(text) {
         log.querySelector('.chatbot-note')?.remove();
@@ -226,7 +238,13 @@
             if (watching !== id || pending?.conversation !== id) return;
             if (Date.now() - pending.started > chat.PENDING_LIMIT) {
                 stopPending();
-                if (current === id) note('Chưa nhận được câu trả lời của trợ lý. Bạn gửi lại câu hỏi nhé.');
+                if (current !== id) return;
+                try {
+                    const messages = await api.request('/api/v1/conversations/' + encodeURIComponent(id) + '/messages');
+                    if (current === id) render(messages, true);
+                } catch {
+                    note('Chưa nhận được câu trả lời của trợ lý. Bạn gửi lại câu hỏi nhé.');
+                }
                 return;
             }
             try {
@@ -286,6 +304,7 @@
             }
             const target = current;
             log.querySelector('.chatbot-note')?.remove();
+            log.querySelector('.chatbot-retry')?.remove();
             log.querySelector('.assistant-loading')?.remove();
             showWelcome(false);
             log.append(chat.messageRow({sender: 'USER', content}));
@@ -299,8 +318,17 @@
                     body: {content},
                 });
             } catch (error) {
-                // Mất kết nối giữa chừng: server có thể vẫn đang trả lời, nên chuyển sang hỏi lại định kỳ.
-                if (error.status === undefined && pending?.conversation === target) {
+                // Mất kết nối, lỗi máy chủ hay trợ lý lỗi: server vẫn lưu câu trả lời hoặc câu báo lỗi (kèm nút
+                // "Gửi lại"), nên chuyển sang hỏi lại định kỳ thay vì bỏ ngang. 409: hội thoại đang chờ câu trước,
+                // câu này không được lưu nên trả lại vào ô nhập.
+                if (stillAnswering(error) && pending?.conversation === target) {
+                    if (error.status === 409) {
+                        window.storeToast?.(error.message);
+                        if (!input.value) {
+                            input.value = content;
+                            autosize();
+                        }
+                    }
                     watch(target);
                     return;
                 }

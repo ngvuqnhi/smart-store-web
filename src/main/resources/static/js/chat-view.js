@@ -186,10 +186,11 @@
         return row;
     }
 
-    // Câu hỏi đang chờ AI trả lời (khoảng nửa phút mỗi lượt): {conversation, started}. Server vẫn xử lý và lưu câu
-    // trả lời dù trình duyệt đã chuyển trang, nên trang sau đọc lại mục này để tiếp tục chờ.
+    // Câu hỏi đang chờ AI trả lời (thường dưới 2 phút, lâu hơn khi máy chủ AI vừa khởi động): {conversation, started}.
+    // Server vẫn xử lý và lưu câu trả lời (hoặc câu báo lỗi) dù trình duyệt đã chuyển trang hay request bị ngắt, nên
+    // trang sau đọc lại mục này để tiếp tục chờ. Giới hạn phủ cả lần server thử gọi AI lại.
     const PENDING_KEY = 'smart-store-chat-pending';
-    const PENDING_LIMIT = 5 * 60 * 1000;
+    const PENDING_LIMIT = 10 * 60 * 1000;
     function loadPending() {
         let saved = null;
         try {
@@ -222,8 +223,34 @@
         return last?.sender === 'USER' && Date.now() - sentAt < PENDING_LIMIT ? sentAt : null;
     }
 
+    /**
+     * Nút "Gửi lại" dưới tin cuối khi câu hỏi chưa có trả lời: trợ lý trả lời lỗi ({@code failed}), hoặc câu hỏi đã
+     * thôi chờ ({@code waitingOver}, hay gửi đã quá PENDING_LIMIT) mà không có trả lời. Gửi lại đúng câu hỏi đó, để
+     * người dùng không phải gõ lại hay bấm gửi liên tục.
+     */
+    function retryControl(messages, onRetry, waitingOver = false) {
+        const last = messages.at(-1);
+        let question = null;
+        let note = null;
+        if (last?.sender === 'ASSISTANT' && last.failed && messages.at(-2)?.sender === 'USER') {
+            question = messages.at(-2).content;
+        } else if (last?.sender === 'USER' && (waitingOver || waitingSince(messages) === null)) {
+            question = last.content;
+            note = 'Chưa nhận được câu trả lời của trợ lý.';
+        }
+        if (!question) return null;
+        const box = api.element('div', undefined, 'chatbot-retry');
+        if (note) box.append(api.element('span', note, 'muted'));
+        const button = api.element('button', 'Gửi lại', 'chatbot-retry-button');
+        button.type = 'button';
+        button.addEventListener('click', () => onRetry(question));
+        box.append(button);
+        return box;
+    }
+
     window.storeChat = {
         messageRow,
+        retryControl,
         PENDING_LIMIT,
         pollMs: () => window.storeChatPollMs || 4000,
         loadPending,

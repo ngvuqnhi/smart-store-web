@@ -1,10 +1,7 @@
-"""Deterministic fact-check for the final response (no LLM, no inference).
+"""Check structured claims against this turn's selected catalog offers and evidence IDs.
 
-Fail-closed: any unverifiable claim raises, so the turn must be repaired;
-we never convert a failed claim into an accepted one. Ground truth comes
-only from this turn's data: the latest discovery pool (catalog facts and
-the eligible offer shown on the product card), the comparison table, the
-retrieved-evidence set and the active hard constraints.
+Free-form descriptions still require careful prompting. A model-generated
+comparison cannot serve as an independent source for a price claim.
 """
 from ..schemas.deliberation import DELIBERATION_SCHEMA
 from ..schemas.validation import validate as validate_schema
@@ -50,30 +47,13 @@ def _catalog_value(product, field):
     return value if isinstance(value, str) else str(value)
 
 
-def _known_prices(pool, response):
-    """Per-product set of eligible prices actually shown this turn: the
-    pool-row offer (cheapest eligible, used by product cards) and any
-    comparison value. A price claim not in this set is unverifiable."""
-    prices = {pid: set() for pid in pool}
-    for pid, product in pool.items():
-        shown = _eligible_price(product)
-        if shown is not None:
-            prices[pid].add(shown)
-    for row in ((response or {}).get('comparison') or {}).get('products', []):
-        pid, values = row.get('product_id'), row.get('values') or {}
-        if pid in prices:
-            shown = values.get('price_vnd')
-            if type(shown) is int and shown > 0:
-                prices[pid].add(shown)
-    return prices
-
-
-def _check_matched_fact(fact, pool, known_prices):
+def _check_matched_fact(fact, pool):
     product = pool.get(fact['product_id'])
     if product is None:
         raise ValueError(f"Fact product {fact['product_id']} is not in the latest discovery pool")
     if fact['field'] == 'price_vnd':
-        if str(fact['value']) not in {str(p) for p in known_prices.get(fact['product_id'], set())}:
+        price = _eligible_price(product)
+        if price is None or str(fact['value']) != str(price):
             raise ValueError('Price fact must equal an eligible offer price shown this turn')
         return
     expected = _catalog_value(product, fact['field'])
@@ -88,7 +68,6 @@ def fact_check(response, pool, evidence, requirements):
     pool_ids = set(pool)
     rationale = response.get('rationale') or {}
     deliberation = response.get('deliberation')
-    known_prices = _known_prices(pool, response)
 
     # 1. Every referenced product belongs to the latest discovery pool.
     items = (list(rationale.get('matched_facts', [])) + list(rationale.get('trade_offs', []))
@@ -102,9 +81,9 @@ def fact_check(response, pool, evidence, requirements):
 
     # 2. Matched facts must be grounded in catalog facts or shown prices.
     for fact in rationale.get('matched_facts', []):
-        _check_matched_fact(fact, pool, known_prices)
+        _check_matched_fact(fact, pool)
     if deliberation:
-        _check_deliberation(deliberation, pool, evidence, known_prices)
+        _check_deliberation(deliberation, pool, evidence)
 
     # 3. Unknowns must not assert values the catalog actually has.
     for item in list(rationale.get('unknowns', [])) + (
@@ -129,7 +108,11 @@ def fact_check(response, pool, evidence, requirements):
                 raise ValueError(f'Criteria evidence invalid for product {pid}; offending IDs={ids}; allowed IDs={[doc for product_id, doc in evidence if product_id == pid]}')
             actual = _catalog_value(pool[pid], item['criterion'])
             known = actual is not None
-            if known and item.get('value') is not None and str(item['value']) != actual:
+            if status == 'unknown' and (item.get('value') is not None or ids):
+                raise ValueError('Unknown criteria must have value=null and evidence_ids=[]')
+            if not known and not ids and status == 'partially_met':
+                raise ValueError('Partial assessment requires a catalog fact or product evidence, otherwise use unknown')
+            if known and str(item.get('value')) != actual:
                 raise ValueError('Criteria value differs from catalog')
             if status == 'unknown' and known:
                 raise ValueError('Unknown criterion is available in catalog; use a grounded status')
@@ -155,7 +138,7 @@ def fact_check(response, pool, evidence, requirements):
                 raise ValueError('Evidence must belong to selected product and be retrieved this turn')
 
 
-def _check_deliberation(deliberation, pool, evidence, known_prices):
+def _check_deliberation(deliberation, pool, evidence):
     """Structured deliberation is itself a matched-facts/trade-off/unknown
     statement, so it is checked with the same fail-closed rules."""
     validate_schema(deliberation, DELIBERATION_SCHEMA)
@@ -163,7 +146,7 @@ def _check_deliberation(deliberation, pool, evidence, known_prices):
     if product is None:
         raise ValueError('Deliberation product must belong to the latest discovery pool')
     for fact in deliberation.get('matched_facts', []):
-        _check_matched_fact(fact, pool, known_prices)
+        _check_matched_fact(fact, pool)
     for doc in deliberation.get('evidence_ids', []):
         if (deliberation['product_id'], doc) not in evidence:
             raise ValueError(f'Deliberation evidence invalid for product {deliberation["product_id"]}; offending IDs={deliberation.get("evidence_ids", [])}; allowed IDs={[doc for product_id, doc in evidence if product_id == deliberation["product_id"]]}')

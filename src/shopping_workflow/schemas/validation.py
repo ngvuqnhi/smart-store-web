@@ -9,7 +9,7 @@ def validate(value, schema, path='$'):
     # or null depending on the catalog attribute.
     if kind is None:
         return
-    valid = {'object': lambda: isinstance(value, dict), 'array': lambda: isinstance(value, list),
+    valid = {'boolean': lambda: type(value) is bool, 'object': lambda: isinstance(value, dict), 'array': lambda: isinstance(value, list),
              'string': lambda: isinstance(value, str), 'integer': lambda: type(value) is int,
              'number': lambda: type(value) in (int, float) and math.isfinite(value)}
     if kind not in valid or not valid[kind]():

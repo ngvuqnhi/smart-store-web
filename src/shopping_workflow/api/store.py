@@ -12,7 +12,7 @@ from uuid import uuid4
 from ..schemas.requirements import empty_requirements
 
 
-from .session_types import SessionNotFound, SessionConflict, TurnLease
+from .session_types import SessionNotFound, SessionConflict, TurnLease, check_pending, new_lease_id
 
 
 
@@ -39,6 +39,9 @@ class SessionStore:
                     created_at REAL NOT NULL, UNIQUE(session_id, request_id)
                 );
             ''')
+            db.execute('BEGIN IMMEDIATE')
+            if 'subject_id' not in {r['name'] for r in db.execute('PRAGMA table_info(sessions)')}:
+                db.execute('ALTER TABLE sessions ADD COLUMN subject_id TEXT')
 
     @contextmanager
     def _connect(self):
@@ -94,13 +97,13 @@ class SessionStore:
                                   (session_id, request_id)).fetchone()
             if previous:
                 if previous['query'] != query:
-                    raise SessionConflict('request_id was already used for different text')
+                    raise SessionConflict('request_id was already used for different text', 'request_id_reused')
                 return json.loads(previous['result'])
             if row['lease_id'] and row['busy_until'] > time.time():
-                raise SessionConflict('Session is processing a message; retry later')
+                check_pending(row['lease_id'], request_id, query)
             if row['version'] != expected_version:
-                raise SessionConflict('Session version changed; fetch the latest session first')
-            lease_id = secrets.token_hex(16)
+                raise SessionConflict('Session version changed; fetch the latest session first', 'version_conflict')
+            lease_id = new_lease_id(request_id, query)
             db.execute('UPDATE sessions SET lease_id=?,busy_until=? WHERE id=?',
                        (lease_id, time.time()+self.lease_seconds, session_id))
             from ..agent.advisor import Conversation
@@ -115,7 +118,7 @@ class SessionStore:
             db.execute('BEGIN IMMEDIATE')
             row = db.execute('SELECT * FROM sessions WHERE id=?', (lease.session_id,)).fetchone()
             if row is None or row['lease_id'] != lease.lease_id or row['version'] != lease.version:
-                raise SessionConflict('Turn lease was superseded; refresh the session')
+                raise SessionConflict('Turn lease was superseded; refresh the session', 'lease_superseded')
             messages = json.dumps(lease.conversation.messages, ensure_ascii=False, allow_nan=False) if commit_state else row['messages']
             requirements = json.dumps(lease.conversation.requirements, ensure_ascii=False, allow_nan=False) if commit_state else row['requirements']
             db.execute('UPDATE sessions SET version=?, messages=?, requirements=?, lease_id=NULL,busy_until=NULL WHERE id=?',
@@ -135,6 +138,6 @@ class SessionStore:
             db.execute('BEGIN IMMEDIATE')
             row = self._authorized(db, session_id, token)
             if row['lease_id'] and row['busy_until'] > time.time():
-                raise SessionConflict('Cannot delete a session while processing a message')
+                raise SessionConflict('Cannot delete a session while processing a message', 'session_busy')
             db.execute('DELETE FROM sessions WHERE id=?', (session_id,))
 

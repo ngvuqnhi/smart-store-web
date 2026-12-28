@@ -13,7 +13,7 @@ from ..schemas.requirements import empty_requirements
 # Imported lazily in begin() so storage contract tests do not require LangGraph.
 
 
-from .session_types import SessionNotFound, SessionConflict, TurnLease
+from .session_types import SessionNotFound, SessionConflict, TurnLease, check_pending, new_lease_id
 
 
 # Conversation is imported lazily in begin() to keep storage contract imports light.
@@ -66,7 +66,7 @@ class PostgresSessionStore:
                 from psycopg.rows import dict_row
             except ImportError:
                 raise ValueError('Install project[gold] to use PostgreSQL sessions') from None
-            connection_factory = lambda url: psycopg.connect(url, row_factory=dict_row)
+            connection_factory = lambda url: psycopg.connect(url, row_factory=dict_row, connect_timeout=10)
         self.dsn = dsn
         self.lease_seconds = lease_seconds
         self._connect_fn = connection_factory
@@ -85,6 +85,12 @@ class PostgresSessionStore:
         with self._connect() as db:
             with db.cursor() as cursor:
                 cursor.execute(SCHEMA_SQL)
+                # Older deployments predate Explicit Profile. Avoid a DDL
+                # lock on normal startup when the column is already present.
+                cursor.execute("SELECT 1 FROM pg_attribute WHERE attrelid='app_sessions'::regclass "
+                               "AND attname='subject_id' AND NOT attisdropped")
+                if not cursor.fetchone():
+                    cursor.execute('ALTER TABLE app_sessions ADD COLUMN IF NOT EXISTS subject_id TEXT')
 
     @staticmethod
     def _digest(token):
@@ -149,13 +155,13 @@ class PostgresSessionStore:
                 previous = cursor.fetchone()
                 if previous:
                     if previous['query'] != query:
-                        raise SessionConflict('request_id was already used for different text')
+                        raise SessionConflict('request_id was already used for different text', 'request_id_reused')
                     return previous['result']
                 if row['lease_id'] and row['busy_until'] > time.time():
-                    raise SessionConflict('Session is processing a message; retry later')
+                    check_pending(row['lease_id'], request_id, query)
                 if row['version'] != expected_version:
-                    raise SessionConflict('Session version changed; fetch the latest session first')
-                lease_id = secrets.token_hex(16)
+                    raise SessionConflict('Session version changed; fetch the latest session first', 'version_conflict')
+                lease_id = new_lease_id(request_id, query)
                 cursor.execute(
                     'UPDATE app_sessions SET lease_id=%s,busy_until=%s WHERE id=%s',
                     (lease_id, time.time() + self.lease_seconds, session_id),
@@ -173,7 +179,7 @@ class PostgresSessionStore:
                 cursor.execute('SELECT * FROM app_sessions WHERE id=%s FOR UPDATE', (lease.session_id,))
                 row = cursor.fetchone()
                 if row is None or row['lease_id'] != lease.lease_id or row['version'] != lease.version:
-                    raise SessionConflict('Turn lease was superseded; refresh the session')
+                    raise SessionConflict('Turn lease was superseded; refresh the session', 'lease_superseded')
                 messages = lease.conversation.messages if commit_state else row['messages']
                 requirements = lease.conversation.requirements if commit_state else row['requirements']
                 cursor.execute(
@@ -204,6 +210,6 @@ class PostgresSessionStore:
             with db.cursor() as cursor:
                 row = self._authorized(cursor, session_id, token, for_update=True)
                 if row['lease_id'] and row['busy_until'] > time.time():
-                    raise SessionConflict('Cannot delete a session while processing a message')
+                    raise SessionConflict('Cannot delete a session while processing a message', 'session_busy')
                 cursor.execute('DELETE FROM app_sessions WHERE id=%s', (session_id,))
 

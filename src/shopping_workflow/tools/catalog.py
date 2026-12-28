@@ -7,7 +7,7 @@ from math import isfinite
 from typing import Protocol
 
 from ..retrieval.filters import matches, parse_request
-from ..retrieval.discovery import POLICY_VERSION, rank_candidates
+from ..retrieval.discovery import CandidateSource
 from ..evidence.search import LocalEvidenceSearch, validate_document
 from ..retrieval.categories import metadata_for
 
@@ -82,68 +82,9 @@ def _compare_value(product, field):
     return (product.get("attributes") or {}).get(field)
 
 
-def _compact_candidate(product):
-    attrs = product.get('attributes') or {}
-    offer = product.get('offer') or {}
-    return {
-        'product_id': product['product_id'],
-        'name': product.get('name'),
-        'brand': product.get('brand'),
-        'price_vnd': offer.get('price_vnd'),
-        'ram_gb': attrs.get('ram_gb'),
-        'storage_gb': attrs.get('storage_gb'),
-        'weight_kg': attrs.get('weight_kg'),
-        'cpu_model': attrs.get('cpu_model') or attrs.get('cpu_details'),
-        'retrieval_relevance': product.get('retrieval_relevance', 0.0),
-    }
-
-
-def _pool_summary(products, category):
-    prices = [p['offer']['price_vnd'] for p in products if isinstance(p.get('offer', {}).get('price_vnd'), int)]
-    attrs = ['ram_gb', 'storage_gb', 'weight_kg', 'cpu_model', 'display_size_inch', 'refresh_hz', 'connection_type']
-    coverage = {field: round(sum((p.get('attributes') or {}).get(field) is not None for p in products) / len(products), 3)
-                for field in attrs} if products else {}
-    return {
-        'category': category,
-        'eligible_count': len(products),
-        'price_range_vnd': {'min': min(prices), 'max': max(prices)} if prices else {'min': None, 'max': None},
-        'attribute_coverage': coverage,
-        'note': 'Summary of hard-eligible pool; missing fields are unknown, not negative evidence.',
-    }
-
-
-def _representatives(products, limit):
-    if not products:
-        return []
-    candidates = []
-    seen = set()
-    views = [
-        ('intent_rank', lambda p: (-p.get('retrieval_relevance', 0.0), p['offer']['price_vnd'], p['product_id'])),
-        ('cheapest', lambda p: (p['offer']['price_vnd'], p['product_id'])),
-        ('lightest', lambda p: ((p.get('attributes') or {}).get('weight_kg', float('inf')), p['product_id'])),
-        ('highest_ram', lambda p: (-((p.get('attributes') or {}).get('ram_gb') or -1), p['product_id'])),
-        ('largest_storage', lambda p: (-((p.get('attributes') or {}).get('storage_gb') or -1), p['product_id'])),
-    ]
-    for label, key in views:
-        for product in sorted(products, key=key):
-            if product['product_id'] not in seen:
-                item = _compact_candidate(product)
-                item['representative_reason'] = label
-                candidates.append(item)
-                seen.add(product['product_id'])
-                break
-        if len(candidates) >= max(limit, 5):
-            break
-    return candidates[:max(limit, 5)]
-
-
 class ProductTools:
+    """Catalog reads, bounded selection and optional isolated evidence lookup."""
 
-    """Inject catalog and evidence search; local mode uses text and attributes.
-
-    Scores fuse retrieval ranks, never suitability or proof of a claim.
-    All eligible products are considered before limiting the discovery result.
-    """
     def __init__(self, repository: CatalogRepository, evidence_search=None, chunk_repository=None):
         self.repository = repository
         self.evidence_search = evidence_search or LocalEvidenceSearch()
@@ -234,68 +175,43 @@ class ProductTools:
                 if self.repository.is_mock else [], **metadata),
         )
 
+    def prepare_candidates(self, category, hard_constraints=None, soft_intents=None):
+        """Materialize one snapshot without retrieving documents or exposing raw rows."""
+        if not isinstance(category, str) or not category.strip():
+            raise ValueError('category must be a nonblank string')
+        _, predicates = parse_request(dict(category=category, hard_constraints={} if hard_constraints is None else hard_constraints))
+        _strings([] if soft_intents is None else soft_intents, 'soft_intents', 20)
+        eligible = []
+        for product in self.repository.list_products(category):
+            if not product.get('is_active') or product.get('category') != category:
+                continue
+            if not isinstance(product.get('attributes'), dict):
+                product = dict(product, attributes={})
+            offers = [o for o in (product.get('offers') or []) if o.get('currency') == 'VND'
+                      and o.get('availability_status') == 'IN_STOCK'
+                      and type(o.get('stock_quantity')) is int and o['stock_quantity'] > 0
+                      and type(o.get('price_vnd')) is int and o['price_vnd'] > 0
+                      and matches(dict(product, **o), predicates)]
+            if offers:
+                offer = min(offers, key=lambda o: (o['price_vnd'], o['offer_id']))
+                eligible.append(dict(product_id=product['product_id'], category=category,
+                    name=product.get('name') or '', brand=product.get('brand') or '', attributes=product['attributes'],
+                    offer=offer, is_mock=self.repository.is_mock))
+        return CandidateSource(category, eligible)
+
     def discover_products(self, category, hard_constraints=None, soft_intents=None, limit=10):
-        """Return eligible products with retrieval relevance; never relax filters."""
+        """Standalone tool runner: deterministic price preview, never used as the agent pool."""
         try:
             _limit(limit)
-            if not isinstance(category, str) or not category.strip():
-                raise ValueError('category must be a nonblank string')
-            _, predicates = parse_request(dict(category=category, hard_constraints={} if hard_constraints is None else hard_constraints))
-            intents = _strings([] if soft_intents is None else soft_intents, 'soft_intents', 20)
+            source = self.prepare_candidates(category, hard_constraints, soft_intents)
+            rows = sorted(source.rows, key=lambda p: (p['offer']['price_vnd'], p['product_id']))
+            result = self._result('ok' if rows else 'empty', products=rows[:limit],
+                                  eligible_count=len(rows), truncated=len(rows) > limit,
+                                  retrieval_method='price_preview')
+            result.update(pool_summary=source.summary, eligible_count=len(rows), truncated=len(rows) > limit)
+            return result
         except (ValueError, TypeError, OverflowError) as error:
             return self._result('invalid_input', error_code='INVALID_ARGUMENTS', message=str(error))
-        try:
-            eligible = []
-            for product in self.repository.list_products(category):
-                if not product['is_active']:
-                    continue
-                offers = [o for o in product['offers'] if o['currency'] == 'VND'
-                          and o['availability_status'] == 'IN_STOCK' and o['stock_quantity'] > 0
-                          and type(o['price_vnd']) is int and o['price_vnd'] > 0
-                          and matches(dict(product, **o), predicates)]
-                if offers:
-                    offer = min(offers, key=lambda o: (o['price_vnd'], o['offer_id']))
-                    eligible.append(dict(product_id=product['product_id'], category=category,
-                        name=product['name'], brand=product['brand'], attributes=product['attributes'],
-                        offer=offer, is_mock=self.repository.is_mock))
-            documents, warnings = [], []
-            evidence_status = 'not_requested'
-            if intents and eligible:
-                try:
-                    documents = self._documents([p['product_id'] for p in eligible])
-                    evidence_status = 'ok' if documents else 'empty'
-                except Exception:
-                    logger.warning('Discovery evidence unavailable', exc_info=True)
-                    evidence_status = 'unavailable'
-                    warnings.append('Evidence source unavailable; discovery uses attributes only.')
-            semantic_hits = []
-            semantic = bool(getattr(self.evidence_search, 'is_semantic', False))
-            semantic_status = 'not_requested'
-            if semantic and intents and documents:
-                try:
-                    semantic_hits = self._search_evidence(documents, [p['product_id'] for p in eligible], intents, 1)
-                    semantic_status = 'ok' if semantic_hits else 'empty'
-                except Exception:
-                    logger.warning('Semantic discovery unavailable', exc_info=True)
-                    semantic_status = 'unavailable'
-                    warnings.append('Semantic retrieval unavailable; using local text/attribute ranking.')
-            rank_candidates(eligible, documents, intents, semantic_hits)
-
-            representatives = _representatives(eligible, limit)
-            result = self._result('ok' if eligible else 'empty', products=eligible[:limit],
-                eligible_count=len(eligible), truncated=len(eligible) > limit,
-                retrieval_method='hybrid_lexical_vector_attribute_rrf' if semantic_hits else 'local_lexical_attribute_rrf',
-                )
-            result['eligible_count'] = len(eligible)
-            result['truncated'] = len(eligible) > limit
-            result['pool_summary'] = _pool_summary(eligible, category)
-            result['representatives'] = representatives
-            result['metadata'].update(
-                policy_version=POLICY_VERSION, semantic_status=semantic_status,
-                evidence_status=evidence_status, soft_intents=intents,
-                score_meaning='Fused retrieval ranks only; not personal suitability or evidence support.')
-            result['metadata']['warnings'].extend(warnings)
-            return result
         except Exception:
             logger.exception('Discovery source failed')
             return self._result('unavailable', error_code='SOURCE_UNAVAILABLE')

@@ -49,6 +49,21 @@ def product_table(cards):
             'storage_gb': attrs.get('storage_gb'),
             'display_size_inch': attrs.get('display_size_inch'),
             'weight_kg': attrs.get('weight_kg'),
+            'battery_wh': attrs.get('battery_wh'),
             'warranty': attrs.get('warranty_text'),
         })
     return rows
+
+
+def disclose_budget(response, target):
+    """Make over-target recommendations explicit even when the model omits the gap."""
+    over = []
+    for row in response['product_table']:
+        delta = row['price_vnd'] - target
+        row['price_delta_vnd'] = delta
+        if delta > 0:
+            amount = f'{delta:,}'.replace(',', '.')
+            over.append(f"{row['name']} (+{amount} đ)")
+    if over:
+        budget = f'{target:,}'.replace(',', '.')
+        response['answer'] += f"\n\nCác mẫu vượt mức dự kiến {budget} đ gồm " + ", ".join(over) + "."

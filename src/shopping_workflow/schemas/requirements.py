@@ -22,6 +22,9 @@ UPDATE_REQUIREMENTS = {
         'properties': {
             'category': {'type': 'string', 'minLength': 1,
                          'description': 'Product category code; categories with data are listed in the system prompt'},
+            'target_price_vnd': {
+                'type': 'integer', 'minimum': 0,
+                'description': 'Approximate user budget in VND, never a hard cap. Use 0 only to withdraw the target. Never derive from profile.'},
             'hard_constraints': {'type': 'object', 'additionalProperties': False, 'properties': _CONSTRAINTS},
             'remove_hard_constraints': {'type': 'array', 'maxItems': len(_CONSTRAINTS),
                                         'items': {'type': 'string', 'enum': list(_CONSTRAINTS)}},
@@ -65,7 +68,7 @@ def apply_patch(current, patch, *, known_categories=None):
     if 'category' in patch:
         raw_category = patch['category']
         resolved = resolve_category(raw_category, known_categories or ())
-        if resolved['status'] == 'unavailable':
+        if known_categories and resolved['status'] != 'ok':
             raise ValueError(f"Category is not available in the active catalog: {raw_category}")
         # Unknown values may be legitimate Gold codes not yet represented in
         # the application metadata; keep them so data-driven categories remain
@@ -76,6 +79,7 @@ def apply_patch(current, patch, *, known_categories=None):
         # Requirements are category-scoped. Do not carry laptop constraints
         # into an independent RAM/component query (or vice versa).
         if previous_category and updated['category'] != previous_category:
+            updated.pop('target_price_vnd', None)
             updated['hard_constraints'] = {}
             updated['soft_intents'] = []
             updated['goals'] = []
@@ -94,6 +98,15 @@ def apply_patch(current, patch, *, known_categories=None):
     for key in removals:
         constraints.pop(key, None)
     constraints.update(additions)
+    # A new explicit budget replaces an older soft target. An approximate
+    # target alone never relaxes an existing hard cap.
+    if 'target_price_vnd' in patch or additions.keys() & {'price_vnd', 'max_price_vnd'}:
+        updated.pop('target_price_vnd', None)
+        if patch.get('target_price_vnd'):
+            updated['target_price_vnd'] = patch['target_price_vnd']
+    target = updated.get('target_price_vnd')
+    if target and target > constraints.get('max_price_vnd', target):
+        raise ValueError('Target exceeds current hard ceiling. Keep the ceiling unless explicitly withdrawn.')
     for key in ('soft_intents', 'goals', 'priority_order', 'assumptions', 'open_questions'):
         if key in patch:
             updated[key] = list(dict.fromkeys(patch[key]))

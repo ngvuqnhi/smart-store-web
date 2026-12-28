@@ -42,7 +42,8 @@ class Advisor:
         self.explicit_profile = normalize_profile(explicit_profile)
         self.max_history_chars = max_history_chars
         self.task_router = task_router or TaskRouter()
-        self.schemas = {d['name']: d['parameters'] for d in TOOL_SCHEMAS + [UPDATE_REQUIREMENTS]}
+        self.schemas = {d['name']: d['parameters'] for d in TOOL_SCHEMAS + [UPDATE_REQUIREMENTS]
+                        if d['name'] != 'discover_products'}
         self.graph = build_graph(self)
 
     def respond(self, query, session=None):
@@ -60,7 +61,7 @@ class Advisor:
             pool={}, evidence=set(), calls=[], steps=0, calls_used=0,
             response=None, completed=False, requirements=deepcopy(session.requirements),
             explicit_profile=deepcopy(self.explicit_profile), call_history=[],
-            requirements_confirmed=False, discovery_status=None, comparison=None,
+            requirements_confirmed=False, discovery_status=None, comparison=None, candidate_source=None,
             requirement_failures=0,
             clarification_turns=session.clarification_turns,
         )
@@ -68,7 +69,7 @@ class Advisor:
             state = self.graph.invoke(initial, {'recursion_limit': self.max_steps * 2 + 4})
         except GraphRecursionError:
             return self._failure('graph_recursion_limit')
-        if state['completed']:
+        if state['completed'] and not state['response'].get('metadata', {}).get('error_code'):
             session.messages = state['messages']
             session.requirements = deepcopy(state['requirements'])
             session.clarification_turns = state.get('clarification_turns', session.clarification_turns)

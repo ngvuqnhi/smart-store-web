@@ -6,6 +6,7 @@ def public_progress(call_history):
     labels = {
         'update_requirements': ('requirements', 'Đã cập nhật yêu cầu'),
         'discover_products': ('discovery', 'Đã tìm sản phẩm theo điều kiện'),
+        'select_candidates': ('selection', 'Đã chọn các phương án để xem xét'),
         'inspect_products': ('inspection', 'Đã kiểm tra thông tin sản phẩm'),
         'compare_products': ('comparison', 'Đã lập bảng so sánh'),
         'get_offers': ('offers', 'Đã kiểm tra giá và tồn kho'),

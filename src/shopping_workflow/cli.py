@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import sys
 
 from .evidence.factory import build_evidence_search
 
@@ -18,6 +19,8 @@ from .tools import FixtureCatalogRepository, ProductTools
 def main():
     parser = argparse.ArgumentParser(description='Chat with Gemini using the product catalog (fixtures or Gold serving store)')
     parser.add_argument('--query', help='Run one turn instead of interactive chat')
+    parser.add_argument('--show-selection', action='store_true',
+                        help='Print the current committed turn’s pool summary, selection strategies and candidates to stderr')
     parser.add_argument('--json', action='store_true', help='Print full structured response')
     parser.add_argument('--evidence-file', help='Validated local JSON/JSONL passages matching the fixture catalog')
     parser.add_argument('--provider', choices=['gemini', 'openrouter'], help='LLM provider; otherwise LLM_PROVIDER or Gemini')
@@ -69,7 +72,20 @@ def main():
     session = Conversation()
     try:
         def run(query):
+            start = len(session.messages)
             response = advisor.respond(query, session)
+            if args.show_selection:
+                for message in session.messages[start:]:
+                    for part in message.get('parts', []):
+                        call = part.get('functionCall', {})
+                        result = part.get('functionResponse', {})
+                        output = result.get('response', {})
+                        if call.get('name') == 'select_candidates':
+                            print('[select_candidates]', json.dumps(call.get('args'), ensure_ascii=False, indent=2), file=sys.stderr)
+                        elif result.get('name') == 'update_requirements' and 'pool_summary' in output:
+                            print('[pool_summary]', json.dumps(output['pool_summary'], ensure_ascii=False, indent=2), file=sys.stderr)
+                        elif result.get('name') == 'select_candidates':
+                            print('[candidates]', json.dumps(output, ensure_ascii=False, indent=2), file=sys.stderr)
             if args.json:
                 print(json.dumps(response, ensure_ascii=False, indent=2))
             else:
@@ -77,7 +93,6 @@ def main():
                 detail = response.get('metadata', {}).get('detail')
                 if detail:
                     print(f'[detail] {detail}')
-                fits = {item.get('product_id'): item for item in response.get('fit_results', [])}
                 for card in response.get('product_cards', []):
                     price = f"{card['offer']['price_vnd']:,}".replace(',', '.')
                     attrs = card.get('attributes') or {}
@@ -85,26 +100,14 @@ def main():
                     for field, label in (
                         ('cpu_model', 'CPU'), ('ram_gb', 'RAM'),
                         ('storage_gb', 'SSD'), ('display_size_inch', 'màn'),
-                        ('weight_kg', 'nặng'), ('warranty_text', 'BH'),
+                        ('weight_kg', 'nặng'), ('battery_wh', 'pin'), ('warranty_text', 'BH'),
                     ):
                         value = attrs.get(field)
                         if value is not None:
-                            suffix = ' GB' if field in {'ram_gb', 'storage_gb'} else ' kg' if field == 'weight_kg' else ''
+                            suffix = ' GB' if field in {'ram_gb', 'storage_gb'} else ' kg' if field == 'weight_kg' else ' Wh' if field == 'battery_wh' else ''
                             specs.append(f'{label} {value}{suffix}')
                     details = ', '.join(specs) if specs else 'chưa có thông số tóm tắt'
                     print(f"- {card['name']} | {price} VND | {details}")
-                    fit = fits.get(card.get('product_id'))
-                    if fit and fit.get('session_fit_score') is not None:
-                        print(f"  Mức đáp ứng tín hiệu hiện có: {fit['session_fit_score']}/100 — {fit['fit_label']}")
-                        print(f"  Breakdown: {json.dumps(fit['fit_breakdown'], ensure_ascii=False)}")
-                    elif fit:
-                        print(f"  Đã xác nhận: {fit['fit_label']}.")
-
-                if response.get('fit_results') and not any(
-                    item.get('session_fit_score') is not None for item in response['fit_results']
-                ):
-                    print('  Chưa chấm điểm phù hợp cá nhân: hiện mới có điều kiện giá/danh mục; '
-                          'hãy cho biết nhu cầu sử dụng để so sánh sâu hơn.')
                 if response.get('confidence_level'):
                     print(f"  Confidence: {response['confidence_level']} — "
                           + '; '.join(response.get('confidence_reasons', [])))

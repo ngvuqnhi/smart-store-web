@@ -80,19 +80,14 @@ def _to_openai_messages(messages):
             for part in parts:
                 if "functionResponse" in part:
                     response = part["functionResponse"]
-                    # A normal model-generated function response is paired with
-                    # the pending assistant tool call.  The graph also injects
-                    # a discovery result after update_requirements; that call
-                    # never appeared in the model output, so it has no valid
-                    # OpenAI tool_call_id.  Keep it as ordinary user context
-                    # instead of fabricating a tool result (the API rejects an
-                    # orphan tool message).
-                    if not response.get("id"):
-                        ids = pending_ids.get(response.get("name"), [])
-                        if ids:
-                            response["id"] = ids.pop(0)
-                        else:
-                            response["_orphan_backend_result"] = True
+                    # Calls are renumbered above, so renumber their responses too.
+                    # The graph executes each batch in order. Old sessions may
+                    # also contain a backend-only discovery result without a call.
+                    ids = pending_ids.get(response.get("name"), [])
+                    if ids:
+                        response["id"] = ids.pop(0)
+                    else:
+                        response["_orphan_backend_result"] = True
         # Continue with the normal message conversion below.
         if role == "user":
             tool_parts = [p["functionResponse"] for p in parts

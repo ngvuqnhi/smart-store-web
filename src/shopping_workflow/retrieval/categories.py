@@ -23,21 +23,14 @@ def resolve_category(value: str, known: Iterable[str] = ()) -> dict:
     Gold known_categories remains authoritative; registry aliases only resolve
     language and never invent a category absent from Gold.
     """
-    from .registry import resolve as resolve_registry
+    from .registry import aliases, resolve as resolve_registry
     normalized = ' '.join(value.casefold().split()) if isinstance(value, str) else ''
     known_set = set(known or ())
     registry_result = resolve_registry(normalized, known_set)
-    code = registry_result.get('category') if registry_result.get('status') != 'unknown' else None
-    if not code:
-        if normalized in known_set:
-            code = normalized
-        else:
-            code = _ALIASES.get(normalized)
-        if known_set and code not in known_set:
-            code = None
-
-    if code and known_set and code not in known_set:
-        return {'status': 'unavailable', 'input': value, 'category': code}
+    code = registry_result.get('category')
+    if registry_result['status'] != 'ok':
+        # An unrecognized phrase is distinct from a known alias with no stock.
+        code = aliases().get(normalized) or _ALIASES.get(normalized)
 
     if not code:
         return {'status': 'unknown', 'input': value, 'category': None}

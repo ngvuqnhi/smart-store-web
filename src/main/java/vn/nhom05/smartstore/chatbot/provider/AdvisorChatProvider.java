@@ -39,12 +39,19 @@ import vn.nhom05.smartstore.common.ExpiringCache;
  *
  * <p>Phiên AI gắn với hội thoại của web và chỉ giữ tạm trong RAM: khởi động lại server hoặc để yên quá lâu thì lượt sau
  * mở phiên AI mới (AI mất ngữ cảnh các lượt trước).
+ *
+ * <p>Mỗi lần gọi chờ tối đa {@code app.ai.timeout}; cả lượt (kể cả gửi lại, chờ AI bận) không quá hai lần mức đó, vẫn
+ * dưới mức 10 phút trình duyệt chờ.
  */
 @Component
 @ConditionalOnExpression("'${app.ai.base-url:}' != ''")
 public class AdvisorChatProvider implements ChatProvider {
     private static final Logger log = LoggerFactory.getLogger(AdvisorChatProvider.class);
     private static final String BUSY = "Trợ lý đang trả lời câu trước. Chờ một chút rồi gửi lại nhé.";
+    private static final Duration DEFAULT_WAIT = Duration.ofSeconds(2);
+    private static final Duration MAX_WAIT = Duration.ofSeconds(10);
+    /** Số lần đọc lại phiên khi version đổi liên tục (lượt khác chen vào) trước khi báo bận. */
+    private static final int MAX_REFRESHES = 2;
 
     /** Trạng thái phiên AI của một hội thoại; mọi lượt của cùng hội thoại chạy tuần tự trên object này. */
     private static final class AiSession {
@@ -53,7 +60,14 @@ public class AdvisorChatProvider implements ChatProvider {
         long version;
     }
 
-    private record Response(int status, JsonNode body) {}
+    /** Một tin nhắn của người dùng: cùng request_id cho mọi lần gửi lại, chung một hạn chót. */
+    private record Turn(String requestId, String query, long deadline) {
+        Duration remaining() {
+            return Duration.ofNanos(deadline - System.nanoTime());
+        }
+    }
+
+    private record Response(int status, JsonNode body, Duration retryAfter) {}
 
     private final URI base;
     private final Duration timeout;
@@ -64,7 +78,7 @@ public class AdvisorChatProvider implements ChatProvider {
     @Autowired
     public AdvisorChatProvider(
             @Value("${app.ai.base-url}") String baseUrl,
-            @Value("${app.ai.timeout:150s}") Duration timeout,
+            @Value("${app.ai.timeout:200s}") Duration timeout,
             ObjectMapper json) {
         this.base = URI.create(baseUrl.endsWith("/") ? baseUrl : baseUrl + "/");
         this.timeout = timeout;
@@ -86,14 +100,20 @@ public class AdvisorChatProvider implements ChatProvider {
                 ? new AiSession()
                 : sessions.computeIfAbsent(conversationId, k -> new AiSession());
         synchronized (session) {
-            if (session.id == null) open(session);
-            return send(session, message, true);
+            // Một request_id cho cả tin nhắn: mọi lần gửi lại (hết giờ, 503, 409, mở lại phiên) dùng chung, để AI trả
+            // kết quả đã lưu thay vì chạy model lần nữa hay ghi trùng lượt.
+            Turn turn = new Turn(
+                    UUID.randomUUID().toString(),
+                    message,
+                    System.nanoTime() + timeout.multipliedBy(2).toNanos());
+            if (session.id == null) open(session, turn);
+            return send(session, turn);
         }
     }
 
-    private void open(AiSession session) {
+    private void open(AiSession session, Turn turn) {
         // Không gửi mã tài khoản hay hồ sơ sở thích: AI chưa cá nhân hóa theo người dùng.
-        Response created = call("POST", "sessions", null, null, null);
+        Response created = call("POST", "sessions", null, null, turn);
         JsonNode body = created.body();
         if (created.status() != 201 || !body.hasNonNull("session_id") || !body.hasNonNull("session_token"))
             throw failure("tạo phiên", created.status());
@@ -102,72 +122,122 @@ public class AdvisorChatProvider implements ChatProvider {
         session.version = body.path("version").asLong(0);
     }
 
-    private Reply send(AiSession session, String message, boolean mayRecover) {
-        Map<String, Object> payload = new HashMap<>();
-        payload.put("request_id", UUID.randomUUID().toString());
-        payload.put("expected_version", session.version);
-        payload.put("query", message);
-        Response response = call("POST", "sessions/" + session.id + "/messages", session.token, payload, null);
-        switch (response.status()) {
-            case 200, 502 -> {
-                JsonNode envelope = response.body();
-                if (envelope.has("version"))
-                    session.version = envelope.get("version").asLong();
-                if (!envelope.path("response").isObject()) throw failure("gửi tin", response.status());
-                return toReply(envelope.get("response"));
+    private Reply send(AiSession session, Turn turn) {
+        boolean reopened = false;
+        int refreshes = 0;
+        while (true) {
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("request_id", turn.requestId());
+            payload.put("expected_version", session.version);
+            payload.put("query", turn.query());
+            Response response = call("POST", "sessions/" + session.id + "/messages", session.token, payload, turn);
+            switch (response.status()) {
+                case 200, 502 -> {
+                    JsonNode envelope = response.body();
+                    if (envelope.has("version"))
+                        session.version = envelope.get("version").asLong();
+                    if (!envelope.path("response").isObject()) throw failure("gửi tin", response.status());
+                    return toReply(envelope.get("response"));
+                }
+                case 401, 404 -> {
+                    // Phiên AI hết hạn hoặc server AI đã xoá: mở phiên mới rồi gửi lại một lần.
+                    if (reopened) throw failure("gửi tin", response.status());
+                    open(session, turn);
+                    reopened = true;
+                }
+                case 409 -> {
+                    String code = response.body().path("code").asText("");
+                    if ("request_id_reused".equals(code)) {
+                        log.error("Shopping Advisor từ chối request_id đã dùng cho nội dung khác");
+                        throw failure("gửi tin", response.status());
+                    }
+                    // session_busy, version_conflict, lease_superseded: đọc lại phiên lấy version mới nhất (không tự
+                    // tăng). Phiên còn bận (thường là lượt trước web đã thôi chờ) thì đợi rồi gửi lại cùng request_id.
+                    if (refresh(session, turn)) {
+                        if (!pause(response.retryAfter(), turn)) throw new ApiException(HttpStatus.CONFLICT, BUSY);
+                    } else if (++refreshes > MAX_REFRESHES) {
+                        throw new ApiException(HttpStatus.CONFLICT, BUSY);
+                    }
+                }
+                default -> throw failure("gửi tin", response.status());
             }
-            case 401, 404 -> {
-                // Phiên AI hết hạn hoặc server AI đã xoá: mở phiên mới rồi gửi lại một lần.
-                if (!mayRecover) throw failure("gửi tin", response.status());
-                open(session);
-                return send(session, message, false);
-            }
-            case 409 -> {
-                // Không tự tăng version: đọc lại phiên để lấy version mới nhất.
-                Response latest = call("GET", "sessions/" + session.id + "?after=0&limit=1", session.token, null, null);
-                if (latest.status() != 200) throw failure("đọc phiên", latest.status());
-                session.version = latest.body().path("version").asLong(session.version);
-                if (latest.body().path("busy").asBoolean(false) || !mayRecover)
-                    throw new ApiException(HttpStatus.CONFLICT, BUSY);
-                return send(session, message, false);
-            }
-            default -> throw failure("gửi tin", response.status());
         }
     }
 
+    /** Đọc lại phiên AI, cập nhật version; trả về {@code true} nếu AI còn đang xử lý một lượt. */
+    private boolean refresh(AiSession session, Turn turn) {
+        Response latest = call("GET", "sessions/" + session.id + "?after=0&limit=1", session.token, null, turn);
+        if (latest.status() != 200) throw failure("đọc phiên", latest.status());
+        session.version = latest.body().path("version").asLong(session.version);
+        return latest.body().path("busy").asBoolean(false);
+    }
+
     /**
-     * Gọi API; lỗi mạng, hết thời gian chờ hoặc 503 thì thử lại đúng một lần với cùng nội dung (cùng request_id), để AI
-     * không chạy model lần nữa nếu lượt trước đã xử lý xong.
+     * Gọi API, gửi lại y nguyên nội dung (cùng request_id) khi lỗi mạng hay hết thời gian chờ (một lần) và khi AI trả 503
+     * (đang khởi động, còn xử lý cùng request_id, lỗi tạm): chờ theo Retry-After, trong hạn của lượt.
      */
-    private Response call(String method, String path, String token, Object payload, Response previous) {
-        try {
-            HttpRequest.Builder request =
-                    HttpRequest.newBuilder(base.resolve(path)).timeout(timeout).header("Accept", "application/json");
-            if (token != null) request.header("Authorization", "Bearer " + token);
-            if (payload != null) {
-                request.header("Content-Type", "application/json")
-                        .method(method, HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload)));
-            } else {
-                request.method(method, HttpRequest.BodyPublishers.noBody());
+    private Response call(String method, String path, String token, Object payload, Turn turn) {
+        boolean networkRetried = false;
+        while (true) {
+            Duration remaining = turn.remaining();
+            if (remaining.isNegative() || remaining.isZero()) {
+                log.warn("Shopping Advisor {} {}: hết thời gian chờ của lượt", method, safePath(path));
+                throw new ApiException(HttpStatus.BAD_GATEWAY, ChatMessage.UNAVAILABLE);
             }
-            HttpResponse<String> response =
-                    http.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            Response result = new Response(response.statusCode(), parse(response.body()));
-            if (result.status() == 503 && previous == null) {
-                Thread.sleep(1000);
-                return call(method, path, token, payload, result);
-            }
-            return result;
-        } catch (IOException e) {
-            if (previous == null) {
+            try {
+                HttpRequest.Builder request = HttpRequest.newBuilder(base.resolve(path))
+                        .timeout(remaining.compareTo(timeout) < 0 ? remaining : timeout)
+                        .header("Accept", "application/json");
+                if (token != null) request.header("Authorization", "Bearer " + token);
+                if (payload != null) {
+                    request.header("Content-Type", "application/json")
+                            .method(method, HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload)));
+                } else {
+                    request.method(method, HttpRequest.BodyPublishers.noBody());
+                }
+                HttpResponse<String> response =
+                        http.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                Response result = new Response(
+                        response.statusCode(),
+                        parse(response.body()),
+                        response.headers()
+                                .firstValue("Retry-After")
+                                .map(AdvisorChatProvider::seconds)
+                                .orElse(null));
+                if (result.status() != 503 || !pause(result.retryAfter(), turn)) return result;
+            } catch (IOException e) {
+                if (networkRetried) {
+                    log.warn("Shopping Advisor {} {} lỗi mạng lần hai: {}", method, safePath(path), e.toString());
+                    throw new ApiException(HttpStatus.BAD_GATEWAY, ChatMessage.UNAVAILABLE);
+                }
+                networkRetried = true;
                 log.warn("Shopping Advisor {} {} lỗi mạng, thử lại: {}", method, safePath(path), e.toString());
-                return call(method, path, token, payload, new Response(0, json.nullNode()));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new ApiException(HttpStatus.BAD_GATEWAY, ChatMessage.UNAVAILABLE);
             }
-            log.warn("Shopping Advisor {} {} lỗi mạng lần hai: {}", method, safePath(path), e.toString());
-            throw new ApiException(HttpStatus.BAD_GATEWAY, ChatMessage.UNAVAILABLE);
+        }
+    }
+
+    /** Chờ theo Retry-After (mặc định 2s, tối đa 10s); {@code false} nếu chờ xong sẽ quá hạn của lượt. */
+    private static boolean pause(Duration retryAfter, Turn turn) {
+        Duration wait = retryAfter == null ? DEFAULT_WAIT : retryAfter.compareTo(MAX_WAIT) > 0 ? MAX_WAIT : retryAfter;
+        if (turn.remaining().compareTo(wait) <= 0) return false;
+        try {
+            Thread.sleep(wait);
+            return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new ApiException(HttpStatus.BAD_GATEWAY, ChatMessage.UNAVAILABLE);
+        }
+    }
+
+    private static Duration seconds(String header) {
+        try {
+            long value = Long.parseLong(header.strip());
+            return value < 0 ? null : Duration.ofSeconds(value);
+        } catch (NumberFormatException e) {
+            return null; // dạng ngày giờ HTTP: dùng mức chờ mặc định
         }
     }
 

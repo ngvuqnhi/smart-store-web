@@ -28,7 +28,11 @@ import vn.nhom05.smartstore.common.ApiException;
 class AdvisorChatProviderTest {
     record Seen(String method, String path, String authorization, JsonNode body) {}
 
-    record Planned(int status, String body, long delayMs) {}
+    record Planned(int status, String body, long delayMs, String retryAfter) {
+        Planned(int status, String body, long delayMs) {
+            this(status, body, delayMs, null);
+        }
+    }
 
     private final ObjectMapper json = new ObjectMapper();
     private final List<Seen> seen = Collections.synchronizedList(new ArrayList<>());
@@ -102,6 +106,7 @@ class AdvisorChatProviderTest {
         }
         byte[] body = reply.body().getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json");
+        if (reply.retryAfter() != null) exchange.getResponseHeaders().add("Retry-After", reply.retryAfter());
         exchange.sendResponseHeaders(reply.status(), body.length);
         exchange.getResponseBody().write(body);
         exchange.close();
@@ -109,6 +114,17 @@ class AdvisorChatProviderTest {
 
     private List<Seen> messagePosts() {
         return seen.stream().filter(s -> s.path().endsWith("/messages")).toList();
+    }
+
+    private List<String> requestIds() {
+        return messagePosts().stream()
+                .map(s -> s.body().get("request_id").asText())
+                .toList();
+    }
+
+    private static void assertFailsWith(Runnable call, HttpStatus status) {
+        assertThatThrownBy(call::run).isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getStatusCode())
+                .isEqualTo(status));
     }
 
     @Test
@@ -210,7 +226,7 @@ class AdvisorChatProviderTest {
     }
 
     @Test
-    void expiredAiSessionIsReopenedOnce() {
+    void expiredAiSessionIsReopenedOnceWithTheSameRequestId() {
         messageReplies.add(new Planned(404, "{\"detail\":\"Session not found\"}", 0));
         messageReplies.add(new Planned(200, ENVELOPE.formatted(1), 0));
 
@@ -221,11 +237,13 @@ class AdvisorChatProviderTest {
                 .extracting(Seen::path)
                 .containsExactly("/sessions/s1/messages", "/sessions/s2/messages");
         assertThat(messagePosts().get(1).authorization()).isEqualTo("Bearer t2");
+        assertThat(requestIds()).hasSize(2).containsOnly(requestIds().getFirst());
     }
 
     @Test
-    void staleVersionReadsTheSessionAndResendsWithTheLatestVersion() {
-        messageReplies.add(new Planned(409, "{\"detail\":\"Session version changed\"}", 0));
+    void staleVersionReadsTheSessionAndResendsTheSameRequestWithTheLatestVersion() {
+        messageReplies.add(
+                new Planned(409, "{\"detail\":\"Session version changed\",\"code\":\"version_conflict\"}", 0));
         sessionReads.add(new Planned(200, "{\"version\":4,\"busy\":false,\"turns\":[]}", 0));
         messageReplies.add(new Planned(200, ENVELOPE.formatted(5), 0));
 
@@ -233,6 +251,7 @@ class AdvisorChatProviderTest {
 
         var posts = messagePosts();
         assertThat(posts.get(1).body().get("expected_version").asLong()).isEqualTo(4);
+        assertThat(requestIds()).hasSize(2).containsOnly(requestIds().getFirst());
         assertThat(seen.stream()
                         .filter(s -> s.method().equals("GET"))
                         .findFirst()
@@ -242,14 +261,86 @@ class AdvisorChatProviderTest {
     }
 
     @Test
-    void busySessionAsksTheUserToWait() {
-        messageReplies.add(new Planned(409, "{\"detail\":\"busy\"}", 0));
+    void busySessionWaitsForTheRunningTurnThenSendsTheSameRequest() {
+        messageReplies.add(new Planned(409, "{\"detail\":\"busy\",\"code\":\"session_busy\"}", 0, "0"));
+        sessionReads.add(new Planned(200, "{\"version\":1,\"busy\":true,\"turns\":[]}", 0));
+        messageReplies.add(new Planned(200, ENVELOPE.formatted(2), 0));
+
+        var reply = provider.reply(UUID.randomUUID(), "Laptop");
+
+        assertThat(reply.content()).isEqualTo("Có 1 mẫu phù hợp.");
+        assertThat(messagePosts().get(1).body().get("expected_version").asLong())
+                .isEqualTo(1);
+        assertThat(requestIds()).hasSize(2).containsOnly(requestIds().getFirst());
+    }
+
+    @Test
+    void busySessionThatOutlastsTheTurnAsksTheUserToWait() {
+        // Retry-After 5s vượt hạn của lượt trong test (2 × 800ms): không chờ, báo bận ngay.
+        messageReplies.add(new Planned(409, "{\"detail\":\"busy\",\"code\":\"session_busy\"}", 0, "5"));
         sessionReads.add(new Planned(200, "{\"version\":1,\"busy\":true,\"turns\":[]}", 0));
 
-        assertThatThrownBy(() -> provider.reply(UUID.randomUUID(), "Laptop"))
-                .isInstanceOfSatisfying(
-                        ApiException.class, e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+        assertFailsWith(() -> provider.reply(UUID.randomUUID(), "Laptop"), HttpStatus.CONFLICT);
         assertThat(messagePosts()).hasSize(1);
+    }
+
+    @Test
+    void reusedRequestIdIsNeverRetried() {
+        messageReplies.add(new Planned(409, "{\"detail\":\"reused\",\"code\":\"request_id_reused\"}", 0));
+
+        assertFailsWith(() -> provider.reply(UUID.randomUUID(), "Laptop"), HttpStatus.BAD_GATEWAY);
+        assertThat(messagePosts()).hasSize(1);
+        assertThat(seen).noneMatch(s -> s.method().equals("GET"));
+    }
+
+    @Test
+    void stillProcessingIsRetriedAfterRetryAfterWithTheSameRequest() {
+        messageReplies.add(new Planned(503, "{\"detail\":\"Request still processing\"}", 0, "0"));
+        messageReplies.add(new Planned(503, "{\"detail\":\"Request still processing\"}", 0, "0"));
+        messageReplies.add(new Planned(200, ENVELOPE.formatted(1), 0));
+
+        var reply = provider.reply(UUID.randomUUID(), "Laptop");
+
+        assertThat(reply.content()).isEqualTo("Có 1 mẫu phù hợp.");
+        var posts = messagePosts();
+        assertThat(posts).hasSize(3);
+        assertThat(posts.get(1).body()).isEqualTo(posts.get(0).body());
+        assertThat(posts.get(2).body()).isEqualTo(posts.get(0).body());
+    }
+
+    @Test
+    void unavailableBeyondTheTurnDeadlineFailsWithoutWaiting() {
+        messageReplies.add(new Planned(503, "{\"detail\":\"retry later\"}", 0, "5"));
+
+        assertFailsWith(() -> provider.reply(UUID.randomUUID(), "Laptop"), HttpStatus.BAD_GATEWAY);
+        assertThat(messagePosts()).hasSize(1);
+    }
+
+    @Test
+    void invalidRequestIsNotRetried() {
+        messageReplies.add(new Planned(422, "{\"detail\":[]}", 0));
+
+        assertFailsWith(() -> provider.reply(UUID.randomUUID(), "Laptop"), HttpStatus.BAD_GATEWAY);
+        assertThat(messagePosts()).hasSize(1);
+    }
+
+    @Test
+    void failedAiTurnStillShowsTheFriendlyAnswer() {
+        messageReplies.add(new Planned(
+                502,
+                "{\"request_id\":\"x\",\"version\":3,\"response\":{\"status\":\"source_unavailable\",\"answer\":\"x\","
+                        + "\"metadata\":{\"error_code\":\"model_unavailable\"}}}",
+                0));
+        UUID conversation = UUID.randomUUID();
+
+        var reply = provider.reply(conversation, "Laptop");
+        messageReplies.add(new Planned(200, ENVELOPE.formatted(4), 0));
+        provider.reply(conversation, "Laptop nhẹ");
+
+        assertThat(reply.content()).isEqualTo(vn.nhom05.smartstore.chatbot.dto.ChatMessage.UNAVAILABLE);
+        assertThat(messagePosts().get(1).body().get("expected_version").asLong())
+                .isEqualTo(3);
+        assertThat(requestIds().get(1)).isNotEqualTo(requestIds().get(0));
     }
 
     @Test

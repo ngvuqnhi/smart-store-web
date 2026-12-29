@@ -52,7 +52,7 @@ Quy ước đọc (gom ở `CatalogRepository`):
 | `carts` | PK UUID `id`; `user_id` duy nhất: tối đa một giỏ mỗi tài khoản, không có giỏ ẩn danh |
 | `cart_items` | PK `(cart_id, listing_key)`; số lượng nhu cầu 1–99; thời điểm thêm |
 | `events` | PK UUID `id` giữ nguyên khi gửi lại; user tùy chọn; `product_key`/`listing_key`; session; loại sự kiện; payload; thời điểm phát sinh/nhận/đồng bộ |
-| `chat_conversations` | PK UUID `id`; `user_id`, tiêu đề, thời điểm tạo/cập nhật |
+| `chat_conversations` | PK UUID `id`; `user_id`, tiêu đề, thời điểm tạo/cập nhật; phiên AI `ai_session_id`, `ai_session_token`, `ai_version` (V13: cả ba cùng NULL khi chưa hỏi AI; token chỉ dùng phía server, không có API nào trả ra) |
 | `chat_messages` | PK UUID `id`; `sequence_no` (UQ theo hội thoại), sender USER/ASSISTANT, nội dung, model, `details` jsonb (phần đi kèm câu trả lời AI, V9) |
 | `explicit_profiles` | PK `user_id` (FK, xóa theo tài khoản): tối đa một hồ sơ sở thích mỗi tài khoản. `domains` 1–2 mã (mục đầu là chính), `preferred_brands` ≤ 3, `preferred_categories` ≤ 4 là mảng jsonb giữ thứ tự chọn; `budget_band` một trong 7 khoảng hoặc NULL; `profile_version` tăng mỗi lần lưu |
 | `favorites` | PK `(user_id, product_key)` (user_id FK, xóa theo tài khoản); thời điểm lưu; tối đa 500 mục mỗi tài khoản (kiểm tra ở service, không phải ràng buộc database) |
@@ -85,7 +85,8 @@ Chỉ mục: unique `lower(users.email)`, unique `users(phone) WHERE phone IS NO
 | `V10__drop_recommendations.sql` | Xóa `recommendation_results`, `recommendation_requests` và sự kiện `recommendation_view`; ràng buộc `event_type` không còn nhận loại này |
 | `V11__drop_serving_schema.sql` | Xóa schema `serving` (6 bảng trống của thiết kế catalog cũ, web đọc `public` từ 13/11) |
 | `V12__drop_chat_message_products.sql` | Xóa `chat_message_products` (thẻ sản phẩm chat kiểu cũ của V1): sản phẩm trợ lý gợi ý chỉ lưu trong `chat_messages.details` |
+| `V13__chat_ai_session.sql` | Ba cột phiên AI trong `chat_conversations` (mã phiên, token, version AI trả về lần cuối): khởi động lại server vẫn chat tiếp với AI trong hội thoại cũ |
 
-- Không sửa migration đã áp dụng; thay đổi tiếp theo dùng **V12**. Các số V2–V5_4 đã dùng cho dữ liệu mẫu trong `db/dev`.
+- Không sửa migration đã áp dụng; thay đổi tiếp theo dùng **V14**. Các số V2–V5_4 đã dùng cho dữ liệu mẫu trong `db/dev`.
 - `db/dev` chỉ chạy ở dev/test: V2 nạp catalog mẫu vào schema `serving` tạm (V11 xóa sau khi đã chép), V3 đổi tên nguồn `nvt` thành Thuận Computer, V4 thêm cột tương thích, V5 dựng bản sao các bảng `public`, V5_1–V5_4 mô phỏng đặc điểm dữ liệu thật (trạng thái danh mục, nhóm cùng model, thông số dạng mã, tin trùng tên).
 - Hai tài khoản thử (`DemoAccounts`) bật sẵn ở dev/test; ở `prod` chỉ tạo khi `DEMO_ACCOUNTS=true` với mật khẩu riêng.

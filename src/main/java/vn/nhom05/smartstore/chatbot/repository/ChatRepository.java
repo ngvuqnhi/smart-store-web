@@ -3,6 +3,7 @@ package vn.nhom05.smartstore.chatbot.repository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,10 +12,11 @@ import org.springframework.stereotype.Repository;
 import vn.nhom05.smartstore.chatbot.dto.AssistantDetails;
 import vn.nhom05.smartstore.chatbot.dto.ChatMessage;
 import vn.nhom05.smartstore.chatbot.dto.ConversationSummary;
+import vn.nhom05.smartstore.chatbot.provider.AiSessionStore;
 import vn.nhom05.smartstore.common.Rows;
 
 @Repository
-public class ChatRepository {
+public class ChatRepository implements AiSessionStore {
     private static final Logger log = LoggerFactory.getLogger(ChatRepository.class);
 
     private final JdbcTemplate db;
@@ -102,6 +104,30 @@ public class ChatRepository {
             log.warn("Bỏ qua details không đọc được của tin nhắn chat: {}", e.getOriginalMessage());
             return null;
         }
+    }
+
+    /** Token phiên AI chỉ đọc ở đây cho provider; các truy vấn trả về trình duyệt không chọn các cột ai_*. */
+    @Override
+    public Optional<AiSession> aiSession(UUID conversationId) {
+        return db
+                .query(
+                        "SELECT ai_session_id,ai_session_token,ai_version FROM app.chat_conversations"
+                                + " WHERE id=? AND ai_session_id IS NOT NULL",
+                        (r, n) -> new AiSession(
+                                r.getString("ai_session_id"), r.getString("ai_session_token"), r.getLong("ai_version")),
+                        conversationId)
+                .stream()
+                .findFirst();
+    }
+
+    @Override
+    public void saveAiSession(UUID conversationId, AiSession session) {
+        db.update(
+                "UPDATE app.chat_conversations SET ai_session_id=?,ai_session_token=?,ai_version=? WHERE id=?",
+                session.id(),
+                session.token(),
+                session.version(),
+                conversationId);
     }
 
     public void touch(UUID conversationId) {

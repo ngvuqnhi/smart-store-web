@@ -156,6 +156,46 @@ class BackendIntegrationTest {
     }
 
     @Test
+    void aiSessionIsKeptWithTheConversationButNeverReturnedToTheBrowser() throws Exception {
+        Login a = user();
+        String conversation = read(mvc.perform(post("/api/v1/conversations")
+                                .with(csrf())
+                                .session(a.session())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"title\":\"Phiên AI\"}"))
+                        .andExpect(status().isOk())
+                        .andReturn())
+                .get("id")
+                .asText();
+        UUID id = UUID.fromString(conversation);
+        assertThat(chats.aiSession(id)).as("chưa hỏi AI thì chưa có phiên").isEmpty();
+
+        String token = "secret-ai-token-" + UUID.randomUUID();
+        chats.saveAiSession(id, new vn.nhom05.smartstore.chatbot.provider.AiSessionStore.AiSession("s1", token, 3));
+        chats.saveAiSession(id, new vn.nhom05.smartstore.chatbot.provider.AiSessionStore.AiSession("s1", token, 4));
+        chats.insertMessage(UUID.randomUUID(), id, 1, "USER", "Laptop", null, null);
+
+        assertThat(chats.aiSession(id))
+                .contains(new vn.nhom05.smartstore.chatbot.provider.AiSessionStore.AiSession("s1", token, 4));
+        String list = mvc.perform(get("/api/v1/conversations").session(a.session()))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String messages = mvc.perform(get("/api/v1/conversations/" + conversation + "/messages")
+                        .session(a.session()))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(list).contains(conversation).doesNotContain(token, "aiSession", "s1");
+        assertThat(messages).doesNotContain(token, "aiSession");
+        assertThatThrownBy(() -> db.update("UPDATE app.chat_conversations SET ai_session_id=NULL WHERE id=?", id))
+                .as("mã phiên, token và version đi cùng nhau")
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
     void assistantSuggestionsShowTheSameDataAsTheProductPage() throws Exception {
         Login a = user();
         String conversation = read(mvc.perform(post("/api/v1/conversations")

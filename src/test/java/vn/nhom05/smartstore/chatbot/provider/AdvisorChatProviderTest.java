@@ -17,7 +17,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterEach;
@@ -39,6 +42,18 @@ class AdvisorChatProviderTest {
     private final List<Seen> seen = Collections.synchronizedList(new ArrayList<>());
     private final Deque<Planned> messageReplies = new ConcurrentLinkedDeque<>();
     private final Deque<Planned> sessionReads = new ConcurrentLinkedDeque<>();
+    private final Map<UUID, AiSessionStore.AiSession> stored = new ConcurrentHashMap<>();
+    private final AiSessionStore store = new AiSessionStore() {
+        @Override
+        public Optional<AiSession> aiSession(UUID conversationId) {
+            return Optional.ofNullable(stored.get(conversationId));
+        }
+
+        @Override
+        public void saveAiSession(UUID conversationId, AiSession session) {
+            stored.put(conversationId, session);
+        }
+    };
     private int sessionsCreated;
     private HttpServer server;
     private AdvisorChatProvider provider;
@@ -65,8 +80,12 @@ class AdvisorChatProviderTest {
         server.createContext("/", this::handle);
         server.setExecutor(Executors.newCachedThreadPool());
         server.start();
-        provider = new AdvisorChatProvider(
-                "http://127.0.0.1:" + server.getAddress().getPort(), Duration.ofMillis(800), json);
+        provider = newProvider(store);
+    }
+
+    private AdvisorChatProvider newProvider(AiSessionStore sessions) {
+        return new AdvisorChatProvider(
+                "http://127.0.0.1:" + server.getAddress().getPort(), Duration.ofMillis(800), json, sessions);
     }
 
     @AfterEach
@@ -207,6 +226,44 @@ class AdvisorChatProviderTest {
     }
 
     @Test
+    void savedAiSessionContinuesTheConversationAfterTheServerRestarts() {
+        messageReplies.add(new Planned(200, ENVELOPE.formatted(1), 0));
+        messageReplies.add(new Planned(200, ENVELOPE.formatted(2), 0));
+        UUID conversation = UUID.randomUUID();
+
+        provider.reply(conversation, "Laptop dưới 20 triệu");
+        assertThat(stored).containsEntry(conversation, new AiSessionStore.AiSession("s1", "t1", 1));
+        newProvider(store).reply(conversation, "Ưu tiên máy nhẹ");
+
+        assertThat(sessionsCreated).as("không mở phiên AI mới").isEqualTo(1);
+        var resumed = messagePosts().get(1);
+        assertThat(resumed.path()).isEqualTo("/sessions/s1/messages");
+        assertThat(resumed.authorization()).isEqualTo("Bearer t1");
+        assertThat(resumed.body().get("expected_version").asLong()).isEqualTo(1);
+        assertThat(stored).containsEntry(conversation, new AiSessionStore.AiSession("s1", "t1", 2));
+    }
+
+    @Test
+    void aSessionThatCannotBeSavedStillAnswers() {
+        messageReplies.add(new Planned(200, ENVELOPE.formatted(1), 0));
+        AiSessionStore broken = new AiSessionStore() {
+            @Override
+            public Optional<AiSession> aiSession(UUID conversationId) {
+                return Optional.empty();
+            }
+
+            @Override
+            public void saveAiSession(UUID conversationId, AiSession session) {
+                throw new IllegalStateException("database down");
+            }
+        };
+
+        var reply = newProvider(broken).reply(UUID.randomUUID(), "Laptop");
+
+        assertThat(reply.content()).isEqualTo("Có 1 mẫu phù hợp.");
+    }
+
+    @Test
     void differentConversationsGetDifferentAiSessions() {
         messageReplies.add(new Planned(200, ENVELOPE.formatted(1), 0));
         messageReplies.add(new Planned(200, ENVELOPE.formatted(1), 0));
@@ -233,9 +290,11 @@ class AdvisorChatProviderTest {
         messageReplies.add(new Planned(404, "{\"detail\":\"Session not found\"}", 0));
         messageReplies.add(new Planned(200, ENVELOPE.formatted(1), 0));
 
-        provider.reply(UUID.randomUUID(), "Laptop");
+        UUID conversation = UUID.randomUUID();
+        provider.reply(conversation, "Laptop");
 
         assertThat(sessionsCreated).isEqualTo(2);
+        assertThat(stored).containsEntry(conversation, new AiSessionStore.AiSession("s2", "t2", 1));
         assertThat(messagePosts())
                 .extracting(Seen::path)
                 .containsExactly("/sessions/s1/messages", "/sessions/s2/messages");
@@ -282,9 +341,13 @@ class AdvisorChatProviderTest {
         // Retry-After 5s vượt hạn của lượt trong test (2 × 800ms): không chờ, báo bận ngay.
         messageReplies.add(new Planned(409, "{\"detail\":\"busy\",\"code\":\"session_busy\"}", 0, "5"));
         sessionReads.add(new Planned(200, "{\"version\":1,\"busy\":true,\"turns\":[]}", 0));
+        UUID conversation = UUID.randomUUID();
 
-        assertFailsWith(() -> provider.reply(UUID.randomUUID(), "Laptop"), HttpStatus.CONFLICT);
+        assertFailsWith(() -> provider.reply(conversation, "Laptop"), HttpStatus.CONFLICT);
         assertThat(messagePosts()).hasSize(1);
+        assertThat(stored)
+                .as("lượt lỗi vẫn lưu phiên và version đã đọc lại")
+                .containsEntry(conversation, new AiSessionStore.AiSession("s1", "t1", 1));
     }
 
     @Test

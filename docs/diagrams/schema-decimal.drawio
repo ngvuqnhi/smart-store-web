@@ -7,7 +7,7 @@
         <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-title" value="SCHEMA QUAN HỆ · Tổng quan đầy đủ" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontStyle=1;fontSize=27;fontColor=#24476A;" parent="1" vertex="1">
           <mxGeometry x="40" y="28" width="3340" height="42" as="geometry" />
         </mxCell>
-        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-subtitle" value="24/12/2026 · Theo migration V1, V6–V12 và catalog thật (Neon web_app) · Xanh lá: public do pipeline ghi, web chỉ đọc · Xanh dương: app do web ghi · PK: khóa chính · FK: khóa ngoại · UQ: duy nhất · NN: bắt buộc · NULL: cho phép thiếu." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontSize=14;fontColor=#66788A;" parent="1" vertex="1">
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-subtitle" value="29/12/2026 · Theo migration V1, V6–V13 và catalog thật (Neon web_app) · Xanh lá: public do pipeline ghi, web chỉ đọc · Xanh dương: app do web ghi · PK: khóa chính · FK: khóa ngoại · UQ: duy nhất · NN: bắt buộc · NULL: cho phép thiếu." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontSize=14;fontColor=#66788A;" parent="1" vertex="1">
           <mxGeometry x="40" y="80" width="3340" height="62" as="geometry" />
         </mxCell>
         <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-public.categories" value="public.categories" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;swimlane;startSize=38;horizontal=1;collapsible=0;rounded=0;fillColor=#176B68;swimlaneFillColor=#FFFFFF;fontColor=#FFFFFF;strokeColor=#176B68;fontStyle=1;fontSize=16;fontSize=19;" parent="1" vertex="1">
@@ -161,7 +161,7 @@
           <mxGeometry x="2750" y="574" width="480" height="139" as="geometry" />
         </mxCell>
         <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_conversations" value="app.chat_conversations" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;swimlane;startSize=38;horizontal=1;collapsible=0;rounded=0;fillColor=#24476A;swimlaneFillColor=#FFFFFF;fontColor=#FFFFFF;strokeColor=#24476A;fontStyle=1;fontSize=16;fontSize=19;" parent="1" vertex="1">
-          <mxGeometry x="70" y="800" width="480" height="173" as="geometry" />
+          <mxGeometry x="70" y="800" width="480" height="254" as="geometry" />
         </mxCell>
         <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_conversations.id" value="&lt;b&gt;PK&lt;/b&gt;  id &lt;font color=&quot;#718096&quot;&gt;: uuid&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_conversations" vertex="1">
           <mxGeometry y="38" width="480" height="27" as="geometry" />
@@ -178,8 +178,17 @@
         <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_conversations.updated_at" value="&lt;b&gt;NN&lt;/b&gt;  updated_at &lt;font color=&quot;#718096&quot;&gt;: timestamptz&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_conversations" vertex="1">
           <mxGeometry y="146" width="480" height="27" as="geometry" />
         </mxCell>
-        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_conversations.rules" value="Mỗi cuộc hội thoại thuộc một tài khoản; chỉ chủ sở hữu xem lịch sử. Lưu DB để tiếp tục khi đăng nhập lại." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;" parent="1" vertex="1">
-          <mxGeometry x="70" y="985" width="480" height="97" as="geometry" />
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_conversations.ai_session_id" value="&lt;b&gt;NULL&lt;/b&gt;  ai_session_id &lt;font color=&quot;#718096&quot;&gt;: varchar(100)&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_conversations" vertex="1">
+          <mxGeometry y="173" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_conversations.ai_session_token" value="&lt;b&gt;NULL&lt;/b&gt;  ai_session_token &lt;font color=&quot;#718096&quot;&gt;: varchar(200)&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_conversations" vertex="1">
+          <mxGeometry y="200" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_conversations.ai_version" value="&lt;b&gt;NULL&lt;/b&gt;  ai_version &lt;font color=&quot;#718096&quot;&gt;: bigint&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_conversations" vertex="1">
+          <mxGeometry y="227" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.chat_conversations.rules" value="Mỗi cuộc hội thoại thuộc một tài khoản; chỉ chủ sở hữu xem lịch sử. Lưu DB để tiếp tục khi đăng nhập lại. Phiên AI (V13): mã phiên, token, version để chat tiếp với AI sau khi server khởi động lại; token chỉ dùng phía server." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;" parent="1" vertex="1">
+          <mxGeometry x="70" y="1066" width="480" height="118" as="geometry" />
         </mxCell>
         <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-app.users" value="app.users" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;swimlane;startSize=38;horizontal=1;collapsible=0;rounded=0;fillColor=#24476A;swimlaneFillColor=#FFFFFF;fontColor=#FFFFFF;strokeColor=#24476A;fontStyle=1;fontSize=16;fontSize=19;" parent="1" vertex="1">
           <mxGeometry x="740" y="800" width="480" height="335" as="geometry" />
@@ -572,7 +581,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-summary" value="&lt;b&gt;16 bảng · 15 khóa ngoại (nét liền) · 4 mã logic (nét đứt) · Tổng quan chứa toàn bộ cột của app và các cột catalog web dùng&lt;/b&gt;&lt;br&gt;Xanh lá: public do pipeline của nhóm dữ liệu ghi, web chỉ đọc (chỉ vẽ các cột web dùng; bảng đầy đủ do pipeline quản lý). Xanh dương: app do web ghi (Flyway V1, V6 thêm xác thực tài khoản, V7 thêm hồ sơ sở thích, V8 thêm sản phẩm yêu thích, V9 thêm chi tiết câu trả lời AI, V10 xóa bảng đề xuất, V12 xóa bảng gắn thẻ chat cũ). Một sản phẩm cho mỗi trang nhà bán; cùng model gom bằng product_group_key; tin đăng là chào bán; snapshot là quan sát giá/tồn kho.&lt;br&gt;Mã catalog trong app (listing_key, product_key) là mã logic dạng chữ, không có FK vì pipeline cấp lại khóa khi nạp lại (nét đứt, không tính là khóa ngoại). Schema serving của thiết kế 04/11 (V1 tạo, luôn trống) đã xóa bằng V11 (21/12/2026). Tiền NUMERIC / Java BigDecimal, đơn vị VND. Sheet 02–07 phóng to từng phần." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;" parent="1" vertex="1">
+        <mxCell id="data-b2644eb3ff4f910cde2b13076f6990b6-summary" value="&lt;b&gt;16 bảng · 15 khóa ngoại (nét liền) · 4 mã logic (nét đứt) · Tổng quan chứa toàn bộ cột của app và các cột catalog web dùng&lt;/b&gt;&lt;br&gt;Xanh lá: public do pipeline của nhóm dữ liệu ghi, web chỉ đọc (chỉ vẽ các cột web dùng; bảng đầy đủ do pipeline quản lý). Xanh dương: app do web ghi (Flyway V1, V6 thêm xác thực tài khoản, V7 thêm hồ sơ sở thích, V8 thêm sản phẩm yêu thích, V9 thêm chi tiết câu trả lời AI, V10 xóa bảng đề xuất, V12 xóa bảng gắn thẻ chat cũ, V13 thêm phiên AI vào hội thoại). Một sản phẩm cho mỗi trang nhà bán; cùng model gom bằng product_group_key; tin đăng là chào bán; snapshot là quan sát giá/tồn kho.&lt;br&gt;Mã catalog trong app (listing_key, product_key) là mã logic dạng chữ, không có FK vì pipeline cấp lại khóa khi nạp lại (nét đứt, không tính là khóa ngoại). Schema serving của thiết kế 04/11 (V1 tạo, luôn trống) đã xóa bằng V11 (21/12/2026). Tiền NUMERIC / Java BigDecimal, đơn vị VND. Sheet 02–07 phóng to từng phần." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;" parent="1" vertex="1">
           <mxGeometry x="60" y="2540" width="3300" height="160" as="geometry" />
         </mxCell>
       </root>
@@ -1012,7 +1021,7 @@
         <mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-title" value="SCHEMA QUAN HỆ · Hội thoại trợ lý AI" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontStyle=1;fontSize=27;fontColor=#24476A;" parent="1" vertex="1">
           <mxGeometry x="40" y="28" width="2020" height="42" as="geometry" />
         </mxCell>
-        <mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-subtitle" value="24/12/2026 · Theo migration V1, V9, V12 · Xanh lá: public do pipeline ghi, web chỉ đọc · Xanh dương: app do web ghi · PK: khóa chính · FK: khóa ngoại · UQ: duy nhất · NN: bắt buộc · NULL: cho phép thiếu." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontSize=14;fontColor=#66788A;" parent="1" vertex="1">
+        <mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-subtitle" value="29/12/2026 · Theo migration V1, V9, V12, V13 · Xanh lá: public do pipeline ghi, web chỉ đọc · Xanh dương: app do web ghi · PK: khóa chính · FK: khóa ngoại · UQ: duy nhất · NN: bắt buộc · NULL: cho phép thiếu." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;fontSize=14;fontColor=#66788A;" parent="1" vertex="1">
           <mxGeometry x="40" y="80" width="2020" height="62" as="geometry" />
         </mxCell>
         <mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-app.users" value="app.users (tham chiếu)" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;swimlane;startSize=38;horizontal=1;collapsible=0;rounded=0;fillColor=#24476A;swimlaneFillColor=#FFFFFF;fontColor=#FFFFFF;strokeColor=#24476A;fontStyle=1;fontSize=16;fontSize=19;" parent="1" vertex="1">
@@ -1022,7 +1031,7 @@
           <mxGeometry x="0" y="38" width="480" height="27" as="geometry" />
         </mxCell>
         <mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_conversations" value="app.chat_conversations" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;swimlane;startSize=38;horizontal=1;collapsible=0;rounded=0;fillColor=#24476A;swimlaneFillColor=#FFFFFF;fontColor=#FFFFFF;strokeColor=#24476A;fontStyle=1;fontSize=16;fontSize=19;" parent="1" vertex="1">
-          <mxGeometry x="760" y="200" width="480" height="173" as="geometry" />
+          <mxGeometry x="760" y="200" width="480" height="254" as="geometry" />
         </mxCell>
         <mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_conversations.id" value="&lt;b&gt;PK&lt;/b&gt;  id &lt;font color=&quot;#718096&quot;&gt;: uuid&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_conversations" vertex="1">
           <mxGeometry x="0" y="38" width="480" height="27" as="geometry" />
@@ -1039,8 +1048,17 @@
         <mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_conversations.updated_at" value="&lt;b&gt;NN&lt;/b&gt;  updated_at &lt;font color=&quot;#718096&quot;&gt;: timestamptz&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_conversations" vertex="1">
           <mxGeometry x="0" y="146" width="480" height="27" as="geometry" />
         </mxCell>
-        <mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_conversations.rules" value="Mỗi cuộc hội thoại thuộc một tài khoản; chỉ chủ sở hữu xem lịch sử. Lưu DB để tiếp tục khi đăng nhập lại." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;" parent="1" vertex="1">
-          <mxGeometry x="760" y="385" width="480" height="97" as="geometry" />
+        <mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_conversations.ai_session_id" value="&lt;b&gt;NULL&lt;/b&gt;  ai_session_id &lt;font color=&quot;#718096&quot;&gt;: varchar(100)&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_conversations" vertex="1">
+          <mxGeometry x="0" y="173" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_conversations.ai_session_token" value="&lt;b&gt;NULL&lt;/b&gt;  ai_session_token &lt;font color=&quot;#718096&quot;&gt;: varchar(200)&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#F3F7FA;fontSize=16;" parent="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_conversations" vertex="1">
+          <mxGeometry x="0" y="200" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_conversations.ai_version" value="&lt;b&gt;NULL&lt;/b&gt;  ai_version &lt;font color=&quot;#718096&quot;&gt;: bigint&lt;/font&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;align=left;spacingLeft=10;fontSize=13;strokeColor=#DFE7EF;fillColor=#FFFFFF;fontSize=16;" parent="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_conversations" vertex="1">
+          <mxGeometry x="0" y="227" width="480" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_conversations.rules" value="Mỗi cuộc hội thoại thuộc một tài khoản; chỉ chủ sở hữu xem lịch sử. Lưu DB để tiếp tục khi đăng nhập lại. Phiên AI (V13): mã phiên, token, version để chat tiếp với AI sau khi server khởi động lại; token chỉ dùng phía server." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;" parent="1" vertex="1">
+          <mxGeometry x="760" y="466" width="480" height="118" as="geometry" />
         </mxCell>
         <mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-app.chat_messages" value="app.chat_messages" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;swimlane;startSize=38;horizontal=1;collapsible=0;rounded=0;fillColor=#24476A;swimlaneFillColor=#FFFFFF;fontColor=#FFFFFF;strokeColor=#24476A;fontStyle=1;fontSize=16;fontSize=19;" parent="1" vertex="1">
           <mxGeometry x="1440" y="200" width="480" height="254" as="geometry" />
@@ -1088,7 +1106,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-summary" value="&lt;b&gt;Chat với trợ lý AI / xem lại và tiếp tục hội thoại&lt;/b&gt;&lt;br&gt;Hội thoại thuộc đúng một tài khoản. Tin nhắn sắp theo sequence_no; UQ(conversation_id, sequence_no).&lt;br&gt;Câu trả lời lưu ở content; các bước và sản phẩm AI gợi ý (mã sản phẩm, mã tin đăng của web, lý do, lưu ý) lưu ở details (jsonb, V9). Tên, ảnh, giá, nơi bán trên thẻ đọc lại từ catalog lúc mở hội thoại; sản phẩm không còn trên Smart Store không hiện. Bảng gắn thẻ cũ chat_message_products đã xóa bằng V12 (24/12/2026). Web chưa cấu hình AI thì chỉ báo chưa kết nối." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;" parent="1" vertex="1">
+        <mxCell id="data-50415e647ab1a2f51ab5e9df0df2e386-summary" value="&lt;b&gt;Chat với trợ lý AI / xem lại và tiếp tục hội thoại&lt;/b&gt;&lt;br&gt;Hội thoại thuộc đúng một tài khoản. Tin nhắn sắp theo sequence_no; UQ(conversation_id, sequence_no).&lt;br&gt;Câu trả lời lưu ở content; các bước và sản phẩm AI gợi ý (mã sản phẩm, mã tin đăng của web, lý do, lưu ý) lưu ở details (jsonb, V9). Tên, ảnh, giá, nơi bán trên thẻ đọc lại từ catalog lúc mở hội thoại; sản phẩm không còn trên Smart Store không hiện. Bảng gắn thẻ cũ chat_message_products đã xóa bằng V12 (24/12/2026). Phiên AI (mã phiên, token, version) lưu ở chat_conversations (V13) để chat tiếp với AI sau khi server khởi động lại; token chỉ dùng phía server. Web chưa cấu hình AI thì chỉ báo chưa kết nối." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=8;align=left;verticalAlign=top;spacing=14;fillColor=#F1F6FA;strokeColor=#CDD9E4;fontSize=13;fontColor=#243447;fontSize=16;" parent="1" vertex="1">
           <mxGeometry x="60" y="620" width="1980" height="160" as="geometry" />
         </mxCell>
       </root>

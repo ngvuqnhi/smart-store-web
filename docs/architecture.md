@@ -105,6 +105,6 @@ Script dùng ở mọi trang nằm trong `fragments/head.html`; script riêng c�
 
 - Ảnh sản phẩm lấy thẳng từ CDN của nhà bán; ảnh lỗi thì hiện icon danh mục.
 - Trang cá nhân tải lịch sử theo trang (30 sự kiện, 10 hội thoại mỗi lần), nút "Xem thêm" nạp trang kế.
-- Khi đặt `SHOPPING_AI_BASE_URL`, trợ lý (widget và trang `/assistant`) gọi Shopping Advisor API; không đặt thì chỉ báo chưa kết nối AI. Trang Đề xuất AI dạng form đã gỡ ngày 13/12/2026; `V10` xóa hai bảng `recommendation_*` cùng dữ liệu cũ. Phiên AI chỉ giữ trong RAM; sản phẩm AI chọn được đổi sang mã web qua `gold_key`, chi tiết câu trả lời chat lưu từ V9. Xem [api-contracts.md](api-contracts.md#hội-thoại).
+- Khi đặt `SHOPPING_AI_BASE_URL`, trợ lý (widget và trang `/assistant`) gọi Shopping Advisor API; không đặt thì chỉ báo chưa kết nối AI. Trang Đề xuất AI dạng form đã gỡ ngày 13/12/2026; `V10` xóa hai bảng `recommendation_*` cùng dữ liệu cũ. Phiên AI (mã, token, version) lưu cùng hội thoại từ V13; sản phẩm AI chọn được đổi sang mã web qua `gold_key`, chi tiết câu trả lời chat lưu từ V9. Xem [api-contracts.md](api-contracts.md#hội-thoại).
 - `app.events` chưa có worker gửi cho nhóm dữ liệu; `synced_at` chỉ cập nhật sau khi có xác nhận tiếp nhận.
 - Quy tắc pipeline ghi `public`, web chỉ đọc được thực hiện trong code; chưa tách credential riêng cho migration, pipeline và web.

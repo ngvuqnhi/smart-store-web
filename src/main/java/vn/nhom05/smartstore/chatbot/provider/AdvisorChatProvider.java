@@ -32,14 +32,14 @@ import vn.nhom05.smartstore.chatbot.dto.AssistantDetails;
 import vn.nhom05.smartstore.chatbot.dto.AssistantDetails.SuggestedProduct;
 import vn.nhom05.smartstore.chatbot.dto.ChatMessage;
 import vn.nhom05.smartstore.common.ApiException;
-import vn.nhom05.smartstore.common.ExpiringCache;
 
 /**
- * Gọi Shopping Advisor API (FastAPI của nhóm AI) theo kiểu server-to-server. Token phiên AI chỉ nằm trong bộ nhớ server,
- * không gửi xuống trình duyệt. Bật khi có {@code app.ai.base-url}; nếu không, dùng {@link NoAiChatProvider}.
+ * Gọi Shopping Advisor API (FastAPI của nhóm AI) theo kiểu server-to-server. Bật khi có {@code app.ai.base-url}; nếu
+ * không, dùng {@link NoAiChatProvider}.
  *
- * <p>Phiên AI gắn với hội thoại của web và chỉ giữ tạm trong RAM: khởi động lại server hoặc để yên quá lâu thì lượt sau
- * mở phiên AI mới (AI mất ngữ cảnh các lượt trước).
+ * <p>Mỗi hội thoại của web gắn với một phiên AI; mã phiên, token và version lưu cùng hội thoại ({@link AiSessionStore},
+ * V13) nên khởi động lại server vẫn chat tiếp được với AI. Token chỉ dùng phía server, không gửi xuống trình duyệt. AI
+ * báo phiên không còn (401/404) thì mở phiên mới và ghi đè.
  *
  * <p>Mỗi lần gọi chờ tối đa {@code app.ai.timeout}; cả lượt (kể cả gửi lại, chờ AI bận) không quá hai lần mức đó, vẫn
  * dưới mức 10 phút trình duyệt chờ.
@@ -56,8 +56,8 @@ public class AdvisorChatProvider implements ChatProvider {
     /** Máy chủ AI gói miễn phí ngủ sau vài phút không dùng; đánh thức tối đa một lần mỗi khoảng này. */
     private static final long WARM_UP_EVERY = Duration.ofMinutes(1).toNanos();
 
-    /** Trạng thái phiên AI của một hội thoại; mọi lượt của cùng hội thoại chạy tuần tự trên object này. */
-    private static final class AiSession {
+    /** Phiên AI trong một lượt: đọc từ {@link AiSessionStore}, cập nhật theo AI trả về rồi ghi lại. */
+    private static final class Session {
         String id;
         String token;
         long version;
@@ -76,17 +76,19 @@ public class AdvisorChatProvider implements ChatProvider {
     private final Duration timeout;
     private final ObjectMapper json;
     private final HttpClient http;
-    private final ExpiringCache<UUID, AiSession> sessions = new ExpiringCache<>(Duration.ofHours(6), 10_000);
+    private final AiSessionStore store;
     private final AtomicLong lastWarmUp = new AtomicLong(System.nanoTime() - WARM_UP_EVERY);
 
     @Autowired
     public AdvisorChatProvider(
             @Value("${app.ai.base-url}") String baseUrl,
             @Value("${app.ai.timeout:200s}") Duration timeout,
-            ObjectMapper json) {
+            ObjectMapper json,
+            AiSessionStore store) {
         this.base = URI.create(baseUrl.endsWith("/") ? baseUrl : baseUrl + "/");
         this.timeout = timeout;
         this.json = json;
+        this.store = store;
         this.http = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(15))
                 .followRedirects(HttpClient.Redirect.NEVER)
@@ -121,22 +123,42 @@ public class AdvisorChatProvider implements ChatProvider {
 
     @Override
     public Reply reply(UUID conversationId, String message) {
-        AiSession session = conversationId == null
-                ? new AiSession()
-                : sessions.computeIfAbsent(conversationId, k -> new AiSession());
-        synchronized (session) {
-            // Một request_id cho cả tin nhắn: mọi lần gửi lại (hết giờ, 503, 409, mở lại phiên) dùng chung, để AI trả
-            // kết quả đã lưu thay vì chạy model lần nữa hay ghi trùng lượt.
-            Turn turn = new Turn(
-                    UUID.randomUUID().toString(),
-                    message,
-                    System.nanoTime() + timeout.multipliedBy(2).toNanos());
+        // ChatService chỉ cho mỗi hội thoại một câu hỏi chờ AI, nên các lượt của cùng phiên không chạy chồng nhau.
+        AiSessionStore.AiSession saved =
+                conversationId == null ? null : store.aiSession(conversationId).orElse(null);
+        Session session = new Session();
+        if (saved != null) {
+            session.id = saved.id();
+            session.token = saved.token();
+            session.version = saved.version();
+        }
+        // Một request_id cho cả tin nhắn: mọi lần gửi lại (hết giờ, 503, 409, mở lại phiên) dùng chung, để AI trả kết
+        // quả đã lưu thay vì chạy model lần nữa hay ghi trùng lượt.
+        Turn turn = new Turn(
+                UUID.randomUUID().toString(),
+                message,
+                System.nanoTime() + timeout.multipliedBy(2).toNanos());
+        try {
             if (session.id == null) open(session, turn);
             return send(session, turn);
+        } finally {
+            // Ghi cả khi lượt lỗi: phiên mới mở hay version đã đọc lại vẫn dùng được cho lượt sau.
+            if (conversationId != null && session.id != null) save(conversationId, saved, session);
         }
     }
 
-    private void open(AiSession session, Turn turn) {
+    private void save(UUID conversationId, AiSessionStore.AiSession saved, Session session) {
+        var latest = new AiSessionStore.AiSession(session.id, session.token, session.version);
+        if (latest.equals(saved)) return;
+        try {
+            store.saveAiSession(conversationId, latest);
+        } catch (RuntimeException e) {
+            // Không lưu được thì lượt sau mở phiên AI mới; câu trả lời của lượt này vẫn trả cho người dùng.
+            log.warn("Không lưu được phiên AI của hội thoại: {}", e.toString());
+        }
+    }
+
+    private void open(Session session, Turn turn) {
         // Không gửi mã tài khoản hay hồ sơ sở thích: AI chưa cá nhân hóa theo người dùng.
         Response created = call("POST", "sessions", null, null, turn);
         JsonNode body = created.body();
@@ -147,7 +169,7 @@ public class AdvisorChatProvider implements ChatProvider {
         session.version = body.path("version").asLong(0);
     }
 
-    private Reply send(AiSession session, Turn turn) {
+    private Reply send(Session session, Turn turn) {
         boolean reopened = false;
         int refreshes = 0;
         while (true) {
@@ -190,7 +212,7 @@ public class AdvisorChatProvider implements ChatProvider {
     }
 
     /** Đọc lại phiên AI, cập nhật version; trả về {@code true} nếu AI còn đang xử lý một lượt. */
-    private boolean refresh(AiSession session, Turn turn) {
+    private boolean refresh(Session session, Turn turn) {
         Response latest = call("GET", "sessions/" + session.id + "?after=0&limit=1", session.token, null, turn);
         if (latest.status() != 200) throw failure("đọc phiên", latest.status());
         session.version = latest.body().path("version").asLong(session.version);

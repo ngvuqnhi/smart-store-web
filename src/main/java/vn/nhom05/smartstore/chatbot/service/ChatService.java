@@ -34,7 +34,7 @@ public class ChatService {
     private final ChatProvider provider;
     private final CatalogService catalog;
     private final TransactionTemplate transaction;
-    /** Hội thoại đang chờ AI trả lời (server chạy một instance, như phiên AI giữ trong RAM). */
+    /** Hội thoại đang chờ AI trả lời (server chạy một instance); provider dựa vào đây để không chạy chồng lượt. */
     private final Set<UUID> answering = ConcurrentHashMap.newKeySet();
 
     public ChatService(

@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,6 +53,8 @@ public class AdvisorChatProvider implements ChatProvider {
     private static final Duration MAX_WAIT = Duration.ofSeconds(10);
     /** Số lần đọc lại phiên khi version đổi liên tục (lượt khác chen vào) trước khi báo bận. */
     private static final int MAX_REFRESHES = 2;
+    /** Máy chủ AI gói miễn phí ngủ sau vài phút không dùng; đánh thức tối đa một lần mỗi khoảng này. */
+    private static final long WARM_UP_EVERY = Duration.ofMinutes(1).toNanos();
 
     /** Trạng thái phiên AI của một hội thoại; mọi lượt của cùng hội thoại chạy tuần tự trên object này. */
     private static final class AiSession {
@@ -74,6 +77,7 @@ public class AdvisorChatProvider implements ChatProvider {
     private final ObjectMapper json;
     private final HttpClient http;
     private final ExpiringCache<UUID, AiSession> sessions = new ExpiringCache<>(Duration.ofHours(6), 10_000);
+    private final AtomicLong lastWarmUp = new AtomicLong(System.nanoTime() - WARM_UP_EVERY);
 
     @Autowired
     public AdvisorChatProvider(
@@ -92,6 +96,27 @@ public class AdvisorChatProvider implements ChatProvider {
     @Override
     public String modelVersion() {
         return "shopping-advisor-api";
+    }
+
+    /**
+     * Gọi {@code GET /health} không chờ kết quả: máy chủ AI đang ngủ (khoảng 37 giây để khởi động) dậy trong lúc người
+     * dùng gõ câu hỏi. Nhiều người mở trợ lý cùng lúc vẫn chỉ gọi một lần mỗi phút; lỗi thì bỏ qua.
+     */
+    @Override
+    public void warmUp() {
+        long now = System.nanoTime();
+        long last = lastWarmUp.get();
+        if (now - last < WARM_UP_EVERY || !lastWarmUp.compareAndSet(last, now)) return;
+        HttpRequest request = HttpRequest.newBuilder(base.resolve("health"))
+                .timeout(timeout)
+                .header("Accept", "application/json")
+                .GET()
+                .build();
+        http.sendAsync(request, HttpResponse.BodyHandlers.discarding()).whenComplete((response, error) -> {
+            if (error != null) log.debug("Shopping Advisor /health lỗi: {}", error.toString());
+            else if (response.statusCode() != 200)
+                log.debug("Shopping Advisor /health trả HTTP {}", response.statusCode());
+        });
     }
 
     @Override

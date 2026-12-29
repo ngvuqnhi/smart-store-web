@@ -2,6 +2,7 @@ package vn.nhom05.smartstore.chatbot.provider;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -92,6 +93,8 @@ class AdvisorChatProviderTest {
                     0);
         } else if (method.equals("POST") && path.endsWith("/messages")) {
             reply = messageReplies.isEmpty() ? new Planned(500, "{}", 0) : messageReplies.poll();
+        } else if (method.equals("GET") && path.equals("/health")) {
+            reply = new Planned(200, "{\"status\":\"ok\"}", 0);
         } else if (method.equals("GET")) {
             reply = sessionReads.isEmpty() ? new Planned(500, "{}", 0) : sessionReads.poll();
         } else {
@@ -341,6 +344,18 @@ class AdvisorChatProviderTest {
         assertThat(messagePosts().get(1).body().get("expected_version").asLong())
                 .isEqualTo(3);
         assertThat(requestIds().get(1)).isNotEqualTo(requestIds().get(0));
+    }
+
+    @Test
+    void warmUpCallsHealthAtMostOnceAMinuteWithoutOpeningASession() throws InterruptedException {
+        provider.warmUp();
+        provider.warmUp();
+
+        long until = System.nanoTime() + Duration.ofSeconds(2).toNanos();
+        while (seen.isEmpty() && System.nanoTime() < until) Thread.sleep(20);
+        Thread.sleep(100);
+        assertThat(seen).extracting(Seen::method, Seen::path).containsExactly(tuple("GET", "/health"));
+        assertThat(sessionsCreated).isZero();
     }
 
     @Test

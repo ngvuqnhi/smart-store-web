@@ -248,7 +248,17 @@
         return box;
     }
 
+    // Mở trợ lý thì nhờ server đánh thức AI (máy chủ AI ngủ khi lâu không dùng, mất khoảng nửa phút để khởi động),
+    // để câu hỏi đầu không phải chờ thêm. Mỗi trang gọi một lần; lỗi thì bỏ qua vì không ảnh hưởng việc chat.
+    let warmedUp = false;
+    function warmUp() {
+        if (warmedUp) return;
+        warmedUp = true;
+        api.request('/api/v1/conversations/warm-up', {method: 'POST'}).catch(() => {});
+    }
+
     window.storeChat = {
+        warmUp,
         messageRow,
         retryControl,
         PENDING_LIMIT,

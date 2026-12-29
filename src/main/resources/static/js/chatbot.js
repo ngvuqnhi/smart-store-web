@@ -154,6 +154,7 @@
                 return;
             }
             window.storeTrack?.('chatbot_open');
+            chat.warmUp();
             try {
                 if (!conversation && !fresh) {
                     const latest = (await api.request('/api/v1/conversations'))[0]?.id;

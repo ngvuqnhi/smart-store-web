@@ -55,6 +55,11 @@ public class ChatService {
         return chats.conversations(userId, size, Paging.offset(page, size));
     }
 
+    /** Người dùng mở trợ lý: đánh thức dịch vụ AI trước khi họ gửi câu hỏi. */
+    public void warmUp() {
+        provider.warmUp();
+    }
+
     public List<ChatMessage> messages(UUID userId, UUID conversationId) {
         if (!chats.isOwner(conversationId, userId)) throw ApiException.missing();
         return withStoreData(chats.messages(conversationId));

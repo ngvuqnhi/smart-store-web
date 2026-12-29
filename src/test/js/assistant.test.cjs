@@ -99,6 +99,11 @@ test('trang trợ lý: lịch sử bên trái, màn hình chào khi chưa chọn
     });
     try {
         await until(() => page.history().length === 2);
+        assert.equal(
+            page.requests.filter(r => r.method === 'POST' && r.path === '/api/v1/conversations/warm-up').length,
+            1,
+            'mở trang thì nhờ server đánh thức AI',
+        );
         assert.equal(page.$('assistant-welcome').hidden, false);
         assert.equal(page.$('assistant-log').hidden, true);
         assert.deepEqual(

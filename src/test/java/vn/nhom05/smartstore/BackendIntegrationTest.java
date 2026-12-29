@@ -492,6 +492,17 @@ class BackendIntegrationTest {
     }
 
     @Test
+    void openingTheAssistantWarmsUpTheAiOnlyForCustomers() throws Exception {
+        mvc.perform(post("/api/v1/conversations/warm-up")
+                        .session(user().session())
+                        .with(csrf()))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/api/v1/conversations/warm-up").with(csrf())).andExpect(status().is4xxClientError());
+        mvc.perform(post("/api/v1/conversations/warm-up").session(user().session()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void conversationHistoryIsPaged() throws Exception {
         Login a = user();
         for (int i = 0; i < 3; i++) {

@@ -123,9 +123,38 @@ function pageWithHistory({hold = false, slowHistory = false} = {}) {
         },
     });
     const $ = id => page.document.getElementById(id);
-    const posts = () => page.requests.filter(r => r.method === 'POST').map(r => r.path);
-    return {...page, $, posts, waiting, history};
+    const posts = () => page.requests.filter(r => r.method === 'POST' && !r.path.endsWith('/warm-up')).map(r => r.path);
+    const warmUps = () => page.requests.filter(r => r.method === 'POST' && r.path.endsWith('/warm-up')).length;
+    return {...page, $, posts, warmUps, waiting, history};
 }
+
+test('mở khung chat nhờ server đánh thức AI một lần cho cả trang', async () => {
+    const page = pageWithHistory();
+    try {
+        await settle();
+        assert.equal(page.warmUps(), 0, 'chưa mở khung chat thì chưa gọi');
+        page.$('chatbot-toggle').click();
+        await until(() => page.warmUps() === 1);
+        page.$('chatbot-toggle').click();
+        page.$('chatbot-toggle').click();
+        await settle();
+        assert.equal(page.warmUps(), 1);
+    } finally {
+        page.close();
+    }
+});
+
+test('khách chưa đăng nhập mở khung chat không đánh thức AI', async () => {
+    const page = load({html: chatHtml, scripts: ['chat-view.js', 'chatbot.js']});
+    try {
+        await settle();
+        page.document.getElementById('chatbot-toggle').click();
+        await settle();
+        assert.equal(page.requests.filter(r => r.path.endsWith('/warm-up')).length, 0);
+    } finally {
+        page.close();
+    }
+});
 
 test('nút "Mới" bắt đầu hội thoại mới thay vì gửi tiếp vào hội thoại cũ', async () => {
     const page = pageWithHistory();

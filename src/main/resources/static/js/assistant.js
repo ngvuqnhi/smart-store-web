@@ -428,6 +428,7 @@
             return;
         }
         window.storeTrack?.('chatbot_open');
+        chat.warmUp();
         const requested = new URLSearchParams(location.search).get('c');
         const saved = chat.loadPending();
         if (saved) startPending(saved.conversation, saved.started);
